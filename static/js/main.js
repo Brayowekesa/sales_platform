@@ -117,15 +117,10 @@ $(document).ready(function() {
                 $backdrop.toggleClass('show', open);
                 return;
             }
-            if ($adminSidebar.data('pinned-open')) {
-                // If it's pinned open, click hides it and enables hover
-                $adminSidebar.removeClass('hover-active').addClass('hidden-by-click');
-                $adminSidebar.data('pinned-open', false);
-            } else {
-                // If it's hidden or shown by hover, click pins it open
-                $adminSidebar.removeClass('hidden-by-click').removeClass('hover-active');
-                $adminSidebar.data('pinned-open', true);
-            }
+            // Laptops: collapse the menu to an icon rail (remembered for next time)
+            var rail = !document.body.classList.contains('admin-rail');
+            document.body.classList.toggle('admin-rail', rail);
+            try { localStorage.setItem('adminRail', rail ? '1' : '0'); } catch (e) {}
         });
 
         $sidebarHoverZone.on('mouseenter', function () {
@@ -255,6 +250,13 @@ $(document).ready(function() {
         setup();
     })();
 
+    // 5b. Styled file inputs: show the chosen file names
+    $('body').on('change', '.js-file-names', function () {
+        var names = Array.prototype.map.call(this.files || [], function (f) { return f.name; });
+        var out = $(this).closest('.file-drop').find('.file-drop-names');
+        out.text(names.length ? (names.length > 2 ? names.length + ' files chosen' : names.join(', ')) : '');
+    });
+
     // 6. Selects that apply straight away (sort order, report filters): no extra button needed
     $('body').on('change', '.js-autosubmit', function () { if (this.form) this.form.submit(); });
 
@@ -285,16 +287,4 @@ $(document).ready(function() {
         if (String(v) !== input.value) { input.value = v; if (input.form) input.form.submit(); }
     });
 
-    // 10. Admin: remember whether the sidebar is collapsed to icons
-    (function () {
-        var btn = document.getElementById('sidebarRail');
-        if (!btn) return;
-        function setRail(on) {
-            document.body.classList.toggle('admin-rail', on);
-            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-            btn.setAttribute('aria-label', on ? 'Show menu labels' : 'Collapse menu to icons');
-            try { localStorage.setItem('adminRail', on ? '1' : '0'); } catch (e) {}
-        }
-        btn.addEventListener('click', function () { setRail(!document.body.classList.contains('admin-rail')); });
-    })();
 });

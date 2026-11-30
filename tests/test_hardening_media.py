@@ -82,7 +82,7 @@ def test_upload_limit_shown_and_friendly_413_page(app, login):
     page = adm.get('/admin/products/add').data.decode()
     assert 'up to 30 MB in total' in page and '16 MB' not in page and 'image/webp' in page
     promo_form = adm.get('/admin/promotions/add').data.decode()
-    assert 'Max size: 30 MB' in promo_form and '16MB' not in promo_form
+    assert 'up to 30 MB' in promo_form and '16MB' not in promo_form
 
     app.config['MAX_CONTENT_LENGTH'] = 1024 * 1024
     big = io.BytesIO(b'\x89PNG\r\n\x1a\n' + b'0' * (2 * 1024 * 1024))

@@ -24,7 +24,7 @@ def admin_members():
 
         offset = (page - 1) * per_page
         raw_members = conn.execute(
-            'SELECT id, username, email, is_admin, confirmed, created_at FROM users ORDER BY created_at DESC LIMIT ? OFFSET ?',
+            'SELECT id, username, email, is_admin, confirmed, created_at FROM users ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
             (per_page, offset)
         ).fetchall()
 
@@ -49,7 +49,8 @@ def admin_members():
     return render_template(
         'admin/members.html',
         members=members, # Pass the processed list
-        title='Manage Members',
+        title='Members',
+        total_count=total_members_count,
         current_page=page,
         total_pages=total_pages,
         endpoint='admin.admin_members',

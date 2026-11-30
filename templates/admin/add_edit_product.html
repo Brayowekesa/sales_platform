@@ -1,43 +1,48 @@
 {% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head %}
 
-{% block admin_title %}
-    {{ action }} Product - {{ SITE_NAME|default('E-Shop Admin') }}
-{% endblock %}
+{% block admin_title %}{{ 'Add product' if action == 'Add' else 'Edit product' }}{% endblock %}
+
+{% macro errors(f) %}{% if f.errors %}<div class="invalid-feedback d-block">{% for error in f.errors %}<span>{{ error }}</span>{% endfor %}</div>{% endif %}{% endmacro %}
+{# Prices without a trailing ".0" (5499, not 5499.0) #}
+{% macro money_value(f) %}{% set v = f._value() %}{{ v[:-2] if v.endswith('.0') else v }}{% endmacro %}
 
 {% block admin_content %}
-<div class="container-fluid">
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">{{ action }} Product</h1>
-        <a href="{{ url_for('admin.admin_products') }}" class="btn btn-secondary btn-sm shadow-sm">
-            <i class="fas fa-arrow-left fa-sm text-white-50"></i> Back to Products
-        </a>
-    </div>
+{% call page_head('Add product' if action == 'Add' else 'Edit product', 'Catalogue', product.name if product else 'Photos, price and stock. Customers see this on the product page.') %}
+    {% if product %}<a href="{{ url_for('store.product_details', product_id=product.id) }}" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="fas fa-external-link-alt mr-1" aria-hidden="true"></i> View in shop</a>{% endif %}
+    <a href="{{ url_for('admin.admin_products') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> All products</a>
+{% endcall %}
 
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Product Details</h6>
-        </div>
-        <div class="card-body">
-            <form method="POST" enctype="multipart/form-data">
-                {{ form.hidden_tag() }} {# CSRF token #}
-
-                <div class="form-group">
-                    {{ form.name.label(class="form-control-label required") }}
-                    {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else "")) }}
-                    {% if form.name.errors %}
-                        <div class="invalid-feedback">{% for error in form.name.errors %}<span>{{ error }}</span>{% endfor %}</div>
-                    {% endif %}
+<form method="POST" enctype="multipart/form-data">
+    {{ form.hidden_tag() }}
+    <div class="form-layout">
+        <div>
+            <div class="card">
+                {% call card_head('Details', 'fa-align-left') %}{% endcall %}
+                <div class="card-body">
+                    <div class="form-group">
+                        {{ form.name.label(class="form-label") }}
+                        {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""), placeholder="e.g. Ramtons Electric Kettle 1.7L") }}
+                        {{ errors(form.name) }}
+                    </div>
+                    <div class="form-group mb-0">
+                        {{ form.description.label(class="form-label") }}
+                        {{ form.description(class="form-control" + (" is-invalid" if form.description.errors else ""), rows="6", placeholder="What it is, size, colour, what's in the box, warranty...") }}
+                        {{ errors(form.description) }}
+                    </div>
                 </div>
+            </div>
 
-                <div class="form-group">
-                    <label class="form-control-label">Photos <small class="text-muted">(up to {{ max_photos }})</small></label>
+            <div class="card">
+                {% call card_head('Photos', 'fa-images') %}<span class="text-muted">up to {{ max_photos }}</span>{% endcall %}
+                <div class="card-body">
                     <div class="photo-tips">
-                        <i class="fas fa-lightbulb"></i>
+                        <i class="fas fa-lightbulb" aria-hidden="true"></i>
                         <span><strong>Tips for great photos:</strong> square photos (at least 800 × 800), on a plain white or light background, product filling most of the frame.
                         Add the front, back and a close-up. The <strong>main</strong> photo shows on product cards.</span>
                     </div>
                     {% if photos %}
-                    <div class="photo-grid">
+                    <div class="photo-grid mb-3">
                         {% for p in photos %}
                         <div class="photo-item">
                             <img src="{{ product_img(p, 'thumb') }}" alt="Photo {{ loop.index }}">
@@ -47,67 +52,60 @@
                         {% endfor %}
                     </div>
                     {% endif %}
-                    <input type="file" name="photos" id="photos" class="form-control-file mt-2" accept="image/png,image/jpeg,image/gif,image/webp" multiple>
-                    <small class="form-text text-muted">PNG, JPG, GIF or WebP, up to {{ max_upload_mb }} MB in total. You can choose several photos at once{% if photos %}; new photos are added after the current ones{% endif %}.</small>
+                    <label class="file-drop" for="photos">
+                        <input type="file" name="photos" id="photos" accept="image/png,image/jpeg,image/gif,image/webp" multiple class="js-file-names">
+                        <span class="file-drop-icon"><i class="fas fa-cloud-upload-alt" aria-hidden="true"></i></span>
+                        <span><strong>{{ 'Add more photos' if photos else 'Choose photos' }}</strong><small>PNG, JPG, GIF or WebP, up to {{ max_upload_mb }} MB in total. You can pick several at once{% if photos %}; they're added after the current ones{% endif %}.</small><span class="file-drop-names"></span></span>
+                    </label>
                 </div>
+            </div>
+        </div>
 
-                <div class="form-group">
-                    {{ form.price.label(class="form-control-label required") }}
-                    {{ form.price(class="form-control" + (" is-invalid" if form.price.errors else ""), placeholder="e.g., 129.00") }}
-                    {% if form.price.errors %}
-                        <div class="invalid-feedback">{% for error in form.price.errors %}<span>{{ error }}</span>{% endfor %}</div>
-                    {% endif %}
-                </div>
-
-                <div class="form-group">
-                    {{ form.original_price.label(class="form-control-label") }}
-                    {{ form.original_price(class="form-control" + (" is-invalid" if form.original_price.errors else ""), placeholder="e.g., 199.00") }}
-                    {% if form.original_price.errors %}
-                        <div class="invalid-feedback">{% for error in form.original_price.errors %}<span>{{ error }}</span>{% endfor %}</div>
-                    {% endif %}
-                    <small class="form-text text-muted">Original 'was' price (for sales). Leave blank if not on sale.
-                        Honest-price rule: the discount only shows if the product really sold at this price for 14 days in the last 90, and for at most 60 days.</small>
+        <aside class="form-side">
+            <div class="card">
+                {% call card_head('Price & stock', 'fa-tag') %}{% endcall %}
+                <div class="card-body">
+                    <div class="form-row">
+                        <div class="form-group col-6">
+                            {{ form.price.label(class="form-label") }}
+                            {{ form.price(class="form-control" + (" is-invalid" if form.price.errors else ""), value=money_value(form.price), inputmode="decimal", placeholder="e.g. 2350") }}
+                            {{ errors(form.price) }}
+                        </div>
+                        <div class="form-group col-6">
+                            {{ form.original_price.label(class="form-label") }}
+                            {{ form.original_price(class="form-control" + (" is-invalid" if form.original_price.errors else ""), value=money_value(form.original_price), inputmode="decimal", placeholder="e.g. 2800") }}
+                            {{ errors(form.original_price) }}
+                        </div>
+                    </div>
+                    <small class="form-text text-muted mt-n2 mb-3">Only for a sale. The crossed-out price shows only if the product really sold at it for 14 of the last 90 days, and for at most 60 days (honest prices).</small>
                     {% if discount_status %}
                         {% if discount_status.shown %}
-                        <div class="small text-success font-weight-bold mt-1"><i class="fas fa-check-circle"></i> Discount shown to customers (checked).</div>
+                        <div class="small text-success font-weight-bold mb-3"><i class="fas fa-check-circle" aria-hidden="true"></i> Discount shown to customers (checked).</div>
                         {% elif discount_status.verified %}
-                        <div class="small text-warning font-weight-bold mt-1"><i class="fas fa-hourglass-end"></i> Not shown any more: this sale has run for over 60 days. Make it the normal price, or end the sale.</div>
+                        <div class="small text-warning font-weight-bold mb-3"><i class="fas fa-hourglass-end" aria-hidden="true"></i> Not shown any more: this sale has run for over 60 days. Make it the normal price, or end the sale.</div>
                         {% else %}
-                        <div class="small text-warning font-weight-bold mt-1"><i class="fas fa-info-circle"></i> Not shown yet: it sold at {{ product.original_price|money }} for {{ discount_status.days }} of the {{ discount_status.need }} days needed. Keep the normal price for now and start the sale later.</div>
+                        <div class="small text-warning font-weight-bold mb-3"><i class="fas fa-info-circle" aria-hidden="true"></i> Not shown yet: it sold at {{ product.original_price|money }} for {{ discount_status.days }} of the {{ discount_status.need }} days needed. Keep the normal price for now and start the sale later.</div>
                         {% endif %}
                     {% endif %}
+                    <div class="form-row">
+                        <div class="form-group col-7">
+                            {{ form.category.label(class="form-label") }}
+                            {{ form.category(class="form-control" + (" is-invalid" if form.category.errors else "")) }}
+                            {{ errors(form.category) }}
+                        </div>
+                        <div class="form-group col-5">
+                            {{ form.stock.label(class="form-label") }}
+                            {{ form.stock(class="form-control" + (" is-invalid" if form.stock.errors else ""), inputmode="numeric", min="0") }}
+                            {{ errors(form.stock) }}
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        {{ form.submit(class="btn btn-primary btn-block", value=('Add product' if action == 'Add' else 'Save changes')) }}
+                        <a href="{{ url_for('admin.admin_products') }}" class="btn btn-link btn-block">Cancel</a>
+                    </div>
                 </div>
-
-                <div class="form-group">
-                    {{ form.description.label(class="form-control-label") }}
-                    {{ form.description(class="form-control" + (" is-invalid" if form.description.errors else ""), rows="4") }}
-                    {% if form.description.errors %}
-                        <div class="invalid-feedback">{% for error in form.description.errors %}<span>{{ error }}</span>{% endfor %}</div>
-                    {% endif %}
-                </div>
-
-                <div class="form-group">
-                    {{ form.category.label(class="form-control-label required") }}
-                    {{ form.category(class="form-control" + (" is-invalid" if form.category.errors else "")) }}
-                    {% if form.category.errors %}
-                        <div class="invalid-feedback">{% for error in form.category.errors %}<span>{{ error }}</span>{% endfor %}</div>
-                    {% endif %}
-                </div>
-
-                <div class="form-group">
-                    {{ form.stock.label(class="form-control-label required") }}
-                    {{ form.stock(class="form-control" + (" is-invalid" if form.stock.errors else "")) }}
-                    {% if form.stock.errors %}
-                        <div class="invalid-feedback">{% for error in form.stock.errors %}<span>{{ error }}</span>{% endfor %}</div>
-                    {% endif %}
-                </div>
-
-                <div class="form-group text-right">
-                    <a href="{{ url_for('admin.admin_products') }}" class="btn btn-secondary mr-2">Cancel</a>
-                    {{ form.submit(class="btn btn-primary", value=(action + " Product")) }}
-                </div>
-            </form>
-        </div>
+            </div>
+        </aside>
     </div>
-</div>
+</form>
 {% endblock %}

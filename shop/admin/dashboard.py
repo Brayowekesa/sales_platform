@@ -1,5 +1,6 @@
 """Admin dashboard, reports and activity log."""
 import json
+import re
 from datetime import datetime, time, timedelta, timezone
 from flask import current_app, flash, render_template, request
 from flask_login import login_required
@@ -20,14 +21,52 @@ def today_start_utc(now=None):
     return midnight.astimezone(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
 
 
+def local_day_start_utc(day):
+    """Midnight at the start of a calendar day in the shop's time zone, as a UTC timestamp string."""
+    midnight = datetime.combine(day, time.min, tzinfo=SHOP_TZ)
+    return midnight.astimezone(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
+
+
+def report_range(default_days=30):
+    """(start_date, end_date) from ?start_date=&end_date= (YYYY-MM-DD, shop time zone), defaulting to the last 30 days."""
+    today = datetime.now(timezone.utc).astimezone(SHOP_TZ).date()
+    default = (today - timedelta(days=default_days - 1), today)
+    try:
+        start = datetime.strptime(request.args.get('start_date') or default[0].isoformat(), '%Y-%m-%d').date()
+        end = datetime.strptime(request.args.get('end_date') or default[1].isoformat(), '%Y-%m-%d').date()
+    except ValueError:
+        flash("Those dates weren't valid, so the last 30 days are shown.", "warning")
+        return default
+    if end < start:
+        flash("The end date was before the start date, so the last 30 days are shown.", "warning")
+        return default
+    if (end - start).days > 366:
+        start = end - timedelta(days=366)
+    return start, end
+
+
+def not_a_sale_sql(column='status'):
+    """SQL condition (and its values) for orders that count as sales - the same rule as "Sales today"."""
+    return f"{column} NOT IN ({','.join('?' * len(NOT_A_SALE))})", list(NOT_A_SALE)
+
+
+# Routine events that drown out what the owner needs to see on the dashboard
+ACTIVITY_NOISE = ('Search performed', 'Logged in', 'Logged in (two-step)', 'Logged out', 'Failed login',
+                  'Added to cart', 'Added to wishlist', 'Removed from wishlist', 'Cart updated', 'Cart emptied')
+
+
 @bp.route('/dashboard')
 @login_required
 @admin_required
 def admin_dashboard():
     with get_db_connection() as conn:
-        # Total Sales (Paid)
-        total_sales_data = conn.execute("SELECT SUM(total_amount) FROM orders WHERE status = 'Paid'").fetchone()
-        total_sales = total_sales_data[0] if total_sales_data and total_sales_data[0] is not None else 0
+        # Money in over the last 30 days: delivered orders (cash collected) and M-Pesa payments that came through
+        since_30 = local_day_start_utc(datetime.now(timezone.utc).astimezone(SHOP_TZ).date() - timedelta(days=29))
+        cond, vals = not_a_sale_sql()
+        total_sales = conn.execute(
+            f"""SELECT SUM(total_amount) FROM orders WHERE order_date >= ? AND {cond}
+                AND (status = 'Delivered' OR status = 'Paid' OR (payment_method = 'Lipa na M-Pesa' AND transaction_id IS NOT NULL))""",
+            (since_30, *vals)).fetchone()[0] or 0
 
         # Total Users
         total_users_data = conn.execute('SELECT COUNT(id) FROM users').fetchone()
@@ -97,12 +136,12 @@ def admin_dashboard():
             processed_recent_orders.append(order_dict)
 
         # Top Selling Products
-        top_products = conn.execute('''
+        top_products = conn.execute(f'''
             SELECT p.name, SUM(oi.quantity) as total_sold
             FROM order_items oi JOIN products p ON oi.product_id = p.id
-            JOIN orders o ON oi.order_id = o.id WHERE o.status = 'Paid'
-            GROUP BY p.id ORDER BY total_sold DESC LIMIT 5
-        ''').fetchall()
+            JOIN orders o ON oi.order_id = o.id WHERE o.status NOT IN ({','.join('?' * len(NOT_A_SALE))})
+            GROUP BY p.id, p.name ORDER BY total_sold DESC LIMIT 5
+        ''', NOT_A_SALE).fetchall()
 
         # Promotions Overview
         active_promos_data = conn.execute('SELECT COUNT(id) FROM promotions WHERE is_active = 1').fetchone()
@@ -131,12 +170,13 @@ def admin_dashboard():
         ).fetchall()
 
                # ...existing code...
-        recent_activities_raw = conn.execute('''
+        recent_activities_raw = conn.execute(f'''
             SELECT al.id, al.action, al.details, al.timestamp, u.username 
-            FROM activity_logs al 
-            LEFT JOIN users u ON al.user_id = u.id 
-            ORDER BY al.timestamp DESC LIMIT 7
-        ''').fetchall()
+            FROM activity_logs al
+            LEFT JOIN users u ON al.user_id = u.id
+            WHERE al.action NOT IN ({','.join('?' * len(ACTIVITY_NOISE))})
+            ORDER BY al.timestamp DESC, al.id DESC LIMIT 6
+        ''', ACTIVITY_NOISE).fetchall()
         # ...existing code...
         processed_recent_activities = []
         for activity_row in recent_activities_raw:
@@ -160,8 +200,15 @@ def admin_dashboard():
             processed_recent_activities.append(activity_dict)
         # --- END NEW ---
 
+    # Setup checklist: what customers can't see yet
+    from shop.helpers import get_shop_settings
+    shop = get_shop_settings()
+    setup_missing = [label for key, label in (('phone', 'phone number'), ('whatsapp', 'WhatsApp number'),
+                                              ('email', 'support email'), ('address', 'shop address'))
+                     if not shop.get(key)]
     return render_template(
         'admin/dashboard.html',
+        setup_missing=setup_missing,
         title='Admin Dashboard',
         total_sales=total_sales,
         total_users=total_users,
@@ -186,6 +233,15 @@ def admin_dashboard():
     )
 
 
+# Activity log filters: action names containing any of these words
+ACTIVITY_KINDS = {
+    'orders': ('Order', 'order', 'Checkout', 'Delivered', 'PIN', 'proof', 'M-Pesa', 'Gift'),
+    'admin': ('Admin', 'Product', 'Promotion', 'Member', 'Delivery option', 'deal', 'Deal', 'settings', 'Settings'),
+    'logins': ('login', 'Login', 'logged', 'Logged', 'password', 'Password', 'two-step', 'Two-step', 'Registration', 'verified'),
+}
+PRODUCT_ID_RE = re.compile(r'Product ID: (\d+)')
+
+
 @bp.route('/activity_logs')
 @login_required
 @admin_required
@@ -194,17 +250,24 @@ def admin_activity_logs():
     per_page = 25  # Logs can be numerous
 
     with get_db_connection() as conn:
-        total_logs_data = conn.execute('SELECT COUNT(id) FROM activity_logs').fetchone()
+        kind = request.args.get('kind', '')
+        where, params = '', []
+        if kind in ACTIVITY_KINDS:
+            where = ' WHERE (' + ' OR '.join('al.action LIKE ?' for _ in ACTIVITY_KINDS[kind]) + ')'
+            params = [f'%{w}%' for w in ACTIVITY_KINDS[kind]]
+        else:
+            kind = ''
+        total_logs_data = conn.execute(f'SELECT COUNT(al.id) FROM activity_logs al{where}', params).fetchone()
         total_logs_count = total_logs_data[0] if total_logs_data else 0
 
         offset = (page - 1) * per_page
-        raw_logs = conn.execute('''
+        raw_logs = conn.execute(f'''
             SELECT al.id, u.username, al.action, al.details, al.timestamp
             FROM activity_logs al
-            LEFT JOIN users u ON al.user_id = u.id
-            ORDER BY al.timestamp DESC
+            LEFT JOIN users u ON al.user_id = u.id{where}
+            ORDER BY al.timestamp DESC, al.id DESC
             LIMIT ? OFFSET ?
-        ''', (per_page, offset)).fetchall()
+        ''', (*params, per_page, offset)).fetchall()
 
         # ---- START MODIFICATION ----
         logs = []
@@ -222,12 +285,21 @@ def admin_activity_logs():
         # ---- END MODIFICATION ----
 
         total_pages = (total_logs_count + per_page - 1) // per_page if total_logs_count > 0 else 0
-        pagination_query_params = {}
+        pagination_query_params = {'kind': kind} if kind else {}
+        # Show product names instead of bare "Product ID: 5"
+        ids = {int(m) for log in logs for m in PRODUCT_ID_RE.findall(log.get('details') or '')}
+        names = {}
+        if ids:
+            names = {r['id']: r['name'] for r in conn.execute(
+                f"SELECT id, name FROM products WHERE id IN ({','.join('?' * len(ids))})", list(ids)).fetchall()}
+        for log in logs:
+            log['product_names'] = [names[int(m)] for m in PRODUCT_ID_RE.findall(log.get('details') or '') if int(m) in names]
 
     return render_template(
         'admin/activity_logs.html',
         logs=logs, # Pass the processed list
-        title='Activity Logs',
+        kinds=ACTIVITY_KINDS, kind=kind, total_count=total_logs_count,
+        title='Activity log',
         current_page=page,
         total_pages=total_pages,
         endpoint='admin.admin_activity_logs',
@@ -239,86 +311,48 @@ def admin_activity_logs():
 @login_required
 @admin_required
 def report_sales_over_time():
-    # Default to last 30 days
-    end_date_str = request.args.get('end_date', datetime.now().strftime('%Y-%m-%d'))
-    start_date_str = request.args.get('start_date', (datetime.now() - timedelta(days=29)).strftime('%Y-%m-%d'))
-
-    try:
-        # Validate and parse dates
-        end_date = datetime.strptime(end_date_str, '%Y-%m-%d')
-        start_date = datetime.strptime(start_date_str, '%Y-%m-%d')
-        
-        # Ensure end_date is not before start_date
-        if end_date < start_date:
-            flash("End date cannot be before start date.", "warning")
-            # Reset to default if invalid range
-            end_date = datetime.now()
-            start_date = end_date - timedelta(days=29)
-            end_date_str = end_date.strftime('%Y-%m-%d')
-            start_date_str = start_date.strftime('%Y-%m-%d')
-
-    except ValueError:
-        flash("Invalid date format. Please use YYYY-MM-DD.", "warning")
-        # Reset to default if parsing fails
-        end_date = datetime.now()
-        start_date = end_date - timedelta(days=29)
-        end_date_str = end_date.strftime('%Y-%m-%d')
-        start_date_str = start_date.strftime('%Y-%m-%d')
-
-    labels = []
-    data_points = []
+    """Daily sales, counted like "Sales today" on the dashboard: every order except cancelled, failed and
+    refunded ones (cash on delivery orders are never marked 'Paid'). Days are Nairobi days."""
+    from shop.helpers import to_local
+    start_date, end_date = report_range()
+    labels, data_points = [], []
     total_sales_period = 0
     total_orders_period = 0
-
     try:
         with get_db_connection() as conn:
-            query = """
-                SELECT 
-                    DATE(order_date) as sale_day, 
-                    SUM(total_amount) as daily_total,
-                    COUNT(id) as daily_orders
-                FROM orders
-                WHERE status = 'Paid' AND DATE(order_date) BETWEEN ? AND ?
-                GROUP BY sale_day
-                ORDER BY sale_day ASC;
-            """
-            raw_sales_data = conn.execute(query, (start_date_str, end_date_str)).fetchall()
-
-            # Create a dictionary for quick lookup of sales by day
-            sales_by_day = {str(row['sale_day']): {'total': row['daily_total'], 'orders': row['daily_orders']} for row in raw_sales_data}
-
-            # Iterate through the selected date range to ensure all days are present (even with 0 sales)
-            current_date = start_date
-            while current_date <= end_date:
-                day_str = current_date.strftime('%Y-%m-%d')
-                labels.append(current_date.strftime('%b %d')) # Format for chart label (e.g., Jan 01)
-                
-                if day_str in sales_by_day:
-                    daily_total = sales_by_day[day_str]['total']
-                    daily_orders = sales_by_day[day_str]['orders']
-                    data_points.append(daily_total)
-                    total_sales_period += daily_total
-                    total_orders_period += daily_orders
-                else:
-                    data_points.append(0) # No sales for this day
-                
-                current_date += timedelta(days=1)
-                
+            cond, vals = not_a_sale_sql()
+            rows = conn.execute(
+                f"SELECT order_date, total_amount FROM orders WHERE order_date >= ? AND order_date < ? AND {cond}",
+                (local_day_start_utc(start_date), local_day_start_utc(end_date + timedelta(days=1)), *vals)).fetchall()
+        by_day = {}
+        for row in rows:
+            local = to_local(row['order_date'])
+            if local:
+                day = by_day.setdefault(local.date(), [0, 0])
+                day[0] += float(row['total_amount'] or 0)
+                day[1] += 1
+        day = start_date
+        while day <= end_date:
+            total, count = by_day.get(day, (0, 0))
+            labels.append(day.strftime('%d %b'))
+            data_points.append(round(total, 2))
+            total_sales_period += total
+            total_orders_period += count
+            day += timedelta(days=1)
     except DatabaseError as e:
         current_app.logger.error(f"Database error fetching sales report: {e}")
         flash("Error fetching sales report data.", "danger")
-    except Exception as e_gen:
-        current_app.logger.error(f"Unexpected error fetching sales report: {e_gen}", exc_info=True)
-        flash("An unexpected error occurred.", "danger")
-
 
     return render_template(
         'admin/report_sales_over_time.html',
-        title='Sales Over Time Report',
-        labels=json.dumps(labels), # Pass as JSON string for JavaScript
-        data_points=json.dumps(data_points), # Pass as JSON string
-        start_date=start_date_str,
-        end_date=end_date_str,
+        title='Sales over time',
+        labels=json.dumps(labels),
+        data_points=json.dumps(data_points),
+        start_date=start_date.isoformat(),
+        end_date=end_date.isoformat(),
+        days=(end_date - start_date).days + 1,
+        quick_starts={n: (end_date - timedelta(days=n - 1)).isoformat() for n in (7, 30, 90)},
+        period_label=f"{start_date:%d %b %Y} – {end_date:%d %b %Y}",
         total_sales_period=total_sales_period,
         total_orders_period=total_orders_period,
         average_order_value=(total_sales_period / total_orders_period) if total_orders_period > 0 else 0
@@ -329,27 +363,10 @@ def report_sales_over_time():
 @login_required
 @admin_required
 def report_sales_by_product():
-    # Default to last 30 days
-    end_date_str = request.args.get('end_date', datetime.now().strftime('%Y-%m-%d'))
-    start_date_str = request.args.get('start_date', (datetime.now() - timedelta(days=29)).strftime('%Y-%m-%d'))
+    start_date, end_date = report_range()
+    start_date_str, end_date_str = start_date.isoformat(), end_date.isoformat()
     sort_by = request.args.get('sort_by', 'revenue')  # 'revenue' or 'quantity'
     category_filter = request.args.get('category', 'All')
-
-    try:
-        end_date = datetime.strptime(end_date_str, '%Y-%m-%d')
-        start_date = datetime.strptime(start_date_str, '%Y-%m-%d')
-        if end_date < start_date:
-            flash("End date cannot be before start date. Using default range.", "warning")
-            end_date = datetime.now()
-            start_date = end_date - timedelta(days=29)
-            end_date_str = end_date.strftime('%Y-%m-%d')
-            start_date_str = start_date.strftime('%Y-%m-%d')
-    except ValueError:
-        flash("Invalid date format. Using default range.", "warning")
-        end_date = datetime.now()
-        start_date = end_date - timedelta(days=29)
-        end_date_str = end_date.strftime('%Y-%m-%d')
-        start_date_str = start_date.strftime('%Y-%m-%d')
 
     products_sales_data = []
     categories = ['All']  # For category filter dropdown
@@ -372,8 +389,10 @@ def report_sales_by_product():
                 JOIN products p ON oi.product_id = p.id
                 JOIN orders o ON oi.order_id = o.id
             """
-            conditions = ["o.status = 'Paid'", "DATE(o.order_date) BETWEEN ? AND ?"]
-            params = [start_date_str, end_date_str]
+            # Counted like "Sales today": every order except cancelled, failed and refunded ones
+            cond, vals = not_a_sale_sql('o.status')
+            conditions = [cond, "o.order_date >= ?", "o.order_date < ?"]
+            params = [*vals, local_day_start_utc(start_date), local_day_start_utc(end_date + timedelta(days=1))]
 
             if category_filter != 'All':
                 conditions.append("p.category = ?")
@@ -402,7 +421,7 @@ def report_sales_by_product():
 
     return render_template(
         'admin/report_sales_by_product.html',
-        title='Sales by Product Report',
+        title='Sales by product',
         sales_data=products_sales_data,
         start_date=start_date_str,
         end_date=end_date_str,
@@ -443,7 +462,7 @@ def report_low_stock():
 
     return render_template(
         'admin/report_low_stock.html',
-        title='Low Stock Report',
+        title='Low stock',
         products=low_stock_products,
         threshold=threshold
     )

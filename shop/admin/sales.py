@@ -25,6 +25,8 @@ def admin_orders():
 
 
     # Initialize lists and counts
+    status_counts = {}
+    search = ''
     orders = []
     total_orders_count = 0
     total_pages = 0
@@ -35,7 +37,8 @@ def admin_orders():
         with get_db_connection() as conn:
             # Base SQL queries
             base_count_sql = 'SELECT COUNT(o.id) FROM orders o JOIN users u ON o.user_id = u.id'
-            base_select_sql = '''SELECT o.id, u.username, o.order_date, o.total_amount, o.status, o.payment_method 
+            base_select_sql = '''SELECT o.id, u.username, o.order_date, o.total_amount, o.status, o.payment_method,
+                                        o.contact_name, o.contact_phone, o.delivery_method, o.delivery_zone, o.is_gift
                                  FROM orders o JOIN users u ON o.user_id = u.id'''
 
             sql_filter_params = [] # Parameters for the SQL WHERE clause
@@ -46,6 +49,17 @@ def admin_orders():
                 where_conditions.append('o.status = ?')
                 sql_filter_params.append(status_filter)
                 pagination_query_params['status'] = status_filter # For pagination links
+            # Search by order number, customer, receiver name or phone
+            search = (request.args.get('q') or '').strip()[:60]
+            if search:
+                like = f'%{search.lstrip("#")}%'
+                cond = '(lower(u.username) LIKE lower(?) OR lower(o.contact_name) LIKE lower(?) OR o.contact_phone LIKE ?'
+                sql_filter_params.extend([like, like, like])
+                if search.lstrip('#').isdigit():
+                    cond += ' OR o.id = ?'
+                    sql_filter_params.append(int(search.lstrip('#')))
+                where_conditions.append(cond + ')')
+                pagination_query_params['q'] = search
 
             where_clause_str = ""
             if where_conditions:
@@ -88,6 +102,9 @@ def admin_orders():
             # Get distinct statuses for the filter dropdown
             distinct_statuses_rows = conn.execute('SELECT DISTINCT status FROM orders WHERE status IS NOT NULL ORDER BY status').fetchall()
             distinct_statuses.extend([row['status'] for row in distinct_statuses_rows])
+            # Counts for the status tabs ("what do I pack today")
+            status_counts = {r['status']: r['n'] for r in conn.execute(
+                'SELECT status, COUNT(id) AS n FROM orders WHERE status IS NOT NULL GROUP BY status').fetchall()}
 
     except DatabaseError as e:
         error_msg = f"Database error in admin_orders: {e}"
@@ -112,7 +129,11 @@ def admin_orders():
     return render_template(
         'admin/orders.html',
         orders=orders,
-        title='Manage Orders',
+        title='Orders',
+        status_counts=status_counts,
+        all_count=sum(status_counts.values()),
+        total_count=total_orders_count,
+        q=search,
         current_page=page,
         total_pages=total_pages,
         endpoint='admin.admin_orders',

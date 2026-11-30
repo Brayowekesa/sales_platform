@@ -1,71 +1,42 @@
 {% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head, empty %}
 
-{% block admin_title %}{{ title }}{% endblock %}
+{% block admin_title %}Low stock{% endblock %}
 
 {% block admin_content %}
-<div class="container-fluid">
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">{{ title }} (Stock ≤ {{ threshold }})</h1>
-    </div>
+{% call page_head('Low stock', 'Reports', 'Products with ' ~ threshold ~ ' or fewer left. Sold-out products are in Products, filtered by "Sold out".') %}
+    <a href="{{ url_for('admin.admin_products', stock='out') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-ban mr-1" aria-hidden="true"></i> Sold-out products</a>
+{% endcall %}
 
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Filter Report</h6>
+<div class="card">
+    {% call card_head('Running low', 'fa-battery-quarter') %}
+    <form method="GET" action="{{ url_for('admin.report_low_stock') }}" class="search-inline">
+        <label for="threshold" class="mb-0 text-muted small">Show</label>
+        <input type="number" class="form-control form-control-sm" style="width:80px;min-width:0" id="threshold" name="threshold" value="{{ threshold }}" min="0">
+        <span class="text-muted small">or fewer</span>
+        <button type="submit" class="btn btn-sm btn-primary">Show</button>
+    </form>
+    {% endcall %}
+    <div class="card-body p-0">
+        {% if products %}
+        <div class="table-responsive">
+            <table class="table admin-table table-hover stack-table" id="lowStockTable">
+                <thead><tr><th>Product</th><th class="col-num">Left</th><th class="col-money">Price</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead>
+                <tbody>
+                    {% for product in products %}
+                    <tr>
+                        <td class="col-name"><a href="{{ url_for('admin.admin_edit_product', product_id=product.id) }}" class="cell-title">{{ product.name }}</a><span class="cell-sub">{{ product.category }}</span></td>
+                        <td class="col-num" data-label="Left"><span class="stock-badge is-low">{{ product.stock }}</span></td>
+                        <td class="col-money" data-label="Price">{{ product.price|money }}</td>
+                        <td class="col-actions"><span class="row-actions"><a href="{{ url_for('admin.admin_edit_product', product_id=product.id) }}" class="btn btn-outline-primary" aria-label="Restock {{ product.name }}"><i class="fas fa-plus mr-1" aria-hidden="true"></i>Restock</a></span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
-        <div class="card-body">
-            <form method="GET" action="{{ url_for('admin.report_low_stock') }}" class="form-inline">
-                <div class="form-group mb-2 mr-sm-2">
-                    <label for="threshold" class="mr-2">Show stock less than or equal to:</label>
-                    <input type="number" class="form-control form-control-sm" style="width: 80px;" id="threshold" name="threshold" value="{{ threshold }}" min="0">
-                </div>
-                <button type="submit" class="btn btn-sm btn-primary mb-2">Apply Filter</button>
-            </form>
-        </div>
-    </div>
-
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Products with Low Stock</h6>
-        </div>
-        <div class="card-body">
-            {% if products %}
-            <div class="table-responsive">
-                <table class="table table-bordered table-hover table-sm" id="lowStockTable" width="100%" cellspacing="0">
-                    <thead>
-                        <tr>
-                            <th>Product Name</th>
-                            <th>Category</th>
-                            <th>Current Stock</th>
-                            <th>Price</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for product in products %}
-                        <tr>
-                            <td><a href="{{ url_for('admin.admin_edit_product', product_id=product.id) }}">{{ product.name }}</a></td>
-                            <td>{{ product.category }}</td>
-                            <td><span class="badge badge-danger">{{ product.stock }}</span></td>
-                            <td>{{ product.price|money }}</td>
-                            <td>
-                                <a href="{{ url_for('admin.admin_edit_product', product_id=product.id) }}" class="btn btn-info btn-sm" title="Edit Product">
-                                    <i class="fas fa-edit"></i>
-                                </a>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% else %}
-            <p class="text-center text-muted">No products found with stock at or below the threshold of {{ threshold }}.</p>
-            {% endif %}
-        </div>
+        {% else %}
+            {% call empty('fa-check-circle', 'Nothing is running low', 'No product has ' ~ threshold ~ ' or fewer left.') %}{% endcall %}
+        {% endif %}
     </div>
 </div>
-{% endblock %}
-
-{% block admin_scripts_extra %}
-{# Optional: DataTables.js for this table #}
-{# <script> $(document).ready( function () { $('#lowStockTable').DataTable(); }); </script> #}
 {% endblock %}
