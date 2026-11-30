@@ -38,12 +38,13 @@ def test_setup_then_login_needs_code(app, login, db):
     c, r = password_step(app, next_url='/wishlist')
     assert r.headers['Location'].endswith('/login/code')
     assert '/login' in c.get('/cart').headers['Location']                    # not logged in yet
-    r = c.post('/login/code', data={'code': next_code(secret)})
+    code = next_code(secret)
+    r = c.post('/login/code', data={'code': code})
     assert r.headers['Location'].endswith('/wishlist')                        # back to where they were going
     assert c.get('/cart').status_code == 200
     # the same code can't be used again (e.g. by someone who saw it over the shoulder)
     c2, _ = password_step(app)
-    assert b'not right' in c2.post('/login/code', data={'code': next_code(secret)}).data
+    assert b'not right' in c2.post('/login/code', data={'code': code}).data   # the exact same code again
 
 
 def test_wrong_codes_lock_out(app, login):
