@@ -29,3 +29,12 @@ def test_local_secret_key_is_kept_between_restarts(tmp_path):
     first = _local_secret_key(fake_app)
     assert len(first) == 64 and _local_secret_key(fake_app) == first
     assert oct(os.stat(tmp_path / 'instance' / 'secret_key').st_mode)[-3:] == '600'
+
+
+def test_own_cookie_names_so_other_local_projects_dont_log_you_out(app, login):
+    client = login('jane', 'janepass')
+    names = {c.key for c in client._cookies.values()} if hasattr(client, '_cookies') else set()
+    assert app.config['SESSION_COOKIE_NAME'] == 'esa_session'
+    assert not names or 'esa_session' in names
+    client.set_cookie('session', 'value-from-another-flask-project')   # another app on 127.0.0.1
+    assert client.get('/cart').status_code == 200                       # still logged in
