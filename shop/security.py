@@ -44,7 +44,7 @@ def handle_needs_login():
 
 CSP = "; ".join([
     "default-src 'self'",
-    # jQuery, Bootstrap, Font Awesome, Chart.js and DataTables are served from static/vendor - no CDN hosts.
+    # jQuery, Bootstrap, Font Awesome and Chart.js are served from static/vendor - no CDN hosts.
     # 'unsafe-inline' stays until the inline <script>/<style> blocks in the templates move to static files.
     "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",   # Google Fonts stylesheet (Inter)

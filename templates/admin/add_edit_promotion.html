@@ -71,7 +71,7 @@
                             {{ form.original_price.label(class="form-label") }}
                             {{ form.original_price(class="form-control" + (" is-invalid" if form.original_price.errors else ""), value=money_value(form.original_price)) }}
                             {{ errors(form.original_price) }}
-                            <small class="form-text text-muted">Customers never see it: a banner isn't one product, so its "was" price can't be checked. To show a crossed-out price, put the discount on the product itself.</small>
+                            <small class="form-text text-muted">Not shown to customers: a banner isn't one product, so its "was" price can't be checked. To show a crossed-out price, put the discount on the product itself.</small>
                         </div>
                     </details>
                 </div>
