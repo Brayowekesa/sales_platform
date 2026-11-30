@@ -88,7 +88,7 @@ def register():
             if sent:
                 flash('Registration successful! Check your email for the 6-digit verification code.', 'success')
             else:
-                flash('Your account is created, but we couldn't send the code email. Tap "send a new code" below in a minute, or contact us.', 'warning')
+                flash("Your account is created, but we couldn't send the code email. Tap 'send a new code' below in a minute, or contact us.", 'warning')
             log_activity("User registration initiated", details=f"Username: {form.username.data}")
             return redirect(url_for('auth.verify_email', email=email_value))
         except IntegrityError:
