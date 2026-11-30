@@ -143,9 +143,16 @@ def robots_txt():
     return current_app.response_class(body, mimetype='text/plain')
 
 
+def shop_sender_email():
+    """The address the shop's emails come from: shown on the Contact page until the owner adds a support email."""
+    from email.utils import parseaddr
+    address = parseaddr(current_app.config.get('MAIL_DEFAULT_SENDER') or '')[1]
+    return address if '@' in address else ''
+
+
 @bp.route('/contact')
 def page_contact():
-    return render_template('pages/contact.html', title='Contact us')
+    return render_template('pages/contact.html', fallback_email=shop_sender_email(), title='Contact us')
 
 
 @bp.route('/delivery-info')

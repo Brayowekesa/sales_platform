@@ -11,13 +11,13 @@ class RegistrationForm(FlaskForm):
         Regexp(r'^[A-Za-z0-9._-]+$', message='Use only letters, numbers, dots, dashes and underscores.')])
     email = StringField('Email', validators=[DataRequired(), Email()])
     password = PasswordField('Password', validators=[DataRequired(), Length(min=8, message="Use at least 8 characters.")])
-    confirm_password = PasswordField('Confirm Password', validators=[DataRequired(), EqualTo('password')])
+    confirm_password = PasswordField('Confirm password', validators=[DataRequired(), EqualTo('password', message='The two passwords are different.')])
     submit = SubmitField('Register')
 
 
 class LoginForm(FlaskForm):
     # Use email or username to login
-    login_identifier = StringField('Username or Email', validators=[DataRequired()])
+    login_identifier = StringField('Username or email', validators=[DataRequired()])
     password = PasswordField('Password', validators=[DataRequired()])
     remember = BooleanField('Remember Me')
     submit = SubmitField('Login')
@@ -30,7 +30,7 @@ class RequestResetForm(FlaskForm):
 
 class ResetPasswordForm(FlaskForm):
     password = PasswordField('Password', validators=[DataRequired(), Length(min=8, message="Use at least 8 characters.")])
-    confirm_password = PasswordField('Confirm Password', validators=[DataRequired(), EqualTo('password')])
+    confirm_password = PasswordField('Confirm password', validators=[DataRequired(), EqualTo('password', message='The two passwords are different.')])
     submit = SubmitField('Reset Password')
 
 

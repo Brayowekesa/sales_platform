@@ -7,7 +7,7 @@
         <div class="d-flex align-items-start" style="gap: 1rem;">
             <span class="security-icon {{ 'is-on' if enabled }}"><i class="fas {{ 'fa-shield-alt' if enabled else 'fa-mobile-alt' }}"></i></span>
             <div class="flex-grow-1">
-                <h2 class="h5 mb-1">Two-step login {% if enabled %}<span class="badge badge-success">On</span>{% else %}<span class="badge badge-secondary">Off</span>{% endif %}</h2>
+                <h2 class="h5 mb-1">Two-step login {% if enabled %}<span class="badge badge-success">On</span>{% else %}<span class="badge badge-warning">Off · recommended</span>{% endif %}</h2>
                 {% if enabled %}
                     <p class="text-muted mb-2">When you log in, we ask for a code from your authenticator app after your password. Someone who steals your password still can't get in.</p>
                     <p class="mb-0 small">Recovery codes left: <strong>{{ codes_left }}</strong>{% if codes_left <= 2 %} - <span class="text-danger">make new ones soon</span>{% endif %}</p>

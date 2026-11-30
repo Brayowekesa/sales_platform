@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% from 'includes/_macros.html' import cat_icon %}
 
 {% block title %}
     {% if current_category and current_category != 'All' %}
@@ -10,20 +11,12 @@
 
 
 {% block content %}
-{# Icon for a category shortcut; unknown categories get a tag #}
-{% set CATEGORY_ICONS = {
-    'Electronics': 'fa-mobile-alt', 'Phones': 'fa-mobile-alt', 'Computers': 'fa-laptop',
-    'Home & Kitchen': 'fa-blender', 'Home Appliance': 'fa-blender', 'Home Appliances': 'fa-blender', 'Kitchen': 'fa-utensils',
-    'Fashion & Wear': 'fa-tshirt', 'Fashion': 'fa-tshirt', 'Clothing': 'fa-tshirt', 'Shoes': 'fa-shoe-prints',
-    'Beauty & Personal Care': 'fa-spa', 'Beauty': 'fa-spa', 'Health & Wellness': 'fa-heartbeat', 'Health': 'fa-heartbeat',
-    'Sports & Outdoors': 'fa-futbol', 'Sports': 'fa-futbol', 'Office & School': 'fa-pencil-alt', 'Stationery': 'fa-pencil-alt',
-    'Books': 'fa-book', 'Toys': 'fa-puzzle-piece', 'Baby': 'fa-baby', 'Groceries': 'fa-shopping-basket', 'Furniture': 'fa-couch'} %}
-{% macro cat_icon(name) %}<i class="fas {{ CATEGORY_ICONS.get(name, 'fa-tag') }}" aria-hidden="true"></i>{% endmacro %}
+
 
 <div class="page-content-wrapper home-page">
 
     <!-- Top section: Categories and Banner side by side -->
-    <div class="d-flex align-items-start mb-4 top-section-flex-wrapper" style="gap:1.5rem;">
+    <div class="d-flex align-items-start mb-4 top-section-flex-wrapper">
         <aside id="index-page-sidebar">
             <h3>Categories</h3>
             <div class="list-group list-group-flush">
@@ -81,7 +74,7 @@
                                 {% elif promo.discount_text %}
                                     <p class="promo-sub">{{ promo.discount_text }}</p>
                                 {% endif %}
-                                <span class="promo-cta">Shop now <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+                                <span class="promo-cta"><span class="promo-cta-btn">Shop now <i class="fas fa-arrow-right" aria-hidden="true"></i></span></span>
                             </div>
                         </a>
                         {% endfor %}
@@ -131,10 +124,11 @@
     <!-- Pamoja deals -->
     {% if home_deals and not filtering %}
     <section class="home-deals" aria-labelledby="deals-title">
-        <div class="home-deals-head">
-            <h2 id="deals-title"><i class="fas fa-users"></i> Pamoja deals <small>buy together, pay less</small></h2>
-            <a href="{{ url_for('deals.deal_list') }}">See all <i class="fas fa-chevron-right"></i></a>
+        <div class="section-title-bar section-title-row">
+            <h2 id="deals-title">Pamoja deals</h2>
+            <a href="{{ url_for('deals.deal_list') }}" class="section-link">See all <i class="fas fa-chevron-right" aria-hidden="true"></i></a>
         </div>
+        <p class="section-sub">Buy together with friends and everyone pays less.</p>
         <div class="deal-grid">
             {% for deal in home_deals %}
             <a class="deal-card" href="{{ url_for('deals.deal_page', deal_id=deal.id) }}">
@@ -144,6 +138,7 @@
                     <div class="deal-card-price"><span>{{ deal.current_price|money }}</span> <small>now · down to {{ deal.best_price|money }}</small></div>
                     <div class="deal-progress" aria-hidden="true"><span style="width: {{ deal.progress }}%"></span></div>
                     <small class="text-muted">{{ deal.buyers }} joined{% if deal.next_tier %} · {{ deal.next_tier.needed }} more for {{ deal.next_tier.price|money }}{% endif %}</small>
+                    <span class="deal-card-cta">Join now <i class="fas fa-chevron-right" aria-hidden="true"></i></span>
                 </div>
             </a>
             {% endfor %}
@@ -152,12 +147,17 @@
     {% endif %}
 
     <!-- Featured Products -->
-    {% if featured_products and not filtering %}
-    <section class="horizontal-scroll-section">
-        <div class="section-title-bar">
-            <div class="main-content-inner-container"><h3>Featured Products</h3></div>
+    {# Only worth a separate strip when the shop has more products than fit on the first page #}
+    {% if featured_products and not filtering and total_products > per_page %}
+    <section class="horizontal-scroll-section" aria-labelledby="featured-title">
+        <div class="section-title-bar section-title-row">
+            <h2 id="featured-title">Featured products</h2>
+            <span class="scroll-btns d-none d-md-flex">
+                <button type="button" class="scroll-btn" data-scroll="-1" aria-label="Scroll featured products left"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+                <button type="button" class="scroll-btn" data-scroll="1" aria-label="Scroll featured products right"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+            </span>
         </div>
-        <div class="horizontal-scroll-wrapper">
+        <div class="horizontal-scroll-wrapper" id="featured-strip">
             {% for product_item in featured_products %}
                 <div class="product-card-item">
                     {% set product = product_item %}
@@ -169,21 +169,26 @@
     {% endif %}
 
     <!-- All Products Grid -->
-    <section class="all-products-section" id="all-products">
-        <div class="section-title-bar">
-            <div class="main-content-inner-container">
-                <h2>
-                    {% if current_category and current_category != 'All' %}
-                        {{ current_category }}
-                    {% else %}
-                        All Products
-                    {% endif %}
-                </h2>
-            </div>
-        </div>
-        <div style="padding-left:15px; padding-right:15px;">
+    <section class="all-products-section" id="all-products" aria-labelledby="all-title">
+        <div class="section-title-bar section-title-row">
+            <h2 id="all-title">{% if current_category and current_category != 'All' %}{{ current_category }}{% else %}All products{% endif %}</h2>
             {% if products %}
-            <div class="row product-grid-5-per-line" style="margin-left:-15px; margin-right:-15px;">
+            <form method="GET" action="{{ url_for('store.index') }}" class="sort-form">
+                {% if current_category and current_category != 'All' %}<input type="hidden" name="category" value="{{ current_category }}">{% endif %}
+                <span class="sort-count">{{ total_products }} product{{ '' if total_products == 1 else 's' }}</span>
+                <label for="sort" class="sr-only">Sort products</label>
+                <select name="sort" id="sort" class="form-control form-control-sm js-autosubmit">
+                    <option value="newest" {% if current_sort == 'newest' %}selected{% endif %}>Newest first</option>
+                    <option value="price_low" {% if current_sort == 'price_low' %}selected{% endif %}>Price: low to high</option>
+                    <option value="price_high" {% if current_sort == 'price_high' %}selected{% endif %}>Price: high to low</option>
+                </select>
+                <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Sort</button></noscript>
+            </form>
+            {% endif %}
+        </div>
+        <div>
+            {% if products %}
+            <div class="row product-grid-5-per-line mx-n2">
                 {% for product_item in products %}
                     <div class="col-6 col-sm-4 col-md-4 col-lg-custom-5 mb-4 px-2">
                         {% set product = product_item %}
@@ -197,10 +202,11 @@
                 {% include 'includes/_pagination.html' %}
             {% endif %}
             {% else %}
-            <div class="col-12">
-                <div class="alert alert-info text-center mt-3" role="alert">
-                    No products found in this category.
-                </div>
+            <div class="empty-state">
+                <span class="empty-state-icon"><i class="fas fa-box-open" aria-hidden="true"></i></span>
+                <h2>Nothing here yet</h2>
+                <p>There are no products in this category right now. New stock arrives often.</p>
+                <a href="{{ url_for('store.index') }}" class="btn btn-primary">Browse all products</a>
             </div>
             {% endif %}
         </div>

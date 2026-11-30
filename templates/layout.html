@@ -1,4 +1,3 @@
-{# templates/layout.html - As per your last version #}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -30,69 +29,23 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     {% endif %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
-    <style>
-        html { height: 100%; }
-        body {
-            display: flex;
-            flex-direction: column;
-            min-height: 100%;
-            /* Padding-top for navbar is only needed if navbar is visible and fixed */
-            /* padding-top: 56px; */ 
-        }
-        body.with-navbar { /* Add this class if navbar is rendered */
-            padding-top: 56px; /* Adjust to your navbar's height */
-        }
-        /* ... rest of your existing layout styles from style.css will apply here ... */
-        /* Styles for the two-column layout on authenticated pages */
-        .full-width-page-wrapper {
-            display: flex;
-            flex-grow: 1;
-        }
-        #page-sidebar { /* This is for index.html etc. when logged in */
-            width: 250px;
-            flex-shrink: 0;
-            background-color: #f8f9fa;
-            padding: 0px 15px 20px 15px;
-            border-right: 1px solid #dee2e6;
-        }
-        #main-content-area { /* This will contain the login form */
-            flex-grow: 1;
-            padding: 0; /* No padding here, login.html will add its own */
-            min-width: 0;
-            background-color: #f4f6f9; /* Light grey background for the whole content area on login */
-        }
-        .main-content-inner-container { /* Not directly used by login page's outer structure */
-            max-width: 1140px;
-            margin-left: auto;
-            margin-right: auto;
-            padding-left: 15px;
-            padding-right: 15px;
-        }
-        .site-footer {
-            background-color: #343a40;
-            color: white;
-            padding: 20px 0;
-            text-align: center;
-            flex-shrink: 0;
-        }
-        /* Styles for login page specifically to center content */
-        .login-page-container {
-            display: flex;
-            flex-direction: column;
-            justify-content: center; /* Vertically center */
-            align-items: center;     /* Horizontally center */
-            min-height: 100vh;      /* Take full viewport height */
-            padding: 20px;
-        }
-        /* Ensure SITE_NAME is available via context processor */
-    </style>
     {% block head_extra %}{% endblock %}
 </head>
 {# Sign-in pages keep their focused, centred look; every other page gets the shop navbar and footer #}
 {% set auth_page = request.endpoint in ['auth.login', 'auth.register', 'auth.verify_email', 'auth.reset_request', 'auth.reset_token', 'account.login_code', 'orders.rider_delivery'] %}
-<body {% if not auth_page %}class="with-navbar"{% endif %}>
+{# The gift recipient may not be a customer: a slim header without cart or login, and no footer #}
+{% set slim_page = request.endpoint == 'orders.gift_tracking' %}
+<body {% if not auth_page and not slim_page %}class="with-navbar"{% endif %}>
+    <a href="#main-content-area" class="skip-link">Skip to content</a>
 
-    {% if not auth_page %}
+    {% if slim_page %}
+        <header class="slim-header">
+            <div class="container">
+                <a href="{{ url_for('store.index') }}"><img src="{{ url_for('static', filename='images/logo_light.png') }}" alt="{{ SITE_NAME }}" height="40"></a>
+                <span>Track your parcel</span>
+            </div>
+        </header>
+    {% elif not auth_page %}
         {% include 'includes/_navbar.html' %}
     {% endif %}
 
@@ -102,28 +55,17 @@
             {% block sidebar %}{% endblock %}
         {% endif %}
 
-        <main id="main-content-area" role="main">
-            {# Flash messages container #}
-            <div class="container" style="padding-top: 1rem;"> {# Always use container for flash messages #}
-            {% with messages = get_flashed_messages(with_categories=true) %}
-                {% if messages %}
-                    {% for category, message in messages %}
-                        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-                            {{ message }}
-                            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                                <span aria-hidden="true">×</span>
-                            </button>
-                        </div>
-                    {% endfor %}
-                {% endif %}
-            {% endwith %}
-            </div>
+        <main id="main-content-area" role="main" tabindex="-1">
+            {# Flash messages (sign-in pages show them inside their card instead) #}
+            {% if not auth_page %}
+            <div class="container flash-area">{% include 'includes/_flashes.html' %}</div>
+            {% endif %}
             
             {% block content %}{% endblock %}
         </main>
     </div>
 
-    {% if not auth_page %}
+    {% if not auth_page and not slim_page %}
         {% include 'includes/_footer.html' %}
         {% if SHOP.whatsapp_link %}
         {% set wa_message %}{% block wa_text %}Hi {{ SITE_NAME }}, I have a question.{% endblock %}{% endset %}

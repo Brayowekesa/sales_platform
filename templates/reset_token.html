@@ -6,19 +6,18 @@
 
 {% block content %}
 <div class="login-page-container">
-    <div class="col-11 col-sm-10 col-md-8 col-lg-6 col-xl-5">
+    <div class="auth-col">
         <div class="auth-wrap">
-            <div class="text-center mb-4">
-                <a href="{{ url_for('auth.login') }}"><img src="{{ url_for('static', filename='images/logo_dark.png') }}" alt="ESA E-Shop" class="auth-logo"></a>
-            </div>
+            {% include 'includes/_auth_top.html' %}
             <div class="card shadow-sm">
-                <div class="card-header text-center bg-primary text-white"><h4 class="mb-0">Set Your New Password</h4></div>
+                <div class="card-header text-center bg-primary text-white"><h1 class="auth-title">Set a new password</h1></div>
                 <div class="card-body p-4">
+                    {% include 'includes/_flashes.html' %}
                     <form method="POST" action=""> {# Action is current URL with token #}
                         {{ form.hidden_tag() }}
 
                         <div class="form-group">
-                            {{ form.password.label(class="form-control-label required") }}
+                            {{ form.password.label(class="form-label") }}
                             {% if form.password.errors %}
                                 {{ form.password(class="form-control form-control-lg is-invalid") }}
                                 <div class="invalid-feedback">
@@ -32,7 +31,7 @@
                         </div>
 
                         <div class="form-group">
-                            {{ form.confirm_password.label(class="form-control-label required") }}
+                            {{ form.confirm_password.label(class="form-label") }}
                             {% if form.confirm_password.errors %}
                                 {{ form.confirm_password(class="form-control form-control-lg is-invalid") }}
                                 <div class="invalid-feedback">

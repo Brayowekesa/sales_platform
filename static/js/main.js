@@ -35,7 +35,7 @@ $(document).ready(function() {
             data: form.serialize(),
             success: function(response) {
                 if (response && response.success) {
-                    $('#cart-count').text(response.count);
+                    $('.js-cart-count').text(response.count).prop('hidden', !response.count);
                     showToast(response.message || 'Added to cart', 'success');
                 } else if (typeof response === 'string') {
                     // Not logged in: the server redirected us to the login page
@@ -255,4 +255,46 @@ $(document).ready(function() {
         setup();
     })();
 
+    // 6. Selects that apply straight away (sort order, report filters): no extra button needed
+    $('body').on('change', '.js-autosubmit', function () { if (this.form) this.form.submit(); });
+
+    // 7. Arrow buttons for horizontal product strips
+    $('body').on('click', '.scroll-btn', function () {
+        var strip = document.getElementById('featured-strip');
+        if (strip) strip.scrollBy({ left: (parseInt(this.dataset.scroll, 10) || 1) * strip.clientWidth * 0.8, behavior: 'smooth' });
+    });
+
+    // 8. Show / hide password
+    $('body').on('click', '.js-show-password', function () {
+        var input = document.getElementById(this.dataset.target);
+        if (!input) return;
+        var show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        this.setAttribute('aria-pressed', show ? 'true' : 'false');
+        this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        $(this).find('i').toggleClass('fa-eye', !show).toggleClass('fa-eye-slash', show);
+    });
+
+    // 9. Cart quantity steppers: change the number and save straight away
+    $('body').on('click', '.qty-step', function () {
+        var input = document.getElementById(this.dataset.target);
+        if (!input) return;
+        var v = (parseInt(input.value, 10) || 1) + parseInt(this.dataset.step, 10);
+        var max = parseInt(input.max, 10) || 9999;
+        v = Math.max(1, Math.min(max, v));
+        if (String(v) !== input.value) { input.value = v; if (input.form) input.form.submit(); }
+    });
+
+    // 10. Admin: remember whether the sidebar is collapsed to icons
+    (function () {
+        var btn = document.getElementById('sidebarRail');
+        if (!btn) return;
+        function setRail(on) {
+            document.body.classList.toggle('admin-rail', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            btn.setAttribute('aria-label', on ? 'Show menu labels' : 'Collapse menu to icons');
+            try { localStorage.setItem('adminRail', on ? '1' : '0'); } catch (e) {}
+        }
+        btn.addEventListener('click', function () { setRail(!document.body.classList.contains('admin-rail')); });
+    })();
 });

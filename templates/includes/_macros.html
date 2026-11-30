@@ -1,0 +1,39 @@
+{# Shared bits for storefront and admin templates. Import with:
+   {% from 'includes/_macros.html' import cat_icon, status_badge, empty_state %} #}
+
+{# Icon for a category; unknown categories get a tag #}
+{% set CATEGORY_ICONS = {
+    'Electronics': 'fa-mobile-alt', 'Phones': 'fa-mobile-alt', 'Computers': 'fa-laptop',
+    'Home & Kitchen': 'fa-blender', 'Home Appliance': 'fa-blender', 'Home Appliances': 'fa-blender', 'Kitchen': 'fa-utensils',
+    'Fashion & Wear': 'fa-tshirt', 'Fashion': 'fa-tshirt', 'Clothing': 'fa-tshirt', 'Shoes': 'fa-shoe-prints',
+    'Beauty & Personal Care': 'fa-spa', 'Beauty': 'fa-spa', 'Health & Wellness': 'fa-heartbeat', 'Health': 'fa-heartbeat',
+    'Sports & Outdoors': 'fa-futbol', 'Sports': 'fa-futbol', 'Office & School': 'fa-pencil-alt', 'Stationery': 'fa-pencil-alt',
+    'Books': 'fa-book', 'Toys': 'fa-puzzle-piece', 'Baby': 'fa-baby', 'Groceries': 'fa-shopping-basket', 'Furniture': 'fa-couch'} %}
+{% macro cat_icon(name) %}<i class="fas {{ CATEGORY_ICONS.get(name, 'fa-tag') }}" aria-hidden="true"></i>{% endmacro %}
+
+{# One status vocabulary and one colour per status, for customers and staff.
+   Customers see the same words as the order tracker; staff see the internal status. #}
+{% macro status_badge(status, audience='customer', pickup=False) -%}
+{%- set tone = {'Pending': 'wait', 'Pending Payment': 'wait', 'Processing': 'work', 'Paid': 'work',
+                'Shipped': 'move', 'Delivered': 'done', 'Cancelled': 'stop', 'Payment Failed': 'stop',
+                'Refunded': 'stop'}.get(status, 'none') -%}
+{%- set label = status_word(status, pickup) if audience == 'customer' else (status or 'Unknown') -%}
+<span class="status-badge is-{{ tone }}">{{ label }}</span>
+{%- endmacro %}
+
+{# The customer's word for an internal status (same words as the order tracker); other text is shown as it is #}
+{% macro status_word(status, pickup=False) -%}
+{{ {'Pending': 'Order placed', 'Pending Payment': 'Waiting for payment', 'Processing': 'Confirmed',
+    'Paid': 'Paid · confirmed', 'Shipped': 'Ready for pickup' if pickup else 'On the way',
+    'Delivered': 'Collected' if pickup else 'Delivered', 'Payment Failed': 'Payment failed'}.get(status, status or 'Unknown') }}
+{%- endmacro %}
+
+{# Friendly empty state: icon, title, one line of text and (optionally) actions passed with call #}
+{% macro empty_state(icon, title, text='') -%}
+<div class="empty-state">
+    <span class="empty-state-icon"><i class="fas {{ icon }}" aria-hidden="true"></i></span>
+    <h2>{{ title }}</h2>
+    {% if text %}<p>{{ text }}</p>{% endif %}
+    {% if caller is defined %}<div class="empty-state-actions">{{ caller() }}</div>{% endif %}
+</div>
+{%- endmacro %}

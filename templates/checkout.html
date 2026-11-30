@@ -16,14 +16,18 @@
             {# ---------- Order summary (right on desktop, top on phones) ---------- #}
             <div class="col-lg-4 order-lg-last mb-4">
                 <div class="checkout-summary">
-                    <h2 class="checkout-step-title d-flex justify-content-between align-items-center">
-                        Order summary <span class="badge summary-count">{{ cart_items|length }}</span>
-                    </h2>
+                    {# Phones: the summary starts folded to one line so step 1 is on the first screen #}
+                    <details class="summary-fold" id="summary-fold">
+                        <summary class="summary-fold-head">
+                            <span class="checkout-step-title mb-0">Order summary <span class="badge summary-count">{{ cart_items|sum(attribute='quantity') }}</span></span>
+                            <span class="summary-fold-total"><span class="js-total">{{ total_amount|money }}</span> <i class="fas fa-chevron-down" aria-hidden="true"></i></span>
+                        </summary>
                     <ul class="summary-items">
                         {% for item in cart_items %}
                         <li>
-                            <span>{{ item.name }} <small class="text-muted">× {{ item.quantity }}</small></span>
-                            <span>{{ (item.price * item.quantity)|money }}</span>
+                            <span class="summary-thumb"><img src="{{ product_img(item.image, 'thumb') }}" alt="" loading="lazy"></span>
+                            <span class="summary-name">{{ item.name }} <small class="text-muted">× {{ item.quantity }}</small></span>
+                            <span class="summary-price">{{ (item.price * item.quantity)|money }}</span>
                         </li>
                         {% endfor %}
                     </ul>
@@ -32,7 +36,11 @@
                         <div><dt>Delivery</dt><dd id="summary-delivery">{% if selected_zone %}{{ 'Free' if delivery_fee == 0 else delivery_fee|money }}{% else %}Choose below{% endif %}</dd></div>
                         <div class="summary-total"><dt>Total</dt><dd id="summary-total">{{ total_amount|money }}</dd></div>
                     </dl>
-                    <p class="summary-note"><i class="fas fa-lock mr-1"></i> Your details are only used to deliver this order.</p>
+                    </details>
+                    <button type="submit" class="btn btn-cart btn-lg btn-block place-order-side d-none d-lg-block mt-3">
+                        <i class="fas fa-check-circle mr-1" aria-hidden="true"></i> Place order · <span class="js-total">{{ total_amount|money }}</span>
+                    </button>
+                    <p class="summary-note"><i class="fas fa-lock mr-1" aria-hidden="true"></i> Your details are only used to deliver this order.</p>
                 </div>
             </div>
 
@@ -77,7 +85,7 @@
                         </div>
                         <div class="form-group mb-0">
                             {{ form.gift_message.label(class="form-label") }}
-                            {{ form.gift_message(class="form-control" + (" is-invalid" if form.gift_message.errors else ""), maxlength="160", placeholder="e.g. Happy birthday Mum! From Wanjiku") }}
+                            {{ form.gift_message(class="form-control" + (" is-invalid" if form.gift_message.errors else ""), maxlength="160", placeholder="e.g. Happy birthday Mum!") }}
                             <small class="form-text text-muted">Included in the text message we send them.</small>
                             {{ field_errors(form.gift_message) }}
                         </div>
@@ -98,6 +106,7 @@
                             <span class="option-text">
                                 <strong>{{ z.name }}</strong>
                                 <small>{% if z.eta %}{{ z.eta }}{% endif %}{% if z.details %} · {{ z.details }}{% endif %}</small>
+                                {% if z.kind == 'pickup' and SHOP.address %}<small><i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ SHOP.address }}{% if SHOP.hours %} · {{ SHOP.hours }}{% endif %}</small>{% endif %}
                                 {% if z.free_over and fee > 0 %}<small class="option-hint">Free when you spend {{ z.free_over|money }}</small>{% endif %}
                             </span>
                             <span class="option-price">{{ 'Free' if fee == 0 else fee|money }}</span>
@@ -146,7 +155,7 @@
                 </section>
 
                 <button type="submit" class="btn btn-cart btn-lg btn-block place-order-btn">
-                    <i class="fas fa-check-circle mr-1"></i> Place order · <span id="button-total">{{ total_amount|money }}</span>
+                    <i class="fas fa-check-circle mr-1" aria-hidden="true"></i> Place order · <span id="button-total" class="js-total">{{ total_amount|money }}</span>
                 </button>
                 <p class="text-muted small text-center mt-2">By placing your order you agree to our <a href="{{ url_for('pages.page_terms') }}">terms</a> and <a href="{{ url_for('pages.page_returns') }}">returns policy</a>.</p>
             </div>
@@ -170,11 +179,21 @@
         var fee = z ? parseFloat(z.dataset.fee) || 0 : 0;
         document.getElementById('summary-delivery').textContent = z ? (fee === 0 ? 'Free' : fmt(fee)) : 'Choose below';
         document.getElementById('summary-total').textContent = fmt(subtotal + fee);
-        document.getElementById('button-total').textContent = fmt(subtotal + fee);
+        document.querySelectorAll('.js-total').forEach(function (el) { el.textContent = fmt(subtotal + fee); });
         addressGroup.style.display = (z && z.dataset.kind === 'pickup') ? 'none' : '';
     }
     document.querySelectorAll('input[name="delivery_zone"]').forEach(function (r) { r.addEventListener('change', update); });
     update();
+})();
+
+// Order summary: open on laptops, folded to one line on phones
+(function () {
+    var fold = document.getElementById('summary-fold');
+    if (!fold) return;
+    var wide = window.matchMedia('(min-width: 992px)');
+    function sync() { fold.open = wide.matches; }
+    sync();
+    if (wide.addEventListener) wide.addEventListener('change', sync);
 })();
 
 // Tuma kwa Mama: show the recipient fields and switch the wording
