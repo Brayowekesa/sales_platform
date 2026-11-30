@@ -533,6 +533,12 @@ a:focus-visible,.btn:focus-visible,button:focus-visible,summary:focus-visible{ou
   body.has-buy-bar,body:has(.buy-bar){padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   body.has-buy-bar .wa-float,body:has(.buy-bar) .wa-float{bottom:calc(84px + env(safe-area-inset-bottom))}
 }
+/* Phones/tablets with a sticky buy/checkout bar: the floating WhatsApp button covered prices while
+   scrolling. These pages have their own WhatsApp link (product button, footer), so hide the float. */
+@media(max-width:991.98px){
+  body:has(.buy-bar:not([hidden])) .wa-float{display:none}
+  body:has(.buy-bar) {padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+}
 
 /* ----- Home ----- */
 .home-page .top-section-flex-wrapper{margin-bottom:1rem!important}

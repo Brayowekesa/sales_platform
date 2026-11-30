@@ -329,3 +329,5 @@ tr.is-clickable{cursor:pointer}
 .pin-input{width:130px;font-size:1.2rem;padding:.4rem .5rem}
 .log-details{max-width:420px;overflow-wrap:anywhere}
 .text-break{overflow-wrap:anywhere}
+/* long emails/addresses wrap instead of being cut off in narrow cards */
+.admin-main dd,.admin-main td small,.admin-main dd small{overflow-wrap:anywhere}
