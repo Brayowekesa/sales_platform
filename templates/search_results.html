@@ -1,42 +1,51 @@
 {% extends "layout.html" %}
+{% from 'includes/_macros.html' import cat_icon %}
 
-{% block title %}
-    Search Results for "{{ query }}"
-{% endblock %}
+{% block title %}{% if query %}Results for "{{ query }}"{% else %}Search{% endif %} - {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
-<div class="container mt-4">
-    <div class="row mb-3">
-        <div class="col-md-12">
-            <h2>Search Results for: <em class="text-primary">"{{ query }}"</em></h2>
-            {% if results %}
-                <p class="text-muted">{{ total_results }} product(s) found.</p>
-            {% endif %}
-        </div>
+<div class="container page-shell search-page">
+    <div class="page-head">
+        {% if query %}
+        <h1 class="page-heading">Results for "{{ query }}"</h1>
+        <p class="page-sub">{% if results %}{{ total_results }} product{{ '' if total_results == 1 else 's' }} found{% else %}Nothing matched your search{% endif %}</p>
+        {% else %}
+        <h1 class="page-heading">Search</h1>
+        <p class="page-sub">Find phones, kitchen items, clothes, school supplies and more.</p>
+        {% endif %}
     </div>
 
     {% if results %}
-        <div class="row">
+        <div class="row product-grid-5-per-line mx-n2">
             {% for product in results %}
-                {% include 'includes/_product_card.html' %} {# Reusing the product card snippet #}
+            <div class="col-6 col-sm-4 col-md-4 col-lg-custom-5 mb-3 px-2">
+                {% include 'includes/_product_card.html' %}
+            </div>
             {% endfor %}
         </div>
-
-        {# Pagination #}
         {% if total_pages and total_pages > 1 %}
             {% set endpoint = 'store.search' %}
             {% include 'includes/_pagination.html' %}
         {% endif %}
     {% else %}
-        <div class="row">
-            <div class="col-md-12">
-                <div class="alert alert-warning text-center" role="alert">
-                    No products found matching your search term "{{ query }}". Please try a different search.
-                </div>
-                <div class="text-center">
-                    <a href="{{ url_for('store.index') }}" class="btn btn-info">Back to Shop</a>
-                </div>
-            </div>
+        <div class="search-empty">
+            {% if query %}
+            <span class="empty-state-icon"><i class="fas fa-search" aria-hidden="true"></i></span>
+            <h2>No products match "{{ query }}"</h2>
+            <p>Check the spelling, try a shorter word (for example "kettle" instead of "electric kettle"), or browse a category.</p>
+            {% endif %}
+            <form class="search-big" action="{{ url_for('store.search') }}" method="GET" role="search">
+                <label for="search-page-input" class="sr-only">Search products</label>
+                <input type="search" id="search-page-input" name="query" class="form-control" value="{{ query }}" placeholder="What are you looking for?" {% if not query %}autofocus{% endif %}>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-search mr-1" aria-hidden="true"></i> Search</button>
+            </form>
+            <p class="search-empty-label">Or browse a category</p>
+            <nav class="category-chips is-wrapping" aria-label="Categories">
+                {% for cat in categories_for_navbar %}
+                <a href="{{ url_for('store.index', category=cat) }}" class="chip">{{ cat_icon(cat) }}{{ cat }}</a>
+                {% endfor %}
+            </nav>
+            <a href="{{ url_for('store.index') }}" class="btn btn-outline-secondary mt-2">Browse all products</a>
         </div>
     {% endif %}
 </div>

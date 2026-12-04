@@ -37,8 +37,13 @@
             {% if move_from_wishlist %}<input type="hidden" name="from_wishlist" value="1">{% endif %}
             <button type="submit" class="btn btn-cart btn-block"><i class="fas fa-cart-plus mr-1"></i> {{ 'Move to cart' if move_from_wishlist else 'Add to cart' }}</button>
         </form>
+        {% elif in_wishlist %}
+        <p class="card-notify"><i class="fas fa-bell" aria-hidden="true"></i> We'll tell you when it's back</p>
         {% else %}
-        <button type="button" class="btn btn-soldout btn-block" disabled>Out of stock</button>
+        <form action="{{ url_for('cart.add_to_wishlist', product_id=P.id) }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-soldout btn-block" aria-label="Tell me when {{ P.name }} is back"><i class="far fa-bell mr-1" aria-hidden="true"></i> Notify me</button>
+        </form>
         {% endif %}
     </div>
 </article>

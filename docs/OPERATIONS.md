@@ -392,8 +392,8 @@ Then check a few products and orders in the admin panel.
 
 ### What the setup already does
 
-- **No third-party scripts.** jQuery 3.7.1, Bootstrap 4.6.2, Font Awesome Free 5.15.4, Chart.js 4.6.1
-  and DataTables 1.13.11 are served from `static/vendor/<library>-<version>/` (with their licences),
+- **No third-party scripts.** jQuery 3.7.1, Bootstrap 4.6.2, Font Awesome Free 5.15.4 and Chart.js 4.6.1
+  are served from `static/vendor/<library>-<version>/` (with their licences),
   not from CDNs. A hacked or blocked CDN can't change the shop's pages, and the Content Security
   Policy (`shop/security.py`) allows scripts only from the shop itself. The only outside requests are
   the Google Fonts stylesheet and font files (not loaded with data saver on). The policy still allows
@@ -401,7 +401,7 @@ Then check a few products and orders in the admin panel.
   the templates moved into `static/js` first.
   *Updating a library:* download the new release from npm (`npm pack bootstrap@4.6.x`), copy its
   `dist` files and licence into a new `static/vendor/<library>-<new version>/` folder, change the
-  paths in the templates (`layout.html`, `admin/admin_layout.html`, `admin/_datatables.html`,
+  paths in the templates (`layout.html`, `admin/admin_layout.html`,
   `admin/report_sales_over_time.html`), test, then delete the old folder. The new folder name also
   makes browsers fetch the new files instead of cached old ones.
 - **Containers** (`Dockerfile`, `docker-compose.yml`):

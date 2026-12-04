@@ -51,6 +51,10 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = 'Lax'
     SESSION_COOKIE_SECURE = env('SESSION_COOKIE_SECURE', '0') == '1'
+    # Our own cookie names: other Flask projects on the same computer (all called "session")
+    # would otherwise overwrite our login and break forms with "CSRF session token is missing"
+    SESSION_COOKIE_NAME = env('SESSION_COOKIE_NAME', 'esa_session')
+    REMEMBER_COOKIE_NAME = env('REMEMBER_COOKIE_NAME', 'esa_remember')
     REMEMBER_COOKIE_HTTPONLY = True
     REMEMBER_COOKIE_SAMESITE = 'Lax'
     REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE

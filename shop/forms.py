@@ -11,13 +11,13 @@ class RegistrationForm(FlaskForm):
         Regexp(r'^[A-Za-z0-9._-]+$', message='Use only letters, numbers, dots, dashes and underscores.')])
     email = StringField('Email', validators=[DataRequired(), Email()])
     password = PasswordField('Password', validators=[DataRequired(), Length(min=8, message="Use at least 8 characters.")])
-    confirm_password = PasswordField('Confirm Password', validators=[DataRequired(), EqualTo('password')])
+    confirm_password = PasswordField('Confirm password', validators=[DataRequired(), EqualTo('password', message='The two passwords are different.')])
     submit = SubmitField('Register')
 
 
 class LoginForm(FlaskForm):
     # Use email or username to login
-    login_identifier = StringField('Username or Email', validators=[DataRequired()])
+    login_identifier = StringField('Username or email', validators=[DataRequired()])
     password = PasswordField('Password', validators=[DataRequired()])
     remember = BooleanField('Remember Me')
     submit = SubmitField('Login')
@@ -30,7 +30,7 @@ class RequestResetForm(FlaskForm):
 
 class ResetPasswordForm(FlaskForm):
     password = PasswordField('Password', validators=[DataRequired(), Length(min=8, message="Use at least 8 characters.")])
-    confirm_password = PasswordField('Confirm Password', validators=[DataRequired(), EqualTo('password')])
+    confirm_password = PasswordField('Confirm password', validators=[DataRequired(), EqualTo('password', message='The two passwords are different.')])
     submit = SubmitField('Reset Password')
 
 
@@ -52,13 +52,13 @@ class UpdateCartForm(FlaskForm): # For updating quantity in cart
 
 
 class ProductForm(FlaskForm):
-    name = StringField('Product Name', validators=[DataRequired(), Length(max=100)])
-    price = FloatField('Current Price (Sale or Regular)', validators=[DataRequired(), NumberRange(min=0.01)]) # This is the actual price
-    original_price = FloatField('Original Price (Set if Current Price is a Sale Price, otherwise leave blank or same as Current Price)', 
+    name = StringField('Product name', validators=[DataRequired(), Length(max=100)])
+    price = FloatField('Price (KSh)', validators=[DataRequired(), NumberRange(min=0.01)]) # This is the actual price
+    original_price = FloatField('Was price (optional)',
     validators=[Optional(), NumberRange(min=0)])
     description = TextAreaField('Description', validators=[Optional(), Length(max=1000)]) # Changed from StringField with widget
     category = SelectField('Category', choices=PRODUCT_CATEGORY_CHOICES, validators=[DataRequired()])
-    stock = IntegerField('Stock Quantity', validators=[InputRequired(message='Enter the stock (0 if sold out).'), NumberRange(min=0)]) # Changed from StringField
+    stock = IntegerField('In stock', validators=[InputRequired(message='Enter the stock (0 if sold out).'), NumberRange(min=0)]) # Changed from StringField
     image = FileField('Product Image', validators=[Optional(), FileAllowed(['jpg', 'png', 'jpeg', 'gif', 'webp'])])
     submit = SubmitField('Save Product')
 
@@ -127,24 +127,24 @@ class DeliveryZoneForm(FlaskForm):
 
 
 class PromotionForm(FlaskForm):
-    title = StringField('Promotion Title', validators=[DataRequired(), Length(max=100)])
-    image = FileField('Promotion Image', 
+    title = StringField('Title', validators=[DataRequired(), Length(max=100)])
+    image = FileField('Banner image', 
                       validators=[Optional(), 
                                   FileAllowed(['jpg', 'png', 'jpeg', 'gif', 'webp'], 'Images only!')])
     target_url = StringField('Link (e.g. /?category=Electronics or /product/12)',
                              validators=[Optional(), Length(max=255),
                                          Regexp(r'^(/(?!/)\S*|https?://\S+)$', message='Use a link that starts with / (a page on this shop) or https://')])
-    alt_text = StringField('Image Alt Text (for accessibility)', 
+    alt_text = StringField('Describe the image (for screen readers)', 
                            validators=[Optional(), Length(max=150)])
     
-    original_price = FloatField('Featured Original Price (Optional, for display on banner)', 
+    original_price = FloatField('Old price, for your records (never shown)', 
                                 validators=[Optional(), NumberRange(min=0)])
-    promo_price = FloatField('Featured Promotional Price (Optional, for display on banner)', 
+    promo_price = FloatField('Price shown on the banner (optional)', 
                              validators=[Optional(), NumberRange(min=0)])
-    discount_text = StringField('Discount Text (e.g., "50% OFF", "Summer Sale")', 
+    discount_text = StringField('Label on the banner (optional)', 
                                 validators=[Optional(), Length(max=50)])
     
-    is_active = BooleanField('Active (Show on Homepage)', default=True)
-    display_order = IntegerField('Display Order (0 is first)', default=0, 
+    is_active = BooleanField('Show on the home page', default=True)
+    display_order = IntegerField('Position (0 = first)', default=0, 
                                  validators=[Optional(), NumberRange(min=0)])
     submit = SubmitField('Save Promotion')

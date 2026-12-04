@@ -1,157 +1,90 @@
 {% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head, empty %}
 
-{% block admin_title %}{{ title }} - Admin Panel{% endblock %}
+{% block admin_title %}Sales over time{% endblock %}
 
-{% block admin_head_extra %}
-    <style>
-        .report-summary-card {
-            text-align: center;
-        }
-        .report-summary-card .card-title {
-            font-size: 0.9rem;
-            color: #6c757d;
-            text-transform: uppercase;
-            margin-bottom: 0.25rem;
-        }
-        .report-summary-card .card-text {
-            font-size: 1.75rem;
-            font-weight: bold;
-            color: #333;
-        }
-    </style>
-{% endblock %}
+{% macro range_link(n, label) -%}
+<a href="{{ url_for('admin.report_sales_over_time', start_date=quick_starts[n], end_date=end_date) }}" class="btn btn-sm {{ 'btn-primary' if days == n else 'btn-outline-secondary' }}">{{ label }}</a>
+{%- endmacro %}
 
 {% block admin_content %}
-<div class="container-fluid">
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">{{ title }}</h1>
+{% call page_head('Sales over time', 'Reports', 'Counted like "Sales today" on the dashboard: every order except cancelled, failed and refunded ones (cash on delivery included). Days are Nairobi days.') %}
+    <a href="{{ url_for('admin.report_sales_by_product', start_date=start_date, end_date=end_date) }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-box mr-1" aria-hidden="true"></i> By product</a>
+{% endcall %}
+
+<div class="card">
+    <div class="card-body">
+        <form method="GET" action="{{ url_for('admin.report_sales_over_time') }}" class="report-filter">
+            <div class="form-group">
+                <label for="start_date">From</label>
+                <input type="date" class="form-control" id="start_date" name="start_date" value="{{ start_date }}">
+            </div>
+            <div class="form-group">
+                <label for="end_date">To</label>
+                <input type="date" class="form-control" id="end_date" name="end_date" value="{{ end_date }}">
+            </div>
+            <button type="submit" class="btn btn-primary">Show</button>
+            <span class="quick-ranges ml-lg-auto">{{ range_link(7, 'Last 7 days') }}{{ range_link(30, 'Last 30 days') }}{{ range_link(90, 'Last 90 days') }}</span>
+        </form>
     </div>
+</div>
 
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Filter Report</h6>
-        </div>
-        <div class="card-body">
-            <form method="GET" action="{{ url_for('admin.report_sales_over_time') }}" class="form-inline">
-                <div class="form-group mb-2 mr-sm-2">
-                    <label for="start_date" class="mr-2">Start Date:</label>
-                    <input type="date" class="form-control form-control-sm" id="start_date" name="start_date" value="{{ start_date }}">
-                </div>
-                <div class="form-group mb-2 mr-sm-2">
-                    <label for="end_date" class="mr-2">End Date:</label>
-                    <input type="date" class="form-control form-control-sm" id="end_date" name="end_date" value="{{ end_date }}">
-                </div>
-                <button type="submit" class="btn btn-sm btn-primary mb-2">Apply Filter</button>
-            </form>
-        </div>
+<section class="kpi-grid is-3" aria-label="Totals for this period">
+    <div class="kpi-card">
+        <span class="kpi-top"><span class="kpi-label">Sales</span><span class="kpi-icon is-ok"><i class="fas fa-coins" aria-hidden="true"></i></span></span>
+        <span class="kpi-value">{{ total_sales_period|money }}</span>
+        <span class="kpi-note">{{ days }} day{{ '' if days == 1 else 's' }}</span>
     </div>
-
-    <!-- Summary Stats -->
-    <div class="row mb-4">
-        <div class="col-md-4">
-            <div class="card report-summary-card shadow-sm">
-                <div class="card-body">
-                    <h5 class="card-title">Total Sales</h5>
-                    <p class="card-text">{{ total_sales_period|money }}</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card report-summary-card shadow-sm">
-                <div class="card-body">
-                    <h5 class="card-title">Total Orders</h5>
-                    <p class="card-text">{{ total_orders_period }}</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card report-summary-card shadow-sm">
-                <div class="card-body">
-                    <h5 class="card-title">Avg. Order Value</h5>
-                    <p class="card-text">{{ average_order_value|money }}</p>
-                </div>
-            </div>
-        </div>
+    <div class="kpi-card">
+        <span class="kpi-top"><span class="kpi-label">Orders</span><span class="kpi-icon"><i class="fas fa-shopping-bag" aria-hidden="true"></i></span></span>
+        <span class="kpi-value">{{ total_orders_period }}</span>
+        <span class="kpi-note">not cancelled or refunded</span>
     </div>
+    <div class="kpi-card">
+        <span class="kpi-top"><span class="kpi-label">Average order</span><span class="kpi-icon is-accent"><i class="fas fa-receipt" aria-hidden="true"></i></span></span>
+        <span class="kpi-value">{{ average_order_value|money }}</span>
+        <span class="kpi-note">per order</span>
+    </div>
+</section>
 
-
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Daily Sales Chart ({{ start_date }} to {{ end_date }})</h6>
-        </div>
-        <div class="card-body">
-            <div style="height: 400px; width: 100%;"> {# Container for chart responsiveness #}
-                <canvas id="salesOverTimeChart"></canvas>
-            </div>
-        </div>
+<div class="card">
+    {% call card_head('Daily sales', 'fa-chart-line') %}<span class="text-muted">{{ period_label }}</span>{% endcall %}
+    <div class="card-body">
+        {% if total_orders_period %}
+        <div class="chart-box"><canvas id="salesOverTimeChart" role="img" aria-label="Daily sales from {{ start_date }} to {{ end_date }}, {{ total_sales_period|money }} in total"></canvas></div>
+        {% else %}
+            {% call empty('fa-chart-line', 'No sales in this period', 'Try a longer period, or check back after your next order.') %}
+                <a href="{{ url_for('admin.report_sales_over_time', start_date=quick_starts[90], end_date=end_date) }}" class="btn btn-outline-secondary">Show the last 90 days</a>
+            {% endcall %}
+        {% endif %}
     </div>
 </div>
 {% endblock %}
 
 {% block admin_scripts_extra %}
+{% if total_orders_period %}
 {# Chart.js is served from our own static/vendor folder (no CDN) #}
 <script src="{{ url_for('static', filename='vendor/chartjs-4.6.1/chart.umd.min.js') }}"></script>
 <script>
-$(document).ready(function() {
-    var ctxSales = document.getElementById('salesOverTimeChart').getContext('2d');
-    // Parse the JSON data passed from Flask
-    // The view sends JSON strings; parse them (but also accept plain lists) so the chart gets arrays, not characters
-    var chartLabels = {{ labels|tojson }};
-    var chartDataPoints = {{ data_points|tojson }};
-    if (typeof chartLabels === 'string') chartLabels = JSON.parse(chartLabels);
-    if (typeof chartDataPoints === 'string') chartDataPoints = JSON.parse(chartDataPoints);
-    var salesOverTimeChart = new Chart(ctxSales, {
-        type: 'line',
-        data: {
-            labels: chartLabels,
-            datasets: [{
-                label: 'Daily Sales ({{ CURRENCY_SYMBOL }})',
-                data: chartDataPoints,
-                borderColor: 'rgb(75, 192, 192)',
-                backgroundColor: 'rgba(75, 192, 192, 0.2)',
-                tension: 0.1,
-                fill: true,
-                pointRadius: 3,
-                pointHoverRadius: 5
-            }]
-        },
+(function () {
+    var labels = {{ labels|tojson }}, points = {{ data_points|tojson }};
+    if (typeof labels === 'string') labels = JSON.parse(labels);
+    if (typeof points === 'string') points = JSON.parse(points);
+    var cur = {{ CURRENCY_SYMBOL|tojson }};
+    var fmt = function (v) { return cur + ' ' + Number(v).toLocaleString('en-KE', { maximumFractionDigits: 0 }); };
+    new Chart(document.getElementById('salesOverTimeChart'), {
+        type: 'bar',
+        data: { labels: labels, datasets: [{ label: 'Sales', data: points, backgroundColor: '#1d8fd6', hoverBackgroundColor: '#0b2545', borderRadius: 4, maxBarThickness: 28 }] },
         options: {
-            responsive: true,
-            maintainAspectRatio: false, // Important for canvas wrapper to control size
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return fmt(c.parsed.y); } } } },
             scales: {
-                y: {
-                    beginAtZero: true,
-                    ticks: {
-                        // Currency prefix on the axis ticks
-                        callback: function(value, index, values) {
-                            return '{{ CURRENCY_SYMBOL }} ' + Number(value).toLocaleString();
-                        }
-                    }
-                },
-                x: {
-                    grid: {
-                        display: false // Hide x-axis grid lines for cleaner look
-                    }
-                }
-            },
-            plugins: {
-                tooltip: {
-                    callbacks: {
-                        label: function(context) {
-                            let label = context.dataset.label || '';
-                            if (label) {
-                                label += ': ';
-                            }
-                            if (context.parsed.y !== null) {
-                                label += '{{ CURRENCY_SYMBOL }} ' + Number(context.parsed.y).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                            }
-                            return label;
-                        }
-                    }
-                }
+                y: { beginAtZero: true, suggestedMax: 1000, ticks: { precision: 0, callback: fmt, color: '#5b6b82' }, grid: { color: '#e1e8f0' } },
+                x: { grid: { display: false }, ticks: { color: '#5b6b82', autoSkip: true, maxRotation: 0 } }
             }
         }
     });
-});
+})();
 </script>
+{% endif %}
 {% endblock %}

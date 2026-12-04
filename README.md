@@ -31,7 +31,7 @@ email updates, optional SMS via Africa's Talking, promotions banner, reports and
 - SQLite on your own computer, PostgreSQL on the live site (psycopg 3)
 - Pillow for resized WebP photos, pyotp + qrcode for two-step login
 - Bootstrap 4.6 templates (Jinja), a small service worker for the installable app
-- jQuery, Bootstrap, Font Awesome, Chart.js and DataTables are self-hosted in `static/vendor/` (no CDNs)
+- jQuery, Bootstrap, Font Awesome and Chart.js are self-hosted in `static/vendor/` (no CDNs)
 - Gunicorn + Caddy (automatic HTTPS) in Docker; read-only, non-root `web` container (see docs/OPERATIONS.md, section 7)
 - Optional: Sentry for error reports, Africa's Talking for SMS
 - pytest test suite; GitHub Actions runs it on SQLite and PostgreSQL; Dependabot proposes weekly updates
@@ -62,6 +62,12 @@ You need Python 3.10 or newer (Docker and the automatic checks use 3.12).
    For local work you can leave most of it empty. Leave `DATABASE_URL` empty to use the
    SQLite file `sales.db`. Without email settings, emails are not sent. In debug mode the
    verification code is written to the terminal when the email fails.
+   If `FLASK_SECRET_KEY` is empty, the shop makes a key once and keeps it in `instance/secret_key`
+   (your computer only - the live server must have `FLASK_SECRET_KEY` set, or it won't start).
+
+   To open the shop on your phone, start it with `flask --app app run --host 0.0.0.0` and open
+   `http://<your PC's IPv4 address>:5000` on a phone on the same Wi-Fi (find the address with
+   `ipconfig` on Windows). Don't add `--debug` when other devices can reach it.
 
 4. Create the database and your admin account:
 
@@ -159,7 +165,7 @@ shop/
   admin/                admin panel (/admin): dashboard, products, orders, members, delivery, settings
 templates/              HTML (Jinja); admin/ for the admin panel, emails/ for email bodies
 static/                 CSS, JavaScript (incl. the service worker sw.js), logos and icons
-static/vendor/          self-hosted front-end libraries (jQuery, Bootstrap, Font Awesome, Chart.js, DataTables)
+static/vendor/          self-hosted front-end libraries (jQuery, Bootstrap, Font Awesome, Chart.js)
 static/uploads/         product and promotion photos (not in git)
 private_uploads/        packing-proof photos/videos - not public (not in git)
 tests/                  pytest suite

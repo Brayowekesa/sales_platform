@@ -75,7 +75,7 @@ def test_landmark_and_map_pin_reach_the_rider(app, login, db):
     oid, landmark, lat, lng = db().execute('SELECT id, delivery_landmark, delivery_lat, delivery_lng FROM orders').fetchone()
     assert landmark == 'Green gate opposite Total petrol station' and round(lat, 4) == -1.2833 and round(lng, 4) == 36.8235
     admin = login('admin', 'adminpass')
-    assert b'Open pin in Google Maps' in admin.get(f'/admin/orders/{oid}').data
+    assert b'Open in Google Maps' in admin.get(f'/admin/orders/{oid}').data
     admin.post(f'/admin/orders/update_status/{oid}', data={'status': 'Shipped'})
     with app.test_request_context():
         page = app.test_client().get(f'/deliver/{rider_token(oid)}').data.decode()

@@ -23,14 +23,34 @@ def admin_products():
     page = max(1, min(request.args.get('page', 1, type=int), 10000))   # a huge or negative page can't break the query
     per_page = 10  # Number of products per admin page
 
+    # Search the whole catalogue (not just the page on screen) and filter by category / stock
+    q = (request.args.get('q') or '').strip()[:100]
+    category = request.args.get('category') or ''
+    stock_filter = request.args.get('stock') or ''
+    conditions, params = [], []
+    if q:
+        conditions.append('lower(name) LIKE lower(?)')
+        params.append(f'%{q}%')
+    if category:
+        conditions.append('category = ?')
+        params.append(category)
+    if stock_filter == 'low':
+        conditions.append('stock > 0 AND stock <= ?')
+        params.append(current_app.config.get('LOW_STOCK_THRESHOLD', 5))
+    elif stock_filter == 'out':
+        conditions.append('stock <= 0')
+    where = (' WHERE ' + ' AND '.join(conditions)) if conditions else ''
+
     with get_db_connection() as conn:
-        total_products_data = conn.execute('SELECT COUNT(id) FROM products').fetchone()
+        total_products_data = conn.execute(f'SELECT COUNT(id) FROM products{where}', params).fetchone()
         total_products_count = total_products_data[0] if total_products_data else 0
+        categories = [r['category'] for r in conn.execute(
+            "SELECT DISTINCT category FROM products WHERE category IS NOT NULL AND category != '' ORDER BY category").fetchall()]
 
         offset = (page - 1) * per_page
         raw_products = conn.execute(
-            'SELECT id, name, category, price, stock, added_at, image FROM products ORDER BY added_at DESC LIMIT ? OFFSET ?',
-            (per_page, offset)
+            f'SELECT id, name, category, price, original_price, stock, added_at, image FROM products{where} ORDER BY added_at DESC, id DESC LIMIT ? OFFSET ?',
+            (*params, per_page, offset)
         ).fetchall()
 
         products = []
@@ -50,12 +70,15 @@ def admin_products():
             products.append(product_dict)
 
         total_pages = (total_products_count + per_page - 1) // per_page if total_products_count > 0 else 0
-        pagination_query_params = {}  # Add any filter params here if you implement them
+        pagination_query_params = {k: v for k, v in (('q', q), ('category', category), ('stock', stock_filter)) if v}
 
     return render_template(
         'admin/products.html',
         products=products, # Pass the processed list
-        title='Manage Products',
+        title='Products',
+        q=q, category=category, stock_filter=stock_filter, categories=categories,
+        total_count=total_products_count,
+        low_stock_threshold=current_app.config.get('LOW_STOCK_THRESHOLD', 5),
         current_page=page,
         total_pages=total_pages,
         endpoint='admin.admin_products',

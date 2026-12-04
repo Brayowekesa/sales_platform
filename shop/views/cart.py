@@ -16,7 +16,8 @@ def view_cart():
     update_forms = {} # To hold a form for each item
     with get_db_connection() as conn:
         cart_items = apply_deal_prices(conn, conn.execute('''
-            SELECT p.id, p.name, p.price, p.image, p.stock, c.quantity, c.deal_id
+            SELECT p.id, p.name, p.price, p.image, p.stock, c.quantity, c.deal_id,
+                   p.original_price, p.was_price_verified, p.discount_started_at
             FROM carts c
             JOIN products p ON c.product_id = p.id
             WHERE c.user_id = ?
@@ -28,7 +29,20 @@ def view_cart():
 
 
     total_price = sum(item['price'] * item['quantity'] for item in cart_items)
-    return render_template('cart.html', cart_items=cart_items, total_price=total_price, update_forms=update_forms, title='Your Cart')
+    # Savings shown in the cart: only checked discounts (same honest-price rule as the product page)
+    from shop.pricing import honest_discount
+    savings = 0
+    for item in cart_items:
+        item['was_price'] = None
+        if not item.get('deal') and honest_discount(item):
+            item['was_price'] = item['original_price']
+            savings += (float(item['original_price']) - float(item['price'])) * item['quantity']
+        elif item.get('deal') and item.get('normal_price') and float(item['normal_price']) > float(item['price']):
+            item['was_price'] = item['normal_price']
+            savings += (float(item['normal_price']) - float(item['price'])) * item['quantity']
+    item_count = sum(item['quantity'] for item in cart_items)
+    return render_template('cart.html', cart_items=cart_items, total_price=total_price, savings=savings, item_count=item_count,
+                           update_forms=update_forms, title='Your Cart')
 
 
 @bp.route('/cart/add/<int:product_id>', methods=['POST'])
