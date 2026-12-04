@@ -1,5 +1,5 @@
 """The logged-in user."""
-from flask import request
+from flask import current_app, request
 from flask_login import UserMixin, login_user
 from werkzeug.security import check_password_hash
 from shop.db import get_db_connection
@@ -62,5 +62,5 @@ def end_other_sessions(conn, user_id):
 
 def stay_logged_in(user_id):
     """After end_other_sessions() for the current user: keep THIS device logged in."""
-    remember = bool(request.cookies.get('remember_token'))
+    remember = bool(request.cookies.get(current_app.config.get('REMEMBER_COOKIE_NAME', 'remember_token')))
     login_user(load_user(user_id), remember=remember)
