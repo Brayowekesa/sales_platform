@@ -1,14 +1,14 @@
 {% extends "layout.html" %}
 
 {% block title %}
-    Your Shopping Cart
+    Your Cart
 {% endblock %}
 
 {% block content %}
-<div class="container page-shell">
+<div class="container page-shell cart-page">
     <div class="page-head">
-        <h1 class="page-heading">Your Shopping Cart</h1>
-        {% if cart_items %}<p class="page-sub">{{ cart_items|length }} item{{ '' if cart_items|length == 1 else 's' }} in your cart</p>{% endif %}
+        <h1 class="page-heading">Your cart</h1>
+        {% if cart_items %}<p class="page-sub">{{ item_count }} item{{ '' if item_count == 1 else 's' }} in your cart</p>{% endif %}
     </div>
 
     {% if cart_items %}
@@ -22,25 +22,27 @@
                     </a>
                     <div class="cart-info">
                         <a href="{{ url_for('store.product_details', product_id=item.id) }}" class="cart-name">{{ item.name }}</a>
-                        <span class="cart-unit">{{ item.price|money }} each{% if item.deal %} <span class="deal-chip"><i class="fas fa-users"></i> Pamoja price</span>{% endif %}</span>
+                        <span class="cart-unit">{{ item.price|money }} each{% if item.was_price %} <s class="cart-was">{{ item.was_price|money }}</s>{% endif %}{% if item.deal %} <span class="deal-chip"><i class="fas fa-users" aria-hidden="true"></i> Pamoja price</span>{% endif %}</span>
                         {% if item.deal %}<p class="small text-muted mb-0">Drops to {{ item.deal.best_price|money }} if {{ item.deal.tiers[-1].buyers }} people buy. You pay the lowest price reached. Max {{ item.deal.max_per_buyer }} per person.</p>{% endif %}
                         {% if item.quantity > item.stock %}
-                            <p class="small text-danger mb-0">Note: Requested quantity ({{ item.quantity }}) exceeds available stock ({{ item.stock }}). Please adjust.</p>
-                        {% elif item.stock < 5 %}
-                            <p class="small text-warning mb-0">Low stock!</p>
+                            <p class="small text-danger mb-0">Only {{ item.stock }} left - please lower the quantity to {{ item.stock }} or less.</p>
+                        {% elif item.stock <= 5 %}
+                            <p class="small text-warning mb-0">Only {{ item.stock }} left</p>
                         {% endif %}
                         <div class="cart-controls">
-                            {# Update Quantity Form #}
+                            {# Quantity: - / + save straight away; typing a number and pressing Update also works #}
                             <form action="{{ url_for('cart.update_cart_item', product_id=item.id) }}" method="POST" class="cart-qty cart-update-form">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                                <button type="button" class="btn qty-step" data-target="qty_{{ item.id }}" data-step="-1" aria-label="One less {{ item.name }}" {% if item.quantity <= 1 %}disabled{% endif %}><i class="fas fa-minus" aria-hidden="true"></i></button>
                                 <label for="qty_{{ item.id }}" class="sr-only">Quantity of {{ item.name }}</label>
-                                <input type="number" id="qty_{{ item.id }}" name="quantity" value="{{ item.quantity }}" min="1" max="{{ item.stock }}" class="form-control" required>
-                                <button type="submit" class="btn btn-outline-secondary btn-icon" title="Update quantity" aria-label="Update quantity of {{ item.name }}"><i class="fas fa-sync-alt" aria-hidden="true"></i></button>
+                                <input type="number" id="qty_{{ item.id }}" name="quantity" value="{{ item.quantity }}" min="1" max="{{ item.stock }}" class="form-control" inputmode="numeric" required>
+                                <button type="button" class="btn qty-step" data-target="qty_{{ item.id }}" data-step="1" aria-label="One more {{ item.name }}" {% if item.quantity >= item.stock %}disabled{% endif %}><i class="fas fa-plus" aria-hidden="true"></i></button>
+                                <button type="submit" class="btn btn-link btn-sm qty-update">Update</button>
                             </form>
                             {# Remove from Cart Form #}
-                            <form action="{{ url_for('cart.remove_from_cart', product_id=item.id) }}" method="POST">
+                            <form action="{{ url_for('cart.remove_from_cart', product_id=item.id) }}" method="POST" class="ml-auto">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                                <button type="submit" class="btn btn-outline-danger btn-icon" title="Remove item" aria-label="Remove {{ item.name }} from cart"><i class="fas fa-trash-alt" aria-hidden="true"></i></button>
+                                <button type="submit" class="btn btn-link cart-remove" aria-label="Remove {{ item.name }} from cart"><i class="fas fa-trash-alt" aria-hidden="true"></i><span class="cart-remove-label"> Remove</span></button>
                             </form>
                         </div>
                     </div>
@@ -48,24 +50,25 @@
                 </li>
                 {% endfor %}
             </ul>
-            <form action="{{ url_for('cart.empty_cart') }}" method="POST" class="mt-2">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                <button type="submit" class="btn btn-link text-muted px-0" onclick="return confirm('Are you sure you want to empty your cart?');">
-                    <i class="fas fa-times-circle" aria-hidden="true"></i> Empty Cart
-                </button>
-            </form>
+            <div class="cart-after">
+                <a href="{{ url_for('store.index') }}" class="btn btn-link px-0"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> Continue shopping</a>
+                <form action="{{ url_for('cart.empty_cart') }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <button type="submit" class="btn btn-link text-muted px-0" onclick="return confirm('Remove everything from your cart?');">Empty cart</button>
+                </form>
+            </div>
         </div>
 
         <div class="col-lg-4">
             <aside class="summary-card" aria-labelledby="cart-summary-title">
-                <h2 id="cart-summary-title" class="summary-card-title">Cart Summary</h2>
+                <h2 id="cart-summary-title" class="summary-card-title">Summary</h2>
                 <dl class="summary-totals">
-                    <div><dt>Subtotal</dt><dd>{{ total_price|money }}</dd></div>
+                    <div><dt>Subtotal ({{ item_count }} item{{ '' if item_count == 1 else 's' }})</dt><dd>{{ total_price|money }}</dd></div>
+                    {% if savings > 0 %}<div class="summary-save"><dt>You save</dt><dd>{{ savings|money }}</dd></div>{% endif %}
                     <div><dt>Delivery</dt><dd class="text-muted font-weight-normal">Chosen at checkout</dd></div>
                     <div class="summary-total"><dt>Total</dt><dd>{{ total_price|money }}</dd></div>
                 </dl>
-                <a href="{{ url_for('orders.checkout') }}" class="btn btn-cart btn-block btn-lg mt-3"><i class="fas fa-lock mr-1" aria-hidden="true"></i> Proceed to Checkout</a>
-                <a href="{{ url_for('store.index') }}" class="btn btn-outline-secondary btn-block mt-2"><i class="fas fa-shopping-bag mr-1" aria-hidden="true"></i> Continue Shopping</a>
+                <a href="{{ url_for('orders.checkout') }}" class="btn btn-cart btn-block btn-lg mt-3" id="cart-checkout"><i class="fas fa-lock mr-1" aria-hidden="true"></i> Proceed to checkout</a>
                 <ul class="summary-perks">
                     <li><i class="fas fa-mobile-alt" aria-hidden="true"></i> Pay with M-Pesa or cash on delivery</li>
                     <li><i class="fas fa-key" aria-hidden="true"></i> Delivery confirmed with your PIN</li>
@@ -74,12 +77,21 @@
         </div>
     </div>
 
+    {# Phones: total and Checkout always in reach #}
+    <div class="buy-bar d-lg-none" role="region" aria-label="Checkout">
+        <div class="buy-bar-price">
+            <span class="buy-bar-label">Total</span>
+            <span class="buy-bar-now">{{ total_price|money }}</span>
+        </div>
+        <a href="{{ url_for('orders.checkout') }}" class="btn btn-cart buy-bar-btn"><i class="fas fa-lock mr-1" aria-hidden="true"></i> Checkout</a>
+    </div>
+
     {% else %}
         <div class="empty-state">
             <span class="empty-state-icon"><i class="fas fa-shopping-cart" aria-hidden="true"></i></span>
-            <h2>Your shopping cart is currently empty.</h2>
+            <h2>Your cart is empty</h2>
             <p>Find something you like and it will show up here.</p>
-            <a href="{{ url_for('store.index') }}" class="btn btn-primary btn-lg">Start Shopping!</a>
+            <a href="{{ url_for('store.index') }}" class="btn btn-primary btn-lg">Start shopping</a>
         </div>
     {% endif %}
 </div>

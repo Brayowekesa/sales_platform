@@ -1,67 +1,48 @@
 {% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, empty %}
 
-{% block admin_title %}
-    Activity Logs
-{% endblock %}
+{% block admin_title %}Activity log{% endblock %}
 
 {% block admin_content %}
-<div class="container-fluid">
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">System Activity Logs</h1>
-    </div>
+{% call page_head('Activity log', 'Security', 'Everything that happened in the shop, newest first: orders, admin changes, logins and more.') %}{% endcall %}
 
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">Recorded Activities</h6>
-        </div>
-        <div class="card-body">
-            {% if logs %}
-            <div class="table-responsive">
-                <table class="table table-bordered table-sm" id="dataTableLogs" width="100%" cellspacing="0">
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Timestamp</th>
-                            <th>User</th>
-                            <th>Action</th>
-                            <th>Details</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for log_entry in logs %}
-                        <tr>
-                            <td>{{ log_entry.id }}</td>
-                            <td>{{ log_entry.timestamp|localtime('%Y-%m-%d %H:%M:%S') or 'N/A' }}</td>
-                            <td>{{ log_entry.username if log_entry.username else 'System' }}</td>
-                            <td>{{ log_entry.action }}</td>
-                            <td><small>{{ log_entry.details if log_entry.details else '-' }}</small></td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+<div class="filter-bar">
+    <nav class="status-tabs" aria-label="Filter activity">
+        <a href="{{ url_for('admin.admin_activity_logs') }}" class="status-tab {{ 'active' if not kind }}">Everything</a>
+        <a href="{{ url_for('admin.admin_activity_logs', kind='orders') }}" class="status-tab {{ 'active' if kind == 'orders' }}">Orders</a>
+        <a href="{{ url_for('admin.admin_activity_logs', kind='admin') }}" class="status-tab {{ 'active' if kind == 'admin' }}">Admin changes</a>
+        <a href="{{ url_for('admin.admin_activity_logs', kind='logins') }}" class="status-tab {{ 'active' if kind == 'logins' }}">Logins &amp; accounts</a>
+    </nav>
+    <span class="text-muted small">{{ total_count }} entr{{ 'y' if total_count == 1 else 'ies' }}</span>
+</div>
 
-            {% if total_pages and total_pages > 1 %}
-                {% include 'includes/_pagination.html' %}
-            {% endif %}
-            {% else %}
-            <div class="alert alert-info text-center">
-                No activity logs found.
-            </div>
-            {% endif %}
+<div class="card">
+    <div class="card-body p-0">
+        {% if logs %}
+        <div class="table-responsive">
+            <table class="table admin-table table-sm stack-table" id="dataTableLogs">
+                <thead><tr><th class="col-date">When</th><th>Who</th><th>What</th><th>Details</th></tr></thead>
+                <tbody>
+                    {% for log_entry in logs %}
+                    <tr>
+                        <td class="col-date">{{ log_entry.timestamp|localtime or '-' }}</td>
+                        <td data-label="Who">{{ log_entry.username if log_entry.username else 'System' }}</td>
+                        <td><strong>{{ log_entry.action }}</strong></td>
+                        <td class="log-details">
+                            {% if log_entry.product_names %}<span class="d-block">{{ log_entry.product_names|join(', ') }}</span>{% endif %}
+                            <small class="text-muted">{{ log_entry.details if log_entry.details else '-' }}</small>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
+        {% else %}
+            {% call empty('fa-clipboard-list', 'Nothing logged yet', 'Activity appears here as customers and staff use the shop.') %}{% endcall %}
+        {% endif %}
     </div>
 </div>
-{% endblock %}
-
-{% block admin_scripts_extra %}
-{# Optional: DataTables for Logs table
-   <script>
-       $(document).ready( function () {
-           $('#dataTableLogs').DataTable({
-               "order": [[ 1, "desc" ]] // Default sort by timestamp descending
-           });
-       } );
-   </script>
-#}
+{% if total_pages and total_pages > 1 %}
+    {% include 'includes/_pagination.html' %}
+{% endif %}
 {% endblock %}

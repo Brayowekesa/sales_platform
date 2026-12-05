@@ -1,86 +1,76 @@
 {% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head, empty %}
+{% from 'includes/_macros.html' import status_badge %}
 
-{% block admin_title %}
-    Manage Orders
-{% endblock %}
+{% block admin_title %}Orders{% endblock %}
 
 {% block admin_content %}
-<div class="container-fluid">
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-0 text-gray-800">Manage Orders</h1>
-        {# Optional: Add button for creating manual orders if needed #}
-    </div>
+{% call page_head('Orders', 'Sales', 'Pack and send Processing orders first. Click an order to update its status.') %}
+    <a href="{{ url_for('admin.report_sales_over_time') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-chart-line mr-1" aria-hidden="true"></i> Sales report</a>
+{% endcall %}
 
-    <div class="card shadow mb-4">
-        <div class="card-header py-3">
-            <h6 class="m-0 font-weight-bold text-primary">All Customer Orders</h6>
-        </div>
-        <div class="card-body">
-            {% if orders %}
-            <div class="table-responsive">
-                <table class="table table-bordered table-hover" id="dataTableOrders" width="100%" cellspacing="0">
-                    <thead>
-                        <tr>
-                            <th>Order ID</th>
-                            <th>Customer</th>
-                            <th>Date Placed</th>
-                            <th>Total Amount</th>
-                            <th>Payment Method</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for order in orders %}
-                        <tr>
-                            <td>#{{ order.id }}</td>
-                            <td>{{ order.username }}</td>
-                            <td>{{ order.order_date|localtime('%Y-%m-%d %H:%M') or 'N/A' }}</td>
-                            <td>{{ order.total_amount|money }}</td>
-                            <td>{{ order.payment_method if order.payment_method else 'N/A' }}</td>
-                            <td>
-                                {% if order.status == 'Paid' or order.status == 'Delivered' %}
-                                    <span class="badge badge-success">{{ order.status }}</span>
-                                {% elif order.status == 'Processing' or order.status == 'Shipped' %}
-                                    <span class="badge badge-info">{{ order.status }}</span>
-                                {% elif order.status == 'Pending' or order.status == 'Pending Payment' %}
-                                    <span class="badge badge-warning">{{ order.status }}</span>
-                                {% elif order.status == 'Cancelled' or order.status == 'Payment Failed' or order.status == 'Refunded' %}
-                                    <span class="badge badge-danger">{{ order.status }}</span>
-                                {% else %}
-                                    <span class="badge badge-secondary">{{ order.status if order.status else 'Unknown' }}</span>
-                                {% endif %}
-                            </td>
-                            <td>
-                                <a href="{{ url_for('admin.admin_order_details', order_id=order.id) }}" class="btn btn-info btn-sm" title="View Order Details">
-                                    <i class="fas fa-eye"></i>
-                                </a>
-                                {# Further actions like 'Mark Shipped' could be buttons here if not on detail page #}
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% else %}
-            <div class="alert alert-info text-center">
-                No orders found.
-            </div>
+<div class="filter-bar">
+    <nav class="status-tabs" aria-label="Filter by status">
+        <a href="{{ url_for('admin.admin_orders', q=q or None) }}" class="status-tab {{ 'active' if current_status_filter == 'All' }}" {% if current_status_filter == 'All' %}aria-current="page"{% endif %}>All <span class="count">{{ all_count }}</span></a>
+        {% for st in ['Pending', 'Pending Payment', 'Processing', 'Paid', 'Shipped', 'Delivered', 'Cancelled', 'Payment Failed', 'Refunded'] %}
+            {% if status_counts.get(st) or current_status_filter == st or st in ('Processing', 'Shipped', 'Delivered') %}
+            <a href="{{ url_for('admin.admin_orders', status=st, q=q or None) }}" class="status-tab {{ 'active' if current_status_filter == st }}" {% if current_status_filter == st %}aria-current="page"{% endif %}>{{ st }} <span class="count">{{ status_counts.get(st, 0) }}</span></a>
             {% endif %}
-        </div>
-    </div>
-    {# Add pagination here if you implement it for admin order listing #}
+        {% endfor %}
+    </nav>
+    <form method="GET" action="{{ url_for('admin.admin_orders') }}" class="search-inline" role="search">
+        {% if current_status_filter != 'All' %}<input type="hidden" name="status" value="{{ current_status_filter }}">{% endif %}
+        <label for="order-q" class="sr-only">Search orders</label>
+        <input type="search" id="order-q" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Order no., name or phone">
+        <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-search" aria-hidden="true"></i><span class="sr-only">Search</span></button>
+        {% if q %}<a href="{{ url_for('admin.admin_orders', status=None if current_status_filter == 'All' else current_status_filter) }}" class="btn btn-sm btn-link">Clear</a>{% endif %}
+    </form>
 </div>
-{% endblock %}
 
-{% block admin_scripts_extra %}
-{# Optional: DataTables for Orders table
-   <script>
-       $(document).ready( function () {
-           $('#dataTableOrders').DataTable({
-               "order": [[ 2, "desc" ]] // Default sort by date descending
-           });
-       } );
-   </script>
-#}
+<div class="card">
+    <div class="card-body p-0">
+        {% if orders %}
+        <div class="table-responsive">
+            <table class="table admin-table table-hover stack-table" id="dataTableOrders">
+                <thead>
+                    <tr>
+                        <th>Order</th>
+                        <th>Customer</th>
+                        <th class="col-date">Placed</th>
+                        <th>Payment</th>
+                        <th>Status</th>
+                        <th class="col-money">Total</th>
+                        <th class="col-actions"><span class="sr-only">Open</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for order in orders %}
+                    <tr>
+                        <td><a href="{{ url_for('admin.admin_order_details', order_id=order.id) }}" class="cell-title">#{{ order.id }}</a></td>
+                        <td>
+                            <strong>{{ order.contact_name or order.username }}</strong>{% if order.is_gift %} <span class="tag tag-warn" title="Gift order"><i class="fas fa-gift" aria-hidden="true"></i> Gift</span>{% endif %}
+                            <span class="cell-sub">{{ order.username }}{% if order.contact_phone %} · {{ order.contact_phone }}{% endif %}{% if order.delivery_zone %} · {{ order.delivery_zone }}{% endif %}</span>
+                        </td>
+                        <td class="col-date" data-label="Placed">{{ order.order_date|localtime or '-' }}</td>
+                        <td data-label="Payment">{{ 'M-Pesa' if order.payment_method == 'Lipa na M-Pesa' else (order.payment_method or '-') }}</td>
+                        <td>{{ status_badge(order.status, 'staff') }}</td>
+                        <td class="col-money" data-label="Total"><strong>{{ order.total_amount|money }}</strong></td>
+                        <td class="col-actions"><span class="row-actions"><a href="{{ url_for('admin.admin_order_details', order_id=order.id) }}" class="btn btn-outline-primary" aria-label="Open order #{{ order.id }}">Open</a></span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% elif q or current_status_filter != 'All' %}
+            {% call empty('fa-search', 'No orders here', 'No orders match this filter' ~ (' and "' ~ q ~ '"' if q else '') ~ '.') %}
+                <a href="{{ url_for('admin.admin_orders') }}" class="btn btn-outline-secondary">Show all orders</a>
+            {% endcall %}
+        {% else %}
+            {% call empty('fa-receipt', 'No orders yet', 'New orders appear here as soon as a customer checks out.') %}{% endcall %}
+        {% endif %}
+    </div>
+</div>
+{% if total_pages and total_pages > 1 %}
+    {% include 'includes/_pagination.html' %}
+{% endif %}
 {% endblock %}

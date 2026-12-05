@@ -23,9 +23,9 @@ def test_password_reset_logs_out_everywhere(app, login, db):
     assert not logged_in(phone) and not logged_in(laptop)
     # the "remember me" cookie alone doesn't bring the old login back
     laptop2 = app.test_client()
-    cookie = laptop.get_cookie('remember_token')
+    cookie = laptop.get_cookie('esa_remember')
     if cookie:
-        laptop2.set_cookie('remember_token', cookie.value)
+        laptop2.set_cookie('esa_remember', cookie.value)
         assert not logged_in(laptop2)
 
 

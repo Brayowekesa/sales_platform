@@ -25,11 +25,15 @@ def checkout():
     form = CheckoutForm()
     with get_db_connection() as conn:
         cart_items_raw = apply_deal_prices(conn, conn.execute('''
-            SELECT p.id as product_id, p.name, p.price, p.stock, c.quantity, c.deal_id
+            SELECT p.id as product_id, p.name, p.price, p.stock, p.image, c.quantity, c.deal_id
             FROM carts c JOIN products p ON c.product_id = p.id
             WHERE c.user_id = ?
         ''', (current_user.id,)).fetchall(), current_user.id)
         saved_phone = conn.execute('SELECT phone FROM users WHERE id = ?', (current_user.id,)).fetchone()['phone']
+        # The name they used last time (a real name, not the username); gift orders hold the recipient's name instead
+        last_order = conn.execute('''SELECT contact_name, sender_name, is_gift FROM orders WHERE user_id = ?
+                                     ORDER BY order_date DESC, id DESC LIMIT 1''', (current_user.id,)).fetchone()
+    last_name = (last_order['sender_name'] if last_order['is_gift'] else last_order['contact_name']) if last_order else None
 
     if not cart_items_raw:
         flash('Your cart is empty. Add some products before checking out!', 'warning')
@@ -50,7 +54,7 @@ def checkout():
 
     if request.method == 'GET':
         # Pre-fill from the customer's account and last order
-        form.contact_name.data = form.contact_name.data or current_user.username
+        form.contact_name.data = form.contact_name.data or last_name or current_user.username
         form.contact_phone.data = form.contact_phone.data or saved_phone
 
     def show_form():
@@ -278,17 +282,26 @@ def mpesa_callback():
 def order_history():
     with get_db_connection() as conn:
         orders_raw = conn.execute('''
-            SELECT id, order_date, total_amount, status, payment_method
+            SELECT id, order_date, total_amount, status, payment_method, delivery_method, is_gift, contact_name
             FROM orders
             WHERE user_id = ?
             ORDER BY order_date DESC
         ''', (current_user.id,)).fetchall()
+        # What was ordered: the first item of each order (with a photo) and how many more
+        items = {}
+        if orders_raw:
+            ids = [r['id'] for r in orders_raw]
+            for it in conn.execute(f'''SELECT oi.order_id, oi.quantity, p.name, p.image FROM order_items oi
+                                       JOIN products p ON p.id = oi.product_id
+                                       WHERE oi.order_id IN ({','.join('?' * len(ids))}) ORDER BY oi.id''', ids).fetchall():
+                items.setdefault(it['order_id'], []).append(dict(it))
 
     # Convert to list of dicts and format date
     orders = []
     for row in orders_raw:
         order = dict(row)
-        order['order_date_formatted'] = localtime_filter(order.get('order_date'), '%d %b %Y, %I:%M %p') or 'N/A'
+        order['order_date_formatted'] = localtime_filter(order.get('order_date')) or 'N/A'
+        order['items'] = items.get(order['id'], [])
         orders.append(order)
 
     return render_template('order_history.html', orders=orders, title='Your Orders') 
@@ -438,7 +451,8 @@ def rider_delivery(token):
         result = confirm_delivery_with_pin(order_id, request.form.get('pin'), 'rider')
     with get_db_connection() as conn:
         order = conn.execute('''SELECT id, status, contact_name, contact_phone, delivery_method, delivery_zone, shipping_address,
-                                       delivery_landmark, delivery_lat, delivery_lng, is_gift, sender_name
+                                       delivery_landmark, delivery_lat, delivery_lng, is_gift, sender_name,
+                                       payment_method, total_amount
                                 FROM orders WHERE id = ?''', (order_id,)).fetchone()
         items = conn.execute('''SELECT oi.quantity, p.name FROM order_items oi JOIN products p ON p.id = oi.product_id
                                 WHERE oi.order_id = ?''', (order_id,)).fetchall()

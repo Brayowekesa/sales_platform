@@ -6,12 +6,16 @@
                  alt="{{ config.get('SITE_NAME', 'ESA E-Shop') }} Logo"
                  height="38"
                  class="d-inline-block align-top mr-2">
-            {# Optional: If your logo image doesn't include the text "ESA E-Shop", 
-               and you want it next to the icon, uncomment and style this span:
-            <span style="font-weight: bold; vertical-align: middle;">ESA E-Shop</span>
-            #}
         </a>
         {% if data_saver %}<a class="data-saver-pill" href="{{ url_for('pages.data_saver', state='off', next=request.full_path.rstrip('?')) }}" title="Data saver is on (smaller photos). Tap to turn off."><i class="fas fa-leaf"></i> Lite</a>{% endif %}
+        {# Phones: search and cart stay visible next to the menu button #}
+        <div class="nav-quick d-lg-none">
+            <a class="nav-quick-btn" href="{{ url_for('store.search') }}" aria-label="Search products"><i class="fas fa-search" aria-hidden="true"></i></a>
+            <a class="nav-quick-btn" href="{{ url_for('cart.view_cart') }}" aria-label="Cart, {{ cart_item_count or 0 }} item{{ '' if cart_item_count == 1 else 's' }}">
+                <i class="fas fa-shopping-cart" aria-hidden="true"></i>
+                <span class="badge badge-pill badge-cart nav-quick-count js-cart-count" {% if not cart_item_count %}hidden{% endif %}>{{ cart_item_count or 0 }}</span>
+            </a>
+        </div>
         <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav"
                 aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
             <span class="navbar-toggler-icon"></span>
@@ -49,15 +53,15 @@
             <ul class="navbar-nav">
                 <li class="nav-item">
                     <a class="nav-link" href="{{ url_for('cart.view_cart') }}">
-                        <i class="fas fa-shopping-cart"></i> Cart
-                        <span class="badge badge-pill badge-cart" id="cart-count">{{ cart_item_count if cart_item_count else 0 }}</span>
+                        <i class="fas fa-shopping-cart" aria-hidden="true"></i> Cart
+                        <span class="badge badge-pill badge-cart js-cart-count" id="cart-count">{{ cart_item_count if cart_item_count else 0 }}</span>
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="{{ url_for('deals.deal_list') }}"><i class="fas fa-users"></i> Pamoja deals</a>
+                    <a class="nav-link" href="{{ url_for('deals.deal_list') }}" title="Pamoja deals"><i class="fas fa-users" aria-hidden="true"></i> <span class="nav-label">Pamoja deals</span></a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="{{ url_for('cart.view_wishlist') }}"><i class="fas fa-heart"></i> Wishlist</a>
+                    <a class="nav-link" href="{{ url_for('cart.view_wishlist') }}" title="Wishlist"><i class="fas fa-heart" aria-hidden="true"></i> <span class="nav-label">Wishlist</span></a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link install-app" href="#" hidden><i class="fas fa-download"></i> Install app</a>
@@ -65,20 +69,20 @@
                 {% if current_user.is_authenticated %}
                     {% if current_user.is_admin %}
                     <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('admin.admin_dashboard') }}"><i class="fas fa-user-shield"></i> Admin</a>
+                        <a class="nav-link" href="{{ url_for('admin.admin_dashboard') }}" title="Admin"><i class="fas fa-user-shield" aria-hidden="true"></i> <span class="nav-label">Admin</span></a>
                     </li>
                     {% endif %}
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                           <i class="fas fa-user mr-1"></i> {{ current_user.username }}
+                           <i class="fas fa-user mr-1" aria-hidden="true"></i> <span class="nav-username">{{ current_user.username }}</span>
                         </a>
                         <div class="dropdown-menu dropdown-menu-right" aria-labelledby="userDropdown">
                             <a class="dropdown-item" href="{{ url_for('orders.order_history') }}">My Orders</a>
                             <a class="dropdown-item" href="{{ url_for('account.security') }}">Account security</a>
                             <div class="dropdown-divider"></div>
-                            <form action="{{ url_for('auth.logout') }}" method="POST" id="logoutFormInDropdown" style="margin:0;">
+                            <form action="{{ url_for('auth.logout') }}" method="POST" id="logoutFormInDropdown" class="m-0">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="dropdown-item" style="border:none; background:none; cursor:pointer; width:100%; text-align:left; padding: .25rem 1.5rem; color: #212529;">Logout</button>
+                                <button type="submit" class="dropdown-item">Logout</button>
                             </form>
                         </div>
                     </li>

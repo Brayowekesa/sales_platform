@@ -2,20 +2,20 @@
 {% block page_body %}
 <p class="lead">Choose delivery to your door or pick up from us. You'll see the exact fee at checkout before you pay.</p>
 {% if zones %}
-<div class="table-responsive">
-<table class="table info-table">
-    <thead><tr><th>Option</th><th>Time</th><th>Fee</th></tr></thead>
-    <tbody>
+<ul class="zone-list">
     {% for z in zones %}
-    <tr>
-        <td><strong>{{ z.name }}</strong>{% if z.details %}<br><small class="text-muted">{{ z.details }}</small>{% endif %}</td>
-        <td>{{ z.eta or '-' }}</td>
-        <td>{{ 'Free' if not z.fee else z.fee|money }}{% if z.free_over and z.fee %}<br><small class="text-success font-weight-bold">Free over {{ z.free_over|money }}</small>{% endif %}</td>
-    </tr>
+    <li class="zone-item">
+        <span class="zone-icon {{ 'is-pickup' if z.kind == 'pickup' }}"><i class="fas {{ 'fa-store' if z.kind == 'pickup' else 'fa-truck' }}" aria-hidden="true"></i></span>
+        <div class="zone-main">
+            <div class="zone-top"><strong>{{ z.name }}</strong><span class="zone-fee">{{ 'Free' if not z.fee else z.fee|money }}</span></div>
+            {% if z.eta %}<span class="zone-eta"><i class="far fa-clock" aria-hidden="true"></i> {{ z.eta }}</span>{% endif %}
+            {% if z.details %}<p class="zone-details-text">{{ z.details }}</p>{% endif %}
+            {% if z.kind == 'pickup' and (SHOP.address or SHOP.hours) %}<p class="zone-details-text">{% if SHOP.address %}<i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ SHOP.address }}{% endif %}{% if SHOP.hours %}{% if SHOP.address %}<br>{% endif %}<i class="far fa-calendar-alt" aria-hidden="true"></i> {{ SHOP.hours }}{% endif %}</p>{% endif %}
+            {% if z.free_over and z.fee %}<span class="zone-free">Free over {{ z.free_over|money }}</span>{% endif %}
+        </div>
+    </li>
     {% endfor %}
-    </tbody>
-</table>
-</div>
+</ul>
 {% endif %}
 <h2>How it works</h2>
 <ol>

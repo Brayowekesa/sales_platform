@@ -1,32 +1,80 @@
 {% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head %}
 
 {% block admin_title %}Shop settings{% endblock %}
 
+{% macro field(key) %}
+{% for k, label, help in fields if k == key %}
+<div class="form-group">
+    <label for="set-{{ key }}" class="form-label">{{ label }}</label>
+    {% if key in ('tagline', 'address') %}
+    <textarea id="set-{{ key }}" name="{{ key }}" class="form-control" rows="2" maxlength="300" placeholder="{{ defaults.get(key, '') }}">{{ request.form.get(key, saved.get(key, '')) }}</textarea>
+    {% else %}
+    <input id="set-{{ key }}" name="{{ key }}" class="form-control" maxlength="300"
+           {% if key == 'email' %}type="email"{% elif key in ('map_url','facebook','instagram','tiktok') %}type="url"{% elif key == 'returns_days' %}type="number" min="0"{% elif key in ('phone', 'whatsapp') %}type="tel" inputmode="tel"{% else %}type="text"{% endif %}
+           value="{{ request.form.get(key, saved.get(key, '')) }}" placeholder="{{ defaults.get(key, '') }}">
+    {% endif %}
+    <small class="form-text text-muted">{{ help }}</small>
+</div>
+{% endfor %}
+{% endmacro %}
+
 {% block admin_content %}
-<div class="container-fluid">
-    <h1 class="h3 mb-2">Shop settings</h1>
-    <p class="text-muted mb-4">These details appear in the footer, on the Contact page and in your policies. Empty fields are hidden.</p>
-    <div class="card shadow" style="max-width: 820px;">
-        <div class="card-body">
-            <form method="POST" action="{{ url_for('admin.admin_settings') }}">
-                {{ form.hidden_tag() }}
-                {% for key, label, help in fields %}
-                <div class="form-group">
-                    <label for="set-{{ key }}" class="font-weight-bold mb-1">{{ label }}</label>
-                    {% if key in ('tagline', 'address') %}
-                    <textarea id="set-{{ key }}" name="{{ key }}" class="form-control" rows="2" maxlength="300" placeholder="{{ defaults.get(key, '') }}">{{ request.form.get(key, saved.get(key, '')) }}</textarea>
-                    {% else %}
-                    <input id="set-{{ key }}" name="{{ key }}" class="form-control" maxlength="300"
-                           {% if key == 'email' %}type="email"{% elif key in ('map_url','facebook','instagram','tiktok') %}type="url"{% elif key == 'returns_days' %}type="number" min="0"{% else %}type="text"{% endif %}
-                           value="{{ request.form.get(key, saved.get(key, '')) }}" placeholder="{{ defaults.get(key, '') }}">
-                    {% endif %}
-                    <small class="form-text text-muted">{{ help }}</small>
-                </div>
-                {% endfor %}
-                {{ form.submit(class="btn btn-primary") }}
-                <a href="{{ url_for('pages.page_contact') }}" target="_blank" class="btn btn-link">Preview the Contact page</a>
-            </form>
+{% set contact_keys = ['phone', 'whatsapp', 'email', 'address', 'hours'] %}
+{% set filled = [] %}{% for k in contact_keys %}{% if saved.get(k) %}{% set _ = filled.append(k) %}{% endif %}{% endfor %}
+{% call page_head('Shop settings', 'Your shop', 'These details appear in the footer, on the Contact page and in your policies. Empty fields are hidden from customers.') %}
+    <a href="{{ url_for('pages.page_contact') }}" target="_blank" class="btn btn-outline-primary btn-sm"><i class="fas fa-external-link-alt mr-1" aria-hidden="true"></i> Preview the Contact page</a>
+{% endcall %}
+
+<div class="profile-meter card">
+    <div class="card-body">
+        <div class="profile-meter-top">
+            <strong>{{ filled|length }} of {{ contact_keys|length }} contact details filled</strong>
+            {% if filled|length < contact_keys|length %}<span class="text-muted">Customers trust a shop they can call. Add your phone and WhatsApp first.</span>{% else %}<span class="text-success font-weight-bold"><i class="fas fa-check-circle" aria-hidden="true"></i> Customers can reach you</span>{% endif %}
         </div>
+        <div class="profile-meter-bar" role="progressbar" aria-valuemin="0" aria-valuemax="{{ contact_keys|length }}" aria-valuenow="{{ filled|length }}" aria-label="Contact details filled"><span style="width: {{ (filled|length * 100 / contact_keys|length)|round }}%"></span></div>
     </div>
 </div>
+
+<form method="POST" action="{{ url_for('admin.admin_settings') }}">
+    {{ form.hidden_tag() }}
+    <div class="row">
+        <div class="col-xl-6">
+            <div class="card">
+                {% call card_head('How customers reach you', 'fa-phone-alt') %}{% endcall %}
+                <div class="card-body">
+                    <div class="form-row"><div class="col-md-6">{{ field('phone') }}</div><div class="col-md-6">{{ field('whatsapp') }}</div></div>
+                    {{ field('email') }}
+                </div>
+            </div>
+            <div class="card">
+                {% call card_head('About the shop & returns', 'fa-store') %}{% endcall %}
+                <div class="card-body">
+                    {{ field('tagline') }}
+                    <div style="max-width:220px">{{ field('returns_days') }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-6">
+            <div class="card">
+                {% call card_head('Location & opening hours', 'fa-map-marker-alt') %}{% endcall %}
+                <div class="card-body">
+                    {{ field('address') }}
+                    <div class="form-row"><div class="col-md-6">{{ field('hours') }}</div><div class="col-md-6">{{ field('map_url') }}</div></div>
+                </div>
+            </div>
+            <div class="card">
+                {% call card_head('Social media', 'fa-share-alt') %}<span class="text-muted">optional</span>{% endcall %}
+                <div class="card-body">
+                    {{ field('facebook') }}{{ field('instagram') }}{{ field('tiktok') }}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% for key, label, help in fields if key not in ['phone', 'whatsapp', 'email', 'tagline', 'returns_days', 'address', 'hours', 'map_url', 'facebook', 'instagram', 'tiktok'] %}{{ field(key) }}{% endfor %}
+    <div class="save-bar">
+        {{ form.submit(class="btn btn-primary", value="Save settings") }}
+        <span class="text-muted small">Changes show on the shop straight away.</span>
+    </div>
+</form>
 {% endblock %}

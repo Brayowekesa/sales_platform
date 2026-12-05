@@ -35,7 +35,7 @@ $(document).ready(function() {
             data: form.serialize(),
             success: function(response) {
                 if (response && response.success) {
-                    $('#cart-count').text(response.count);
+                    $('.js-cart-count').text(response.count).prop('hidden', !response.count);
                     showToast(response.message || 'Added to cart', 'success');
                 } else if (typeof response === 'string') {
                     // Not logged in: the server redirected us to the login page
@@ -117,15 +117,10 @@ $(document).ready(function() {
                 $backdrop.toggleClass('show', open);
                 return;
             }
-            if ($adminSidebar.data('pinned-open')) {
-                // If it's pinned open, click hides it and enables hover
-                $adminSidebar.removeClass('hover-active').addClass('hidden-by-click');
-                $adminSidebar.data('pinned-open', false);
-            } else {
-                // If it's hidden or shown by hover, click pins it open
-                $adminSidebar.removeClass('hidden-by-click').removeClass('hover-active');
-                $adminSidebar.data('pinned-open', true);
-            }
+            // Laptops: collapse the menu to an icon rail (remembered for next time)
+            var rail = !document.body.classList.contains('admin-rail');
+            document.body.classList.toggle('admin-rail', rail);
+            try { localStorage.setItem('adminRail', rail ? '1' : '0'); } catch (e) {}
         });
 
         $sidebarHoverZone.on('mouseenter', function () {
@@ -254,5 +249,42 @@ $(document).ready(function() {
         buildDots();
         setup();
     })();
+
+    // 5b. Styled file inputs: show the chosen file names
+    $('body').on('change', '.js-file-names', function () {
+        var names = Array.prototype.map.call(this.files || [], function (f) { return f.name; });
+        var out = $(this).closest('.file-drop').find('.file-drop-names');
+        out.text(names.length ? (names.length > 2 ? names.length + ' files chosen' : names.join(', ')) : '');
+    });
+
+    // 6. Selects that apply straight away (sort order, report filters): no extra button needed
+    $('body').on('change', '.js-autosubmit', function () { if (this.form) this.form.submit(); });
+
+    // 7. Arrow buttons for horizontal product strips
+    $('body').on('click', '.scroll-btn', function () {
+        var strip = document.getElementById('featured-strip');
+        if (strip) strip.scrollBy({ left: (parseInt(this.dataset.scroll, 10) || 1) * strip.clientWidth * 0.8, behavior: 'smooth' });
+    });
+
+    // 8. Show / hide password
+    $('body').on('click', '.js-show-password', function () {
+        var input = document.getElementById(this.dataset.target);
+        if (!input) return;
+        var show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        this.setAttribute('aria-pressed', show ? 'true' : 'false');
+        this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        $(this).find('i').toggleClass('fa-eye', !show).toggleClass('fa-eye-slash', show);
+    });
+
+    // 9. Cart quantity steppers: change the number and save straight away
+    $('body').on('click', '.qty-step', function () {
+        var input = document.getElementById(this.dataset.target);
+        if (!input) return;
+        var v = (parseInt(input.value, 10) || 1) + parseInt(this.dataset.step, 10);
+        var max = parseInt(input.max, 10) || 9999;
+        v = Math.max(1, Math.min(max, v));
+        if (String(v) !== input.value) { input.value = v; if (input.form) input.form.submit(); }
+    });
 
 });

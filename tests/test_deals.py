@@ -41,10 +41,10 @@ def test_tier_rules():
 
 def test_everyone_pays_the_lowest_price_reached(app, login, db, deal):
     amos = login('amos', 'pass1234')
-    assert b'Join at KSh 2,000' in amos.get(f'/deals/{deal}').data
+    assert 'Join · KSh 2,000'.encode() in amos.get(f'/deals/{deal}').data
     join_and_order(amos, db, deal)
     beth = login('beth', 'pass1234')
-    assert b'Join at KSh 1,800' in beth.get(f'/deals/{deal}').data           # 2nd buyer price
+    assert 'Join · KSh 1,800'.encode() in beth.get(f'/deals/{deal}').data           # 2nd buyer price
     join_and_order(beth, db, deal, qty=2)
     page = app.test_client().get(f'/deals/{deal}').data.decode()
     assert '2</strong> people have joined' in page and '1 more</strong> to unlock KSh 1,600' in page
@@ -122,6 +122,6 @@ def test_admin_creates_and_validates_deals(login, db):
     assert row[0] == 5 and json.loads(row[1]) == [[1, 2100], [5, 1900]] and row[2] == 3 and row[4] == 'active'
     assert str(row[3]).startswith('2099-01-01 07:00')                         # 10:00 Nairobi = 07:00 UTC
     assert b'already has a running deal' in admin.post('/admin/deals', data={'product_id': '5', 'tiers': '1:2000', 'ends_at': '2099-01-01T10:00', 'max_per_buyer': '3'}).data
-    assert b'Pamoja deal: buy together' in admin.get('/product/5').data
+    assert b'Join a Pamoja deal: pay as little as KSh 1,900' in admin.get('/product/5').data
     home = admin.get('/').data
     assert b'Kettle week' in home and b'/deals/' in home

@@ -1,26 +1,9 @@
 {% extends "admin/admin_layout.html" %}
+{% from 'includes/_macros.html' import status_badge %}
 
-{% block admin_title %}Admin Dashboard{% endblock %}
+{% block admin_title %}Dashboard{% endblock %}
 
-{% block admin_head_extra %}
-<style>
-    .dashboard-stat-card .card-body { padding: 1.25rem; }
-    .dashboard-stat-card .text-xs { font-size: 0.7rem; }
-    .dashboard-stat-card .h5 { font-size: 1.5rem; }
-    .table-sm th, .table-sm td { padding: 0.4rem; font-size: 0.875rem; vertical-align: middle; }
-    .list-group-item .small-promo-img { max-width: 80px; max-height: 35px; object-fit: contain; margin-top: 5px; margin-bottom: 5px; border: 1px solid #eee; border-radius: .25rem; }
-    .activity-list .list-group-item { border-left: 0; border-right: 0; padding-left:0; padding-right:0; }
-    .activity-list .list-group-item:first-child { border-top: 0; }
-    .activity-list .list-group-item:last-child { border-bottom: 0; }
-    .text-truncate-ellipsis {
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        max-width: 250px; /* Adjust as needed */
-        display: inline-block; /* Important for text-overflow to work with max-width */
-    }
-</style>
-{% endblock %}
+
 
 {% block admin_content %}
 <div class="container-fluid dashboard">
@@ -28,13 +11,24 @@
     <div class="dash-head">
         <div>
             <span class="dash-kicker">Today at a glance</span>
-            <h1 class="dash-title">Admin Dashboard</h1>
+            <h1 class="dash-title">Dashboard</h1>
         </div>
         <div class="dash-head-actions">
             <a href="{{ url_for('admin.admin_orders') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-file-invoice mr-1" aria-hidden="true"></i> All orders</a>
             <a href="{{ url_for('admin.admin_add_product') }}" class="btn btn-cart btn-sm"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Add product</a>
         </div>
     </div>
+
+    {% if setup_missing %}
+    <div class="setup-alert" role="status">
+        <span class="setup-alert-icon"><i class="fas fa-store" aria-hidden="true"></i></span>
+        <div>
+            <strong>Finish your shop profile</strong>
+            <p>Customers can't see your {{ setup_missing|join(', ') }} yet. A shop that asks for M-Pesa needs a number people can call.</p>
+        </div>
+        <a href="{{ url_for('admin.admin_settings') }}" class="btn btn-cart btn-sm">Add contact details</a>
+    </div>
+    {% endif %}
 
     <!-- Today: the four numbers that matter -->
     <section class="kpi-grid" aria-label="Today at a glance">
@@ -46,7 +40,7 @@
         <a href="{{ url_for('admin.report_sales_over_time') }}" class="kpi-card">
             <span class="kpi-top"><span class="kpi-label">Sales today</span><span class="kpi-icon is-ok"><i class="fas fa-coins" aria-hidden="true"></i></span></span>
             <span class="kpi-value">{{ today_sales|money }}</span>
-            <span class="kpi-note">all orders except cancelled</span>
+            <span class="kpi-note">all orders except cancelled or refunded</span>
         </a>
         <a href="{{ url_for('admin.admin_orders', status='Pending') }}" class="kpi-card {{ 'is-alert' if pending_orders_count }}">
             <span class="kpi-top"><span class="kpi-label">Awaiting action</span><span class="kpi-icon is-accent"><i class="fas fa-hourglass-half" aria-hidden="true"></i></span></span>
@@ -74,9 +68,9 @@
 
     <!-- Shop totals -->
     <section class="mini-stats" aria-label="Shop totals">
-        <div class="mini-stat"><i class="fas fa-money-bill-wave" aria-hidden="true"></i><span><small>Paid online (all time)</small><strong>{{ total_sales|money }}</strong></span></div>
-        <div class="mini-stat"><i class="fas fa-users" aria-hidden="true"></i><span><small>Users</small><strong>{{ total_users }}</strong></span></div>
-        <div class="mini-stat"><i class="fas fa-boxes" aria-hidden="true"></i><span><small>Products</small><strong>{{ total_products }}</strong></span></div>
+        <a class="mini-stat" href="{{ url_for('admin.report_sales_over_time') }}" title="Delivered orders and M-Pesa payments received in the last 30 days"><i class="fas fa-money-bill-wave" aria-hidden="true"></i><span><small>Money in (30 days)</small><strong>{{ total_sales|money }}</strong></span></a>
+        <a class="mini-stat" href="{{ url_for('admin.admin_members') }}"><i class="fas fa-users" aria-hidden="true"></i><span><small>Members</small><strong>{{ total_users }}</strong></span></a>
+        <a class="mini-stat" href="{{ url_for('admin.admin_products') }}"><i class="fas fa-boxes" aria-hidden="true"></i><span><small>Products</small><strong>{{ total_products }}</strong></span></a>
         <a class="mini-stat" href="{{ url_for('admin.admin_promotions') }}"><i class="fas fa-bullhorn" aria-hidden="true"></i><span><small>Promotions</small><strong>{{ active_promos_count }} active</strong></span></a>
     </section>
 
@@ -86,22 +80,22 @@
             <!-- Recent Orders Table -->
             <div class="card dash-card mb-4">
                 <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
-                    <h2 class="dash-card-title">Recent Orders (Last 5)</h2>
-                    <a href="{{ url_for('admin.admin_orders') }}">View All Orders <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>
+                    <h2 class="dash-card-title">Recent orders</h2>
+                    <a href="{{ url_for('admin.admin_orders') }}">All orders <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>
                 </div>
                 <div class="card-body p-0">
                     {% if recent_orders %}
                         <div class="table-responsive">
-                            <table class="table table-sm table-hover mb-0">
-                                <thead><tr><th>ID</th><th>User</th><th>Total</th><th>Date</th><th>Status</th></tr></thead>
+                            <table class="table table-sm table-hover mb-0 admin-table stack-table">
+                                <thead><tr><th>Order</th><th>Customer</th><th class="col-date">Placed</th><th>Status</th><th class="col-money">Total</th></tr></thead>
                                 <tbody>
                                 {% for order in recent_orders %}
                                     <tr>
-                                        <td><a href="{{ url_for('admin.admin_order_details', order_id=order.id) }}">#{{ order.id }}</a></td>
+                                        <td><a href="{{ url_for('admin.admin_order_details', order_id=order.id) }}" class="cell-title">#{{ order.id }}</a></td>
                                         <td>{{ order.username }}</td>
-                                        <td>{{ order.total_amount|money }}</td>
-                                        <td>{{ order.order_date|localtime('%b %d, %Y %H:%M') }}</td>
-                                        <td><span class="badge badge-{{ 'success' if order.status == 'Paid' or order.status == 'Delivered' else ('primary' if order.status == 'Shipped' else ('info' if order.status == 'Processing' else ('warning' if order.status == 'Pending' or order.status == 'Pending Payment' else 'secondary'))) }}">{{ order.status }}</span></td>
+                                        <td class="col-date" data-label="Placed">{{ order.order_date|localtime }}</td>
+                                        <td>{{ status_badge(order.status, 'staff') }}</td>
+                                        <td class="col-money"><strong>{{ order.total_amount|money }}</strong></td>
                                     </tr>
                                 {% endfor %}
                                 </tbody>
@@ -114,25 +108,23 @@
             <!-- NEW: Recent Site Activity -->
             <div class="card dash-card mb-4">
                 <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
-                    <h2 class="dash-card-title">Recent Site Activity (Last 7)</h2>
-                    <a href="{{ url_for('admin.admin_activity_logs') }}">View All Activity <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>
+                    <h2 class="dash-card-title">Recent activity</h2>
+                    <a href="{{ url_for('admin.admin_activity_logs') }}">Activity log <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>
                 </div>
-                <div class="card-body" style="max-height: 350px; overflow-y: auto;">
+                <div class="card-body">
                     {% if processed_recent_activities %}
                         <ul class="list-group list-group-flush activity-list">
                         {% for activity in processed_recent_activities %}
                             <li class="list-group-item">
                                 <div class="d-flex w-100 justify-content-between">
-                                    <strong style="font-size: 0.9rem;">{{ activity.action }}</strong>
+                                    <strong class="activity-action">{{ activity.action }}</strong>
                                     <small class="text-muted">{{ activity.timestamp|localtime('%b %d, %H:%M') }}</small>
                                 </div>
                                 {% if activity.username %}
                                     <small class="text-muted d-block">User: {{ activity.username }}</small>
                                 {% endif %}
                                 {% if activity.details %}
-                                    <p class="mb-0 small text-muted text-truncate-ellipsis" title="{{ activity.details }}">
-                                        Details: {{ activity.details }}
-                                    </p>
+                                    <p class="mb-0 small text-muted text-truncate" title="{{ activity.details }}">{{ activity.details }}</p>
                                 {% endif %}
                             </li>
                         {% endfor %}
@@ -149,17 +141,16 @@
             <!-- Active Promotions List Card -->
             <div class="card dash-card mb-4">
                  <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
-                    <h2 class="dash-card-title">Active Promotions (Top 3)</h2>
+                    <h2 class="dash-card-title">Active promotions</h2>
                      <a href="{{ url_for('admin.admin_promotions') }}">Manage All <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i></a>
                 </div>
-                <div class="card-body" style="max-height: 300px; overflow-y: auto;">
+                <div class="card-body">
                     {% if dashboard_active_promotions %}
                         <ul class="list-group list-group-flush">
                         {% for promo in dashboard_active_promotions %}
                             <li class="list-group-item px-0 py-2">
                                 <div class="d-flex w-100 justify-content-between">
-                                    <strong style="font-size: 0.9rem;"><a href="{{ url_for('admin.admin_edit_promotion', promo_id=promo.id) }}">{{ promo.title }}</a></strong>
-                                    <small class="text-muted">Order: {{ promo.display_order }}</small>
+                                    <strong class="activity-action"><a href="{{ url_for('admin.admin_edit_promotion', promo_id=promo.id) }}">{{ promo.title }}</a></strong>
                                 </div>
                                 {% if promo.image_path %}<img src="{{ url_for('static', filename=promo.image_path) }}" alt="{{ promo.title }}" class="small-promo-img my-1">{% endif %}
                                 <p class="mb-1 small text-muted">
@@ -177,10 +168,10 @@
             <!-- Product Insights Card -->
             {% if top_products or low_stock_products_list %}
             <div class="card dash-card mb-4">
-                <div class="card-header py-3"><h2 class="dash-card-title">Product Insights</h2></div>
-                <div class="card-body" style="max-height: 250px; overflow-y: auto;">
-                    {% if top_products %}<strong class="d-block mb-1">Top Selling:</strong><ul class="list-group list-group-flush mb-2">{% for product in top_products %}<li class="list-group-item d-flex justify-content-between align-items-center px-0 py-1"><small>{{ product.name }}</small><span class="badge badge-primary badge-pill">{{ product.total_sold }}</span></li>{% endfor %}</ul>{% endif %}
-                    {% if low_stock_products_list %}<strong class="text-danger d-block mb-1">Critically Low Stock (≤ {{low_stock_threshold}}):</strong><ul class="list-group list-group-flush">{% for item in low_stock_products_list %}<li class="list-group-item d-flex justify-content-between align-items-center px-0 py-1"><small><a href="{{ url_for('admin.admin_edit_product', product_id=item.id) }}">{{ item.name }}</a></small><span class="badge badge-danger badge-pill">{{ item.stock }}</span></li>{% endfor %}</ul>{% endif %}
+                <div class="card-header py-3"><h2 class="dash-card-title">Products</h2></div>
+                <div class="card-body">
+                    {% if top_products %}<p class="admin-section-label">Best sellers</p><ul class="list-group list-group-flush mb-2">{% for product in top_products %}<li class="list-group-item d-flex justify-content-between align-items-center px-0 py-1"><small>{{ product.name }}</small><span class="stock-badge is-ok">{{ product.total_sold }} sold</span></li>{% endfor %}</ul>{% endif %}
+                    {% if low_stock_products_list %}<p class="admin-section-label mt-3">Running low ({{ low_stock_threshold }} or fewer)</p><ul class="list-group list-group-flush">{% for item in low_stock_products_list %}<li class="list-group-item d-flex justify-content-between align-items-center px-0 py-1"><small><a href="{{ url_for('admin.admin_edit_product', product_id=item.id) }}">{{ item.name }}</a></small><span class="stock-badge is-low">{{ item.stock }} left</span></li>{% endfor %}</ul>{% endif %}
                     {% if not top_products and not low_stock_products_list %}<p class="text-muted text-center py-3">No product insights.</p>{% endif %}
                 </div>
             </div>

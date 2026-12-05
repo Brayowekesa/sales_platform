@@ -42,7 +42,12 @@ def _local_assets(html):
     return re.findall(r'(?:src|href)="(/static/vendor/[^"]+)"', html)
 
 
-def test_pages_load_libraries_from_static_vendor(app, login):
+def test_pages_load_libraries_from_static_vendor(app, login, db, checkout_details):
+    # one order, so the sales chart has data (with no sales the page shows a message and skips Chart.js)
+    jane = login('jane', 'janepass')
+    jane.post('/cart/add/3', data={'quantity': 1})
+    jane.post('/checkout', data={**checkout_details, 'payment_method': 'Cash on Delivery'})
+    assert db().execute('SELECT COUNT(*) FROM orders').fetchone()[0] == 1
     client = app.test_client()
     home = client.get('/')
     page = home.data.decode()
@@ -55,9 +60,6 @@ def test_pages_load_libraries_from_static_vendor(app, login):
 
     adm = login('admin', 'adminpass')
     pages = {
-        '/admin/products': 'datatables-1.13.11/js/jquery.dataTables.min.js',
-        '/admin/promotions': 'datatables-1.13.11/js/dataTables.bootstrap4.min.js',
-        '/admin/reports/sales-by-product': 'datatables-1.13.11/css/dataTables.bootstrap4.min.css',
         '/admin/reports/sales-over-time': 'chartjs-4.6.1/chart.umd.min.js',
     }
     for url, lib in pages.items():

@@ -6,16 +6,26 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from shop.db import DatabaseError, IntegrityError, get_db_connection
 from shop.forms import ReviewForm
-from shop.helpers import product_photos
+from shop.helpers import active_delivery_zones, product_photos
 from shop.security import log_activity
 
 
 bp = Blueprint('store', __name__)
 
+# Sort options for the product grid (fixed SQL, chosen by key - never from user text)
+SORT_ORDERS = {
+    'newest': 'added_at DESC, id DESC',
+    'price_low': 'price ASC, id DESC',
+    'price_high': 'price DESC, id DESC',
+}
+
 
 @bp.route('/')  # public: visitors can browse without an account # Keep this if you want the homepage to require login
 def index():
     category_filter = request.args.get('category', 'All')
+    sort = request.args.get('sort', 'newest')
+    if sort not in SORT_ORDERS:
+        sort = 'newest'
     page = max(1, min(request.args.get('page', 1, type=int), 10000))   # a huge or negative page can't break the query
     per_page = 9  # Number of products for the main paginated grid
 
@@ -61,7 +71,7 @@ def index():
             total_products = total_products_result[0] if total_products_result and total_products_result[0] is not None else 0
 
             offset = (page - 1) * per_page
-            products_sql = f'{base_products_query_select} {base_products_query_from}{where_clause} ORDER BY added_at DESC LIMIT ? OFFSET ?'
+            products_sql = f'{base_products_query_select} {base_products_query_from}{where_clause} ORDER BY {SORT_ORDERS[sort]} LIMIT ? OFFSET ?'
             raw_products = conn.execute(products_sql, tuple(query_values + [per_page, offset])).fetchall()
             
             for prod_row in raw_products:
@@ -119,6 +129,8 @@ def index():
     pagination_query_params = {}
     if category_filter != 'All':
         pagination_query_params['category'] = category_filter
+    if sort != 'newest':
+        pagination_query_params['sort'] = sort
     # if search_term: 
     #     pagination_query_params['q'] = search_term
 
@@ -136,6 +148,8 @@ def index():
         featured_products=featured_products,    # NEW: For the horizontal scroll section
         # categories=page_categories,           # Only if you fetch page_categories specifically here
         current_category=category_filter,
+        current_sort=sort,
+        per_page=per_page,
         current_page=page,
         total_pages=total_pages,
         total_products=total_products,
@@ -211,9 +225,18 @@ def product_details(product_id):
         chart = price_chart(conn, product_id)
         deal_row = open_deal_for_product(conn, product_id)
         deal = deal_info(conn, deal_row, current_user.id if current_user.is_authenticated else None) if deal_row else None
+    ratings = [r['rating'] for r in processed_reviews if r.get('rating')]
+    my_review = None
+    if current_user.is_authenticated:
+        my_review = next((r for r in processed_reviews if r['username'] == current_user.username), None)
+        if my_review and not review_form.comment.data:
+            review_form.comment.data = my_review.get('comment')
     return render_template(
         'product_details.html',
         deal=deal,
+        delivery_hint=delivery_hint(),
+        rating_avg=round(sum(ratings) / len(ratings), 1) if ratings else None,
+        my_review=my_review,
         can_review=can_review,
         photos=photos,
         chart=chart,
@@ -222,6 +245,17 @@ def product_details(product_id):
         review_form=review_form,
         title=product_data_for_template['name']
     )
+
+
+def delivery_hint():
+    """Cheapest delivery option and whether pickup exists, for the reassurance lines next to "Add to cart"."""
+    try:
+        zones = active_delivery_zones()
+    except DatabaseError:
+        return None
+    deliveries = [z for z in zones if z['kind'] != 'pickup']
+    cheapest = min(deliveries, key=lambda z: float(z['fee'] or 0)) if deliveries else None
+    return {'cheapest': cheapest, 'pickup': any(z['kind'] == 'pickup' for z in zones)} if zones else None
 
 
 def received_product(conn, user_id, product_id):
@@ -282,8 +316,7 @@ def search():
     per_page = 10 # Number of search results per page
 
     if not query:
-        # If query is empty, maybe redirect to index or show a message directly
-        flash("Please enter a search term.", "info")
+        # No search term yet (e.g. the search icon on phones): show the search box and categories
         return render_template('search_results.html', query=query, results=[], title='Search', total_results=0, total_pages=0, endpoint='store.search', query_params={'query': query})
 
 
@@ -298,7 +331,8 @@ def search():
         total_results_data = conn.execute(count_query_sql, params).fetchone()
         total_results = total_results_data[0] if total_results_data else 0
         
-        results = conn.execute(results_query_sql, params + (per_page, (page - 1) * per_page)).fetchall()
+        # dicts, so the product card can check the honest discount (it uses .get) like on the home page
+        results = [dict(r) for r in conn.execute(results_query_sql, params + (per_page, (page - 1) * per_page)).fetchall()]
 
     total_pages = (total_results + per_page - 1) // per_page if total_results > 0 else 0
     
@@ -317,5 +351,14 @@ def search():
         total_results=total_results,
         title=f'Search for "{query}"',
         endpoint='store.search',                       # <-- ADDED for pagination
-        query_params=pagination_query_params    # <-- ADDED for pagination
+        query_params=pagination_query_params,   # <-- ADDED for pagination
+        wishlist_ids=wishlist_ids_for_user(),
     )
+
+
+def wishlist_ids_for_user():
+    """Products in the logged-in customer's wishlist (filled hearts on product cards)."""
+    if not current_user.is_authenticated:
+        return set()
+    with get_db_connection() as conn:
+        return {r['product_id'] for r in conn.execute('SELECT product_id FROM wishlists WHERE user_id = ?', (current_user.id,)).fetchall()}

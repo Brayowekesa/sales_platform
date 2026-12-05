@@ -307,12 +307,18 @@ SCHEMA_V1 = [
     'CREATE INDEX IF NOT EXISTS idx_products_category ON products(category)',
 ]
 
+# Customers read this at checkout, so it must not talk about the admin panel.
+# (The shop's address and opening hours from Shop settings are shown next to it.)
+PICKUP_DEFAULT_DETAILS = "Collect from our shop. We'll call or text you when your order is ready."
+OLD_PICKUP_DETAILS = ('Set your shop address and opening hours in Admin -> Shop settings.',
+                      'Set your shop address and opening hours in Admin -> Delivery.')
+
 DEFAULT_DELIVERY_ZONES = [
     ('Nairobi CBD', 'delivery', 150, 3000, 'Same day', 'Orders placed before 2 pm arrive the same day.', 0),
     ('Nairobi suburbs', 'delivery', 250, 3000, 'Same or next day', 'Westlands, Kilimani, Kileleshwa, South B/C, Eastlands, Kasarani and nearby.', 1),
     ('Greater Nairobi', 'delivery', 400, 5000, '1-2 days', 'Kiambu, Ruiru, Thika Road, Rongai, Kitengela, Syokimau, Athi River.', 2),
     ('Rest of Kenya (courier)', 'delivery', 600, None, '2-4 days', 'Sent by courier to your nearest town office.', 3),
-    ('Pick up from our shop', 'pickup', 0, None, 'Ready within 24 hours', 'Set your shop address and opening hours in Admin -> Shop settings.', 4),
+    ('Pick up from our shop', 'pickup', 0, None, 'Ready within 24 hours', PICKUP_DEFAULT_DETAILS, 4),
 ]
 
 
@@ -412,6 +418,12 @@ def _migration_10_login_security(conn):
     conn.execute('ALTER TABLE users ADD COLUMN totp_last_step INTEGER')               # each authenticator code works once
 
 
+def _migration_11_customer_pickup_text(conn):
+    # the seeded pickup point showed admin setup instructions to customers at checkout
+    for old in OLD_PICKUP_DETAILS:
+        conn.execute('UPDATE delivery_zones SET details = ? WHERE details = ?', (PICKUP_DEFAULT_DETAILS, old))
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -424,6 +436,7 @@ MIGRATIONS = [
     (8, 'order safety: stock flag, PIN attempts, staff-only override reason', _migration_8_order_safety),
     (9, 'fix default pickup point text', _migration_9_pickup_text),
     (10, 'log out other devices on password/2FA change; single-use 2FA codes', _migration_10_login_security),
+    (11, 'customer-friendly default pickup text', _migration_11_customer_pickup_text),
 ]
 
 

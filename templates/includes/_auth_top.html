@@ -1,0 +1,5 @@
+{# Top of the sign-in pages: a way back to the shop, and the logo (also links to the shop) #}
+<a href="{{ url_for('store.index') }}" class="auth-back"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to shop</a>
+<div class="auth-brand">
+    <a href="{{ url_for('store.index') }}"><img src="{{ url_for('static', filename='images/logo_dark.png') }}" alt="{{ SITE_NAME }} - back to the shop" class="auth-logo"></a>
+</div>

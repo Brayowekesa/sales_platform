@@ -12,7 +12,7 @@ x-logging: &logging
 
 services:
   db:
-    image: postgres:19.0-alpine3.24
+    image: postgres:16.16-alpine3.24   # same as the tests; a major upgrade needs a backup-and-restore (docs/OPERATIONS.md)
     restart: unless-stopped
     environment:
       POSTGRES_DB: shop

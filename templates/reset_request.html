@@ -6,20 +6,19 @@
 
 {% block content %}
 <div class="login-page-container">
-    <div class="col-11 col-sm-10 col-md-8 col-lg-6 col-xl-5">
+    <div class="auth-col">
         <div class="auth-wrap">
-            <div class="text-center mb-4">
-                <a href="{{ url_for('auth.login') }}"><img src="{{ url_for('static', filename='images/logo_dark.png') }}" alt="ESA E-Shop" class="auth-logo"></a>
-            </div>
+            {% include 'includes/_auth_top.html' %}
             <div class="card shadow-sm">
-                <div class="card-header text-center bg-primary text-white"><h4 class="mb-0">Reset Password</h4></div>
+                <div class="card-header text-center bg-primary text-white"><h1 class="auth-title">Reset your password</h1></div>
                 <div class="card-body p-4">
+                    {% include 'includes/_flashes.html' %}
                     <p class="text-center text-muted">Enter your email address and we'll send you a link to reset your password.</p>
                     <form method="POST" action="{{ url_for('auth.reset_request') }}">
                         {{ form.hidden_tag() }}
 
                         <div class="form-group">
-                            {{ form.email.label(class="form-control-label required") }}
+                            {{ form.email.label(class="form-label") }}
                             {% if form.email.errors %}
                                 {{ form.email(class="form-control form-control-lg is-invalid", placeholder="your.email@example.com") }}
                                 <div class="invalid-feedback">

@@ -31,13 +31,13 @@
                     <span class="text-muted">({{ deal.ends_at|localtime }})</span>
                 </div>
                 {% if deal.stock > 0 %}
-                <form method="POST" action="{{ url_for('deals.join_deal', deal_id=deal.id) }}" class="deal-join">
+                <form method="POST" action="{{ url_for('deals.join_deal', deal_id=deal.id) }}" class="deal-join" id="deal-join-form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <label for="deal-qty" class="sr-only">Quantity</label>
                     <select id="deal-qty" name="quantity" class="form-control">
                         {% for n in range(1, [deal.max_per_buyer, deal.stock]|min + 1) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
                     </select>
-                    <button class="btn btn-cart btn-lg flex-fill"><i class="fas fa-users mr-1"></i> {{ 'Add more' if deal.joined else 'Join' }} at {{ deal.join_price|money }}</button>
+                    <button class="btn btn-cart btn-lg flex-fill deal-join-btn"><i class="fas fa-users mr-1" aria-hidden="true"></i> {{ 'Add more' if deal.joined else 'Join' }} · {{ deal.join_price|money }}</button>
                 </form>
                 <p class="small text-muted mt-2 mb-0"><i class="fas fa-shield-alt mr-1"></i> You'll never pay more than {{ deal.join_price|money }}. If more people join, everyone pays the lower price - even those who joined first.
                     We send the orders when the deal ends. Max {{ deal.max_per_buyer }} per person.</p>
@@ -47,6 +47,17 @@
             {% else %}
                 <div class="deal-ended"><i class="fas fa-flag-checkered"></i> This deal has ended{% if deal.final_buyers %} with {{ deal.final_buyers }} buyers at {{ deal.current_price|money }} each{% endif %}.
                     <a href="{{ url_for('store.product_details', product_id=deal.product_id) }}">See the product</a></div>
+            {% endif %}
+
+            {% if deal.is_open and deal.stock > 0 %}
+            {# Phones: the join button stays in reach while reading the price steps #}
+            <div class="buy-bar d-md-none" role="region" aria-label="Join this deal">
+                <div class="buy-bar-price">
+                    <span class="buy-bar-label">{{ deal.buyers }} joined</span>
+                    <span class="buy-bar-now">{{ deal.join_price|money }}</span>
+                </div>
+                <button type="submit" form="deal-join-form" class="btn btn-cart buy-bar-btn"><i class="fas fa-users mr-1" aria-hidden="true"></i> {{ 'Add more' if deal.joined else 'Join deal' }}</button>
+            </div>
             {% endif %}
 
             <div class="deal-share">
