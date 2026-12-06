@@ -29,6 +29,9 @@ def app(tmp_path):
         'DATABASE_URL': PG_URL,
         # email is "sent" into the test outbox instead of a real server
         'MAIL_USERNAME': 'shop@test', 'MAIL_PASSWORD': 'x', 'MAIL_DEFAULT_SENDER': 'shop@test', 'MAIL_SUPPRESS_SEND': True,
+        # online M-Pesa "set up" (the real Safaricom calls are replaced in the tests that use them)
+        'MPESA_CONSUMER_KEY': 'test-key', 'MPESA_CONSUMER_SECRET': 'test-secret', 'MPESA_PASSKEY': 'test-passkey',
+        'MPESA_BUSINESS_SHORT_CODE': '174379', 'MPESA_CALLBACK_URL': 'https://shop.example.co.ke/mpesa_callback',
     })
     seed(app)
     yield app

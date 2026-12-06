@@ -105,6 +105,11 @@ Phone numbers like `0712 345 678` are changed to `+254712345678` before sending.
 
 ### M-Pesa (Daraja)
 
+**No till yet? That's fine.** "Lipa na M-Pesa" only appears at checkout once all the Daraja details
+below are filled in (not the example values) and `MPESA_CALLBACK_URL` is a public `https://` address.
+Until then the shop runs on Cash on Delivery and pickup, and Admin -> Shop settings says
+"Online M-Pesa payment: off". Set `MPESA_ENABLED=0` to keep it hidden even with the details filled in.
+
 | Name | Required? | What it does | Example |
 |---|---|---|---|
 | `MPESA_CONSUMER_KEY` | For M-Pesa | From your Daraja app. | (secret) |
