@@ -1,0 +1,100 @@
+{% extends "print/_print_layout.html" %}
+{% from 'includes/_macros.html' import status_word %}
+{% set pickup = order.delivery_method == 'pickup' %}
+{% set cod = order.payment_method == 'Cash on Delivery' %}
+
+{% block body_class %}doc-receipt{% endblock %}
+{% block back_url %}{{ url_for('admin.admin_order_details', order_id=order.id) if as_staff else url_for('orders.order_details', order_id=order.id) }}{% endblock %}
+{% block back_label %}Order #{{ order.id }}{% endblock %}
+
+{% block document %}
+<main class="doc receipt">
+    <header class="doc-head">
+        <img class="doc-logo" src="{{ url_for('static', filename='images/logo_dark.png') }}" alt="{{ SITE_NAME }}">
+        <address class="doc-shop">
+            <strong>{{ SITE_NAME }}</strong>
+            {% if SHOP.address %}<span>{{ SHOP.address }}</span>{% endif %}
+            {% if SHOP.phone %}<span>Tel: {{ SHOP.phone }}</span>{% endif %}
+            {% if SHOP.whatsapp and SHOP.whatsapp != SHOP.phone %}<span>WhatsApp: {{ SHOP.whatsapp }}</span>{% endif %}
+            {% if SHOP.email %}<span>{{ SHOP.email }}</span>{% endif %}
+            {% if website %}<span>{{ website }}</span>{% endif %}
+        </address>
+    </header>
+
+    <section class="doc-title">
+        <div>
+            <h1>{{ doc_title.split(' - ')[0] }}{% if ' - ' in doc_title %} <span class="doc-title-note">{{ doc_title.split(' - ', 1)[1] }}</span>{% endif %}</h1>
+            {% if not order.is_paid and order.status not in ['Cancelled', 'Refunded', 'Payment Failed'] %}
+            <p class="doc-sub">This is not a receipt yet. {{ 'Pay when you collect it.' if pickup and cod else ('Pay on delivery.' if cod else 'It becomes a receipt once your payment comes through.') }}</p>
+            {% endif %}
+        </div>
+        <dl class="doc-meta">
+            <div><dt>Order no.</dt><dd>#{{ order.id }}</dd></div>
+            <div><dt>Date</dt><dd>{{ order.date_local }}</dd></div>
+            <div><dt>Status</dt><dd>{{ status_word(order.status, pickup) }}</dd></div>
+        </dl>
+    </section>
+
+    <section class="doc-parties">
+        <div>
+            <h2>{{ 'Ordered by' if order.is_gift else 'Customer' }}</h2>
+            {% if order.is_gift %}
+            <p><strong>{{ order.sender_name or order.username }}</strong>{% if order.sender_phone %}<br>{{ order.sender_phone }}{% endif %}</p>
+            {% else %}
+            <p><strong>{{ order.contact_name or order.username }}</strong>{% if order.contact_phone %}<br>{{ order.contact_phone }}{% endif %}</p>
+            {% endif %}
+        </div>
+        <div>
+            <h2>{{ 'Pickup' if pickup else ('Gift delivered to' if order.is_gift else 'Delivery') }}</h2>
+            <p>
+                {% if order.is_gift %}<strong>{{ order.contact_name }}</strong>{% if order.contact_phone %}, {{ order.contact_phone }}{% endif %}<br>{% endif %}
+                {% if pickup %}Collect at <strong>{{ order.delivery_zone or 'our shop' }}</strong>
+                {% else %}
+                    {% if order.delivery_zone %}<strong>{{ order.delivery_zone }}</strong><br>{% endif %}
+                    {% if order.shipping_address %}<span class="pre-line">{{ order.shipping_address }}</span>{% endif %}
+                    {% if order.delivery_landmark %}<br><span class="muted">Landmark: {{ order.delivery_landmark }}</span>{% endif %}
+                {% endif %}
+            </p>
+        </div>
+    </section>
+
+    <table class="doc-items">
+        <thead>
+            <tr><th scope="col">Item</th><th scope="col" class="num">Qty</th><th scope="col" class="num col-unit">Unit price</th><th scope="col" class="num">Amount</th></tr>
+        </thead>
+        <tbody>
+            {% for item in order['items'] %}
+            <tr>
+                <td>
+                    <span class="item-name">{{ item.name }}</span>
+                    {% if item.variant_label %}<span class="item-variant">{{ item.variant_label }}</span>{% endif %}
+                    <span class="item-each">{{ item.quantity }} × {{ item.price|money }}</span>
+                </td>
+                <td class="num">{{ item.quantity }}</td>
+                <td class="num col-unit">{{ item.price|money }}</td>
+                <td class="num">{{ (item.price * item.quantity)|money }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <dl class="doc-totals">
+        <div><dt>Subtotal</dt><dd>{{ order.subtotal|money }}</dd></div>
+        <div><dt>{{ 'Pickup' if pickup else 'Delivery' }}{% if order.delivery_zone and not pickup %} ({{ order.delivery_zone }}){% endif %}</dt><dd>{{ 'Free' if not order.delivery_fee else order.delivery_fee|money }}</dd></div>
+        <div class="grand"><dt>{{ 'Total paid' if order.is_paid else ('Total to pay' if order.status not in ['Cancelled', 'Refunded', 'Payment Failed'] else 'Total') }}</dt><dd>{{ order.total_amount|money }}</dd></div>
+    </dl>
+
+    <section class="doc-payment">
+        <div><span>Payment method</span><strong>{{ order.payment_method or '-' }}</strong></div>
+        {% if order.mpesa_receipt %}<div><span>M-Pesa code</span><strong>{{ order.mpesa_receipt }}</strong></div>{% endif %}
+        <div><span>Payment</span><strong>{% if order.is_paid %}Paid{% elif order.status == 'Refunded' %}Refunded{% elif order.status in ['Cancelled', 'Payment Failed'] %}{{ status_word(order.status) }}{% elif cod %}Due {{ 'at pickup' if pickup else 'on delivery' }}{% else %}Not paid yet{% endif %}</strong></div>
+        {% if order.deal_refund_due %}<div><span>Refund due to you</span><strong>{{ order.deal_refund_due|money }}</strong></div>{% endif %}
+    </section>
+
+    <footer class="doc-foot">
+        <p class="thanks">Thank you for shopping with {{ SITE_NAME }}!</p>
+        {% if SHOP.returns_days and SHOP.returns_days != '0' %}<p>You can return an item within {{ SHOP.returns_days }} days of {{ 'collecting' if pickup else 'delivery' }} if it isn't right - keep this {{ 'receipt' if order.is_paid else 'page' }}.</p>{% endif %}
+        <p class="muted">{% if website %}{{ website }}{% endif %}{% if SHOP.phone %} · {{ SHOP.phone }}{% endif %}{% if SHOP.hours %} · {{ SHOP.hours }}{% endif %}</p>
+    </footer>
+</main>
+{% endblock %}

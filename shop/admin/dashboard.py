@@ -92,6 +92,7 @@ def admin_dashboard():
         
         processing_count_data = conn.execute("SELECT COUNT(id) FROM orders WHERE status='Processing'").fetchone()
         processing_count = processing_count_data[0] if processing_count_data else 0
+        ready_to_pack_count = conn.execute("SELECT COUNT(id) FROM orders WHERE status IN ('Processing', 'Paid')").fetchone()[0] or 0
 
         # Today (shop time zone) at a glance. Order times are stored in UTC, so compare against
         # the UTC moment of local midnight - a plain text timestamp works on SQLite and PostgreSQL.
@@ -219,6 +220,7 @@ def admin_dashboard():
         pending_count=pending_count,
         pending_payment_count=pending_payment_count,
         processing_count=processing_count,
+        ready_to_pack_count=ready_to_pack_count,
         recent_orders=processed_recent_orders,
         top_products=top_products,
         active_promos_count=active_promos_count,

@@ -1,0 +1,128 @@
+/* Printable documents: customer receipt and packing slips (templates/print/).
+   On screen: a paper sheet on a grey desk with a toolbar. On paper: black text, no toolbar. */
+:root{--navy:#0b2545;--accent:#f97316;--ink:#111827;--muted:#5b6b82;--line:#d6dee8;--soft:#f4f7fb}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#e9eef4;color:var(--ink);font:14px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
+h1,h2,p{margin:0}
+.muted{color:var(--muted)} .small{font-size:.85em} .pre-line{white-space:pre-line}
+
+/* Toolbar (screen only) */
+.print-toolbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  padding:10px 16px;background:var(--navy);color:#fff}
+.print-toolbar .pt-back{color:#fff;text-decoration:none;font-weight:600;white-space:nowrap}
+.print-toolbar .pt-back:hover{text-decoration:underline}
+.print-toolbar .pt-hint{flex:1;min-width:0;font-size:.85rem;opacity:.8}
+.print-toolbar .pt-print{margin-left:auto;background:var(--accent);color:#fff;border:0;border-radius:10px;
+  padding:9px 16px;font:inherit;font-weight:700;cursor:pointer}
+.print-toolbar .pt-print:hover,.print-toolbar .pt-print:focus{background:#ea580c;outline:none;box-shadow:0 0 0 3px rgba(249,115,22,.35)}
+
+/* The sheet */
+.doc{background:#fff;max-width:210mm;margin:20px auto;padding:14mm 14mm 12mm;box-shadow:0 2px 14px rgba(11,37,69,.12);border-radius:4px}
+
+/* ---------- Receipt ---------- */
+.doc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:12px;border-bottom:3px solid var(--navy)}
+.doc-logo{height:56px;width:auto}
+.doc-shop{font-style:normal;text-align:right;display:flex;flex-direction:column;font-size:.85rem;color:var(--muted)}
+.doc-shop strong{color:var(--navy);font-size:1rem}
+.doc-title{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin:18px 0 16px}
+.doc-title h1{font-size:1.9rem;color:var(--navy);letter-spacing:-.01em;line-height:1.1}
+.doc-title-note{display:block;font-size:.95rem;font-weight:700;color:#b45309;letter-spacing:0;margin-top:4px}
+.doc-sub{margin-top:6px;color:var(--muted);font-size:.9rem;max-width:34em}
+.doc-meta{margin:0;display:grid;grid-template-columns:auto auto;gap:2px 14px;font-size:.9rem;white-space:nowrap}
+.doc-meta div{display:contents}
+.doc-meta dt{color:var(--muted)} .doc-meta dd{margin:0;font-weight:700;text-align:right}
+.doc-parties{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.doc-parties>div{background:var(--soft);border-radius:8px;padding:10px 12px}
+.doc-parties h2,.slip-items h2,.slip-note h2{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:4px}
+.doc-items{width:100%;border-collapse:collapse;font-size:.92rem}
+.doc-items th{text-align:left;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border-bottom:2px solid var(--navy);padding:6px 6px}
+.doc-items td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.doc-items .num{text-align:right;white-space:nowrap}
+.item-name{font-weight:600;display:block}
+.item-variant{display:inline-block;margin-top:2px;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--navy);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.item-each{display:none;font-size:.8rem;color:var(--muted)}
+.doc-totals{margin:10px 0 0 auto;max-width:300px}
+.doc-totals div{display:flex;justify-content:space-between;gap:16px;padding:3px 6px}
+.doc-totals dt{color:var(--muted)} .doc-totals dd{margin:0;font-weight:600}
+.doc-totals .grand{border-top:2px solid var(--navy);margin-top:4px;padding-top:8px;font-size:1.15rem}
+.doc-totals .grand dt{color:var(--ink);font-weight:700} .doc-totals .grand dd{font-weight:800}
+.doc-payment{display:flex;flex-wrap:wrap;gap:6px 28px;margin-top:16px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:.9rem}
+.doc-payment div{display:flex;flex-direction:column}
+.doc-payment span{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.doc-foot{margin-top:22px;padding-top:12px;border-top:1px solid var(--line);text-align:center;font-size:.88rem}
+.doc-foot p+p{margin-top:4px}
+.doc-foot .thanks{font-weight:700;font-size:1.05rem;color:var(--navy)}
+
+/* ---------- Packing slips ---------- */
+.slip{max-width:148mm;padding:10mm}
+.slip-empty{max-width:148mm;text-align:center}
+.slip-empty h1{color:var(--navy);margin-bottom:6px}
+.slip-head{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:3px solid #000;padding-bottom:8px}
+.slip-brand{display:flex;flex-direction:column;gap:2px}
+.slip-brand img{height:44px;width:auto;align-self:flex-start}
+.slip-brand span{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.12em}
+.slip-no{text-align:right;display:flex;flex-direction:column;line-height:1}
+.slip-no-label{font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.slip-no strong{font-size:2.6rem;font-weight:900;letter-spacing:-.02em;color:#000}
+.slip-date{font-size:.75rem;color:var(--muted);margin-top:4px}
+.slip-flag{margin-top:8px;padding:6px 10px;border:2px solid #000;font-weight:800;font-size:.88rem}
+.slip-flag.gift{background:#fff3ea}
+.slip-flag.warn{background:#fef2f2}
+.slip-to{margin-top:10px;padding:10px 12px;border:2px solid #000;border-radius:6px}
+.slip-method{font-weight:700;font-size:.95rem}
+.tag{display:inline-block;background:#000;color:#fff;font-size:.7rem;font-weight:800;letter-spacing:.1em;padding:2px 6px;border-radius:3px;vertical-align:1px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.slip-name{font-size:1.35rem;font-weight:800;margin-top:4px}
+.slip-phone{font-size:1.2rem;font-weight:700;letter-spacing:.02em}
+.slip-address{margin-top:4px}
+.slip-landmark{margin-top:2px}
+.slip-items{margin-top:12px}
+.checklist{list-style:none;margin:0;padding:0}
+.checklist li{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-bottom:1px dashed var(--line);font-size:1rem}
+.checklist .box{font-size:1.35rem;line-height:1}
+.checklist .qty{font-weight:800;white-space:nowrap}
+.checklist .variant{font-weight:800;text-transform:uppercase}
+.checklist .sku{display:inline-block;font-size:.75rem;font-family:ui-monospace,Menlo,Consolas,monospace;border:1px solid #999;border-radius:3px;padding:0 4px;margin-left:4px}
+.slip-note{margin-top:12px;padding:10px 12px;background:var(--soft);border-radius:6px}
+.gift-message{font-size:1.05rem;font-style:italic}
+.slip-collect{margin-top:12px;display:flex;flex-direction:column;gap:2px}
+.slip-collect:empty{display:none}
+.slip-collect strong{font-size:1.3rem;font-weight:900}
+.slip-collect .danger{color:#b91c1c}
+.slip-pin{margin-top:10px;padding:8px 10px;border:1px solid #000;border-left-width:5px;font-size:.88rem}
+.slip-foot{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px 22px;font-size:.85rem}
+.slip-foot .muted{margin-left:auto}
+
+/* Phones */
+@media (max-width:520px){
+  .doc{margin:0;padding:18px 16px 22px;border-radius:0;box-shadow:none}
+  .doc-head{flex-direction:column;gap:8px}
+  .doc-shop{text-align:left}
+  .doc-logo{height:44px}
+  .doc-title{flex-direction:column;gap:10px}
+  .doc-meta{width:100%;grid-template-columns:auto 1fr}
+  .doc-parties{grid-template-columns:1fr}
+  .doc-items .col-unit{display:none}
+  .item-each{display:block}
+  .doc-totals{max-width:none}
+  .print-toolbar .pt-hint{display:none}
+  .slip-no strong{font-size:2.1rem}
+}
+
+/* Paper */
+@page{margin:12mm}
+@media print{
+  body{background:#fff;color:#000;font-size:12px}
+  .print-toolbar{display:none!important}
+  .doc{margin:0 auto;padding:0;box-shadow:none;border-radius:0;max-width:none}
+  .muted,.doc-shop,.doc-meta dt,.doc-totals dt,.doc-items th,.doc-payment span,.doc-parties h2,.slip-items h2,.slip-note h2,.slip-no-label,.slip-date{color:#333}
+  .doc-title h1,.doc-shop strong,.doc-foot .thanks,.item-variant{color:#000}
+  .doc-head,.doc-items th,.doc-totals .grand{border-color:#000}
+  .doc-parties>div,.slip-note{background:none;border:1px solid #999}
+  .doc-title-note{color:#000}
+  .doc-items tr,.checklist li,.doc-totals,.doc-payment{break-inside:avoid}
+  .slip{break-after:page;page-break-after:always}
+  .slip:last-of-type{break-after:auto;page-break-after:auto}
+  .slip-flag.gift,.slip-flag.warn{background:none}
+  a{color:#000;text-decoration:none}
+}
