@@ -1,0 +1,97 @@
+{% extends "print/_print_layout.html" %}
+{# One slip per order, each on its own page. Gift orders (Tuma kwa Mama) show NO prices: the slip
+   travels with the parcel to the receiver. Only a cash-on-delivery amount to collect is shown.
+   The delivery PIN is never printed - the receiver gives it to the rider. #}
+
+{% block body_class %}doc-slips{% endblock %}
+{% block back_url %}{{ back_url }}{% endblock %}
+{% block back_label %}Admin{% endblock %}
+{% block hint %}{{ orders|length }} slip{{ '' if orders|length == 1 else 's' }}, one per page.{% endblock %}
+
+{% block document %}
+{% if not orders %}
+<main class="doc slip-empty">
+    <h1>Nothing to pack</h1>
+    <p>No orders are waiting to be packed (status Processing or Paid).</p>
+</main>
+{% endif %}
+{% for order in orders %}
+{% set pickup = order.delivery_method == 'pickup' %}
+{% set cod = order.payment_method == 'Cash on Delivery' %}
+<main class="doc slip{% if order.is_gift %} is-gift{% endif %}" aria-label="Packing slip for order {{ order.id }}">
+    <header class="slip-head">
+        <div class="slip-brand">
+            <img src="{{ url_for('static', filename='images/logo_dark.png') }}" alt="{{ SITE_NAME }}">
+            <span>Packing slip</span>
+        </div>
+        <div class="slip-no">
+            <span class="slip-no-label">Order</span>
+            <strong>#{{ order.id }}</strong>
+            <span class="slip-date">{{ order.date_local }}</span>
+        </div>
+    </header>
+
+    {% if order.is_gift %}<p class="slip-flag gift">GIFT - Tuma kwa Mama. No prices in this parcel.</p>{% endif %}
+    {% if order.deal_open %}<p class="slip-flag warn">In a Pamoja deal that hasn't ended - don't send yet.</p>{% endif %}
+    {% if not order.is_paid and not cod %}<p class="slip-flag warn">Not paid yet ({{ order.status }}) - wait for the M-Pesa payment before sending.</p>{% endif %}
+
+    <section class="slip-to">
+        <div class="slip-method">
+            {% if pickup %}<span class="tag">PICKUP</span> {{ order.delivery_zone or 'Shop' }}
+            {% else %}<span class="tag">DELIVERY</span> {{ order.delivery_zone or '' }}{% endif %}
+        </div>
+        <p class="slip-name">{{ order.contact_name or order.username }}</p>
+        {% if order.contact_phone %}<p class="slip-phone">{{ order.contact_phone }}</p>{% endif %}
+        {% if not pickup %}
+        {% if order.shipping_address %}<p class="slip-address pre-line">{{ order.shipping_address }}</p>{% endif %}
+        {% if order.delivery_landmark %}<p class="slip-landmark"><b>Landmark:</b> {{ order.delivery_landmark }}</p>{% endif %}
+        {% endif %}
+    </section>
+
+    <section class="slip-items">
+        <h2>Pack {{ order.item_count }} item{{ '' if order.item_count == 1 else 's' }}</h2>
+        <ul class="checklist">
+            {% for item in order['items'] %}
+            <li>
+                <span class="box" aria-hidden="true">&#9744;</span>
+                <span class="qty">{{ item.quantity }} ×</span>
+                <span class="what">{{ item.name }}{% if item.variant_label %} <span class="variant">- {{ item.variant_label }}</span>{% endif %}{% if item.sku %} <span class="sku">SKU {{ item.sku }}</span>{% endif %}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    {% if order.is_gift %}
+    <section class="slip-note">
+        <h2>Gift from {{ order.sender_name or 'a loved one' }}</h2>
+        {% if order.gift_message %}<p class="gift-message">"{{ order.gift_message }}"</p>
+        <p class="muted small">Write this message on the gift card.</p>{% endif %}
+    </section>
+    {% endif %}
+
+    <section class="slip-collect">
+        {% if order.status in ['Cancelled', 'Refunded', 'Payment Failed'] %}
+            <strong class="danger">{{ order.status|upper }} - do not send.</strong>
+        {% elif cod and not order.is_paid %}
+            {% if order.is_gift %}<strong>Collect {{ order.total_amount|money }} from the receiver</strong>
+            {% else %}<strong>Collect {{ order.total_amount|money }}</strong>{% endif %}
+            <span>Cash on {{ 'pickup' if pickup else 'delivery' }}</span>
+        {% elif order.is_paid %}
+            <strong>Paid - collect nothing</strong>
+        {% endif %}
+    </section>
+
+    <section class="slip-pin">
+        <strong>Delivery PIN required.</strong>
+        {% if pickup %}Ask {{ order.contact_name or 'the customer' }} for the 4-digit PIN from their SMS before handing over the parcel.
+        {% else %}The rider must get the 4-digit PIN from {{ order.contact_name or 'the customer' }} (sent by SMS) before handing over the parcel.{% endif %}
+    </section>
+
+    <footer class="slip-foot">
+        <span>Packed by: ____________</span>
+        <span>Checked: ____________</span>
+        <span class="muted">{{ SITE_NAME }}{% if SHOP.phone %} · {{ SHOP.phone }}{% endif %}</span>
+    </footer>
+</main>
+{% endfor %}
+{% endblock %}

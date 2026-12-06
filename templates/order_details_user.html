@@ -36,6 +36,7 @@
             <small class="text-muted">Placed {{ order.order_date_formatted }}</small>
         </div>
         <div class="order-actions">
+            <a href="{{ url_for('orders.receipt', order_id=order.id) }}" class="btn btn-outline-secondary btn-sm order-receipt-link"><i class="fas fa-receipt mr-1" aria-hidden="true"></i> {{ 'Receipt' if order.status in ['Paid', 'Delivered'] else 'Order summary' }}</a>
             <form method="POST" action="{{ url_for('orders.buy_again', order_id=order.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button class="btn btn-outline-primary btn-sm"><i class="fas fa-redo mr-1" aria-hidden="true"></i> Buy again</button>
