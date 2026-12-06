@@ -1,4 +1,5 @@
 {% extends "pages/_page.html" %}
+{% block meta_description %}Returns and refunds at {{ SITE_NAME }}: return within {{ SHOP.returns_days or '7' }} days, how to send an item back and when you get your money.{% endblock %}
 {# Draft policy - review it for your business (and with a lawyer) before going live. #}
 {% set days = SHOP.returns_days or '7' %}
 {% block page_body %}

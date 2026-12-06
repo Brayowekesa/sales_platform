@@ -3,17 +3,32 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-    <title>{% block title %}{{ SITE_NAME }}{% endblock %}</title>
+    <title>{% block title %}{{ title ~ ' | ' ~ SITE_NAME if title else SITE_NAME }}{% endblock %}</title>
     {# Description for search engines and link previews (WhatsApp, Facebook, X). Pages can override these blocks. #}
     {% set page_description %}{% block meta_description %}{{ SHOP.tagline }}{% endblock %}{% endset %}
     <meta name="description" content="{{ page_description|trim }}">
+    {# Private pages (cart, checkout, account, orders, admin...) are kept out of Google; pages can add their own rule #}
+    {% set robots_rule %}{% block meta_robots %}{{ robots_directive() or '' }}{% endblock %}{% endset %}
+    {% set canonical = canonical_url() %}
+    {% if robots_rule|trim %}<meta name="robots" content="{{ robots_rule|trim }}">
+    {% elif canonical %}<link rel="canonical" href="{{ canonical }}">{% endif %}
     <meta property="og:site_name" content="{{ SITE_NAME }}">
+    <meta property="og:locale" content="en_KE">
     <meta property="og:type" content="{% block og_type %}website{% endblock %}">
-    <meta property="og:title" content="{% block og_title %}{{ title ~ ' - ' ~ SITE_NAME if title else SITE_NAME }}{% endblock %}">
+    {% set page_og_title %}{% block og_title %}{{ title ~ ' - ' ~ SITE_NAME if title else SITE_NAME }}{% endblock %}{% endset %}
+    <meta property="og:title" content="{{ page_og_title|trim }}">
     <meta property="og:description" content="{{ page_description|trim }}">
-    <meta property="og:url" content="{{ request.base_url }}">
-    <meta property="og:image" content="{% block og_image %}{{ url_for('static', filename='images/og-default.png', _external=True) }}{% endblock %}">
+    <meta property="og:url" content="{{ canonical or request.base_url }}">
+    {# Always an absolute 1200x630 picture: a JPEG copy of the product photo, or the shop's default #}
+    <meta property="og:image" content="{% block og_image %}{{ og_image_url() }}{% endblock %}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="{{ page_og_title|trim }}">
+    {% block og_extra %}{% endblock %}
     <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ page_og_title|trim }}">
+    <meta name="twitter:description" content="{{ page_description|trim }}">
+    {% block structured_data %}{% endblock %}
     <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" sizes="any">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon-32.png') }}">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/apple-touch-icon.png') }}">

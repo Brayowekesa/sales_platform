@@ -16,6 +16,7 @@ Contents:
 7. [Security checklist](#7-security-checklist)
 8. [Troubleshooting](#8-troubleshooting)
 9. [Useful commands](#9-useful-commands)
+10. [Getting found on Google](#10-getting-found-on-google)
 
 ---
 
@@ -55,6 +56,8 @@ databases).
 | `PORT` | No | Port used by `python app.py` only. Default 5000. | `5000` |
 | `SESSION_COOKIE_SECURE` | Live: `1` | `1` = cookies only over HTTPS, and the HSTS header is sent. Docker sets `1`. | `1` |
 | `TRUSTED_PROXY_COUNT` | Live: `1` | How many proxies sit in front of the shop (Caddy/nginx = 1). Needed for real visitor IPs (login limits, M-Pesa IP check) and correct `https://` links. Docker sets `1`. Leave `0` with no proxy. | `1` |
+| `PUBLIC_URL` | Live: yes | The shop's address, used for every full link: emails, SMS, WhatsApp previews, Google (canonical links, sitemap, structured data). Docker sets it to `https://DOMAIN`. Without it links use whatever host the visitor typed. | `https://shop.example.co.ke` |
+| `CURRENCY_CODE` | No | Currency code for Google and link previews. Default `KES`. | `KES` |
 | `SITE_NAME` | No | Shop name in pages, emails, SMS and the app name. Default `ESA E-Shop`. | `ESA E-Shop` |
 | `CURRENCY_SYMBOL` | No | Default `KSh`. | `KSh` |
 | `SHOP_TIMEZONE` | No | Times are stored in UTC and shown in this zone. Default `Africa/Nairobi`. | `Africa/Nairobi` |
@@ -549,3 +552,40 @@ docker compose exec web flask --app app reset-2fa USERNAME
 docker compose exec db psql -U shop                      # database console
 docker compose down                                      # stop everything (data stays in volumes)
 ```
+
+---
+
+## 10. Getting found on Google
+
+The shop already does the technical part: every product, category and Pamoja deal page has a title,
+a description, a canonical link (the one address Google should use), WhatsApp/Facebook preview tags
+with a 1200x630 JPEG of the product photo, and structured data (price in KES, in stock or sold out,
+star rating, breadcrumbs; the home page describes the shop with your phone, address and social links
+from **Admin -> Shop settings**). Cart, checkout, account, orders, wishlist, login, admin, rider and
+gift pages are marked `noindex` so they never show up in search results.
+
+What you need to do once:
+
+1. **Set `PUBLIC_URL`** to your real address (`https://` included). Docker does this from `DOMAIN`.
+   Check: open `https://YOUR_DOMAIN/robots.txt` - the last line must be
+   `Sitemap: https://YOUR_DOMAIN/sitemap.xml` with your domain, not `localhost`.
+2. **Fill in Admin -> Shop settings** (phone, WhatsApp, email, address, Facebook/Instagram/TikTok).
+   Google shows these for your shop; with an address the shop is listed as a local store.
+3. **Google Search Console:** go to <https://search.google.com/search-console>, add your domain
+   (the "Domain" option asks you to add a TXT record at your domain registrar), then open
+   **Sitemaps** and submit `sitemap.xml`. Google usually starts listing pages within a few days to
+   weeks. Use **URL inspection** to ask Google to look at a new product sooner.
+   Optional: also add the shop to **Google Business Profile** (Maps) if customers can visit you.
+4. **Test link previews:**
+   - WhatsApp: send a product link to yourself (or "Message yourself"). You should see the photo,
+     name and price. WhatsApp remembers a preview for a while, so after changing a photo add
+     `?v=2` to the link to test again.
+   - Facebook: paste the link into the Sharing Debugger
+     (<https://developers.facebook.com/tools/debug/>) and press **Scrape Again** after changes.
+   - Google: paste a product link into the Rich Results Test
+     (<https://search.google.com/test/rich-results>) - it should find "Product snippets" and
+     "Breadcrumbs" with no errors.
+
+Tips: clear product names ("Samsung Galaxy A15 128GB, Black") and a few sentences of description
+help most. Good, bright photos on a plain background make the best WhatsApp previews. The shop's
+default preview picture is `static/images/og-default.png` (1200x630, keep it under 300 KB).

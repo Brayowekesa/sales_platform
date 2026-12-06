@@ -87,6 +87,13 @@ def create_app(overrides=None):
     app.jinja_env.filters.update(money=money_filter, localtime=localtime_filter, safe_link=safe_link_filter)
     app.context_processor(utility_processor)
     app.after_request(set_security_headers)
+    # search engines and link previews (canonical links, noindex on private pages, structured data)
+    from shop import seo
+    app.jinja_env.globals.update(canonical_url=seo.canonical_url, robots_directive=seo.robots_directive,
+                                 og_image_url=seo.og_image_url, product_jsonld=seo.product_jsonld,
+                                 product_breadcrumb=seo.product_breadcrumb, deal_jsonld=seo.deal_jsonld,
+                                 shop_jsonld=seo.shop_jsonld, CURRENCY_CODE=app.config['CURRENCY_CODE'])
+    app.after_request(seo.add_robots_header)
 
     # --- pages ---
     from shop.admin import bp as admin_bp
@@ -94,6 +101,7 @@ def create_app(overrides=None):
     for bp in (store.bp, cart.bp, orders.bp, auth.bp, account.bp, pages.bp, deals.bp):
         app.register_blueprint(bp)
     app.register_blueprint(admin_bp, url_prefix='/admin')
+    app.register_blueprint(seo.bp)
 
     # --- command line: flask --app app init-db / create-admin / copy-to-postgres ---
     from shop.cli import close_deals_command, copy_to_postgres_command, create_admin_command, init_db_command, reset_2fa_command

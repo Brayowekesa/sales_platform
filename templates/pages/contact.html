@@ -1,4 +1,5 @@
 {% extends "pages/_page.html" %}
+{% block meta_description %}How to reach {{ SITE_NAME }}: phone, WhatsApp, email{% if SHOP.address %}, shop address{% endif %} and opening hours.{% endblock %}
 {% block page_body %}
 {% set email = SHOP.email or fallback_email %}
 {% set has_direct = SHOP.phone or SHOP.whatsapp_link or email %}
