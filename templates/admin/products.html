@@ -5,6 +5,8 @@
 
 {% block admin_content %}
 {% call page_head('Products', 'Catalogue', total_count ~ ' product' ~ ('' if total_count == 1 else 's') ~ (' found' if q or category or stock_filter else ' in the shop')) %}
+    <a href="{{ url_for('admin.admin_import_products') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-file-import mr-1" aria-hidden="true"></i> Import from Excel/CSV</a>
+    <a href="{{ url_for('admin.admin_export_products') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-file-excel mr-1" aria-hidden="true"></i> Products &amp; stock (Excel)</a>
     <a href="{{ url_for('admin.admin_add_product') }}" class="btn btn-cart"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Add product</a>
 {% endcall %}
 

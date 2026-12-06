@@ -7,6 +7,8 @@
 {% block admin_content %}
 {% call page_head('Orders', 'Sales', 'Pack and send Processing orders first. Click an order to update its status.') %}
     <a href="{{ url_for('admin.report_sales_over_time') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-chart-line mr-1" aria-hidden="true"></i> Sales report</a>
+    <a href="{{ url_for('admin.admin_export_orders', fmt='xlsx', **query_params) }}" class="btn btn-outline-secondary btn-sm" title="{{ 'The orders shown by this filter' if query_params else 'All orders' }}, one row per item"><i class="fas fa-file-excel mr-1" aria-hidden="true"></i> Download (Excel)</a>
+    <a href="{{ url_for('admin.admin_export_orders', fmt='csv', **query_params) }}" class="btn btn-link btn-sm px-1">CSV</a>
 {% endcall %}
 
 <div class="filter-bar">

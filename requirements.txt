@@ -14,3 +14,5 @@ pyotp>=2.9,<3
 qrcode>=7.4,<9
 sentry-sdk[flask]>=2,<3
 Pillow>=13,<14
+openpyxl>=3.1.5,<4      # Excel (.xlsx) product import and order/stock downloads
+defusedxml>=0.7.1,<1    # openpyxl uses it automatically to read uploaded .xlsx files safely

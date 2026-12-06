@@ -1,0 +1,151 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head, empty %}
+
+{% block admin_title %}Import products{% endblock %}
+
+{% set ACTIONS = {
+    'new': ('New product', 'is-new'),
+    'add_variant': ('New size/colour', 'is-new'),
+    'update': ('Update', 'is-update'),
+    'same': ('No change', 'is-same'),
+    'error': ('Skipped', 'is-error'),
+} %}
+
+{% macro row_table(rows) %}
+<div class="table-responsive">
+    <table class="table admin-table stack-table import-table">
+        <thead>
+            <tr>
+                <th class="col-num">Row</th>
+                <th>Product</th>
+                <th class="col-money">Price</th>
+                <th class="col-num">Stock</th>
+                <th>What happens</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in rows %}
+            {% set a = ACTIONS.get(r.action or 'error') %}
+            <tr class="import-row {{ a[1] }}">
+                <td class="col-num" data-label="Row">{{ r.line }}</td>
+                <td class="col-name">
+                    <span class="cell-title">{{ r.name or '(no name)' }}</span>
+                    <span class="cell-sub">{{ r.category }}{% if r.label %} · <strong>{{ r.label }}</strong>{% endif %}{% if r.sku %} · SKU {{ r.sku }}{% endif %}</span>
+                </td>
+                <td class="col-money" data-label="Price">{% if r.price is not none %}{{ r.price|money }}{% if r.original_price %} <span class="cell-sub">was {{ r.original_price|money }}</span>{% endif %}{% else %}-{% endif %}</td>
+                <td class="col-num" data-label="Stock">{{ r.stock if r.stock is not none else '-' }}</td>
+                <td>
+                    <span class="import-badge {{ a[1] }}">{{ a[0] }}</span>
+                    {% if r.errors %}<ul class="import-msgs is-error">{% for e in r.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                    {% if r.notes %}<ul class="import-msgs">{% for n in r.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endmacro %}
+
+{% block admin_content %}
+{% if step == 'upload' %}
+{% call page_head('Import products', 'Catalogue', 'Add or update many products at once from Excel or CSV. You check a preview before anything changes.') %}
+    <a href="{{ url_for('admin.admin_products') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> All products</a>
+{% endcall %}
+<div class="form-layout">
+    <div>
+        <div class="card">
+            {% call card_head('Upload your file', 'fa-file-upload') %}{% endcall %}
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data" action="{{ url_for('admin.admin_import_products') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label class="file-drop" for="import-file">
+                        <input type="file" name="file" id="import-file" required accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" class="js-file-names">
+                        <span class="file-drop-icon"><i class="fas fa-file-excel" aria-hidden="true"></i></span>
+                        <span><strong>Choose Excel (.xlsx) or CSV file</strong><small>Up to {{ max_mb }} MB and {{ '{:,}'.format(max_rows) }} rows. The first row must be the column names.</small><span class="file-drop-names"></span></span>
+                    </label>
+                    <button type="submit" class="btn btn-cart mt-3"><i class="fas fa-search mr-1" aria-hidden="true"></i> Check the file</button>
+                    <p class="text-muted small mt-2 mb-0">Nothing is saved yet: the next page shows what will happen to each row.</p>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div>
+        <div class="card">
+            {% call card_head('Start from the template', 'fa-table') %}{% endcall %}
+            <div class="card-body">
+                <p class="mb-2">Columns: <code>name, category, price, original_price, stock, description, size, colour, sku, image_url</code>.</p>
+                <ul class="import-help">
+                    <li>One row per product. Sizes/colours: one row each, same name and category.</li>
+                    <li>Existing products are updated (matched by SKU, else by exact name + category).</li>
+                    <li>Empty stock or description on an existing product keeps what the shop has.</li>
+                    <li>A new "was" price only shows after 14 days at that price (honest prices).</li>
+                </ul>
+                <div class="d-flex flex-wrap" style="gap:.5rem">
+                    <a href="{{ url_for('admin.admin_import_template', fmt='xlsx') }}" class="btn btn-outline-primary btn-sm"><i class="fas fa-download mr-1" aria-hidden="true"></i> Template (Excel)</a>
+                    <a href="{{ url_for('admin.admin_import_template', fmt='csv') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-download mr-1" aria-hidden="true"></i> Template (CSV)</a>
+                    <a href="{{ url_for('admin.admin_export_products') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-clipboard-list mr-1" aria-hidden="true"></i> Current stock sheet</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% elif step == 'preview' %}
+{% set c = plan.counts %}
+{% call page_head('Check the import', 'Catalogue', filename ~ ' · ' ~ c['rows'] ~ ' row' ~ ('' if c['rows'] == 1 else 's')) %}
+    <a href="{{ url_for('admin.admin_import_products') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-redo mr-1" aria-hidden="true"></i> Upload another file</a>
+{% endcall %}
+<div class="mini-stats">
+    <div class="mini-stat"><i class="fas fa-plus-circle" aria-hidden="true"></i><div><small>New products</small><strong>{{ c['new'] }}</strong></div></div>
+    <div class="mini-stat"><i class="fas fa-pen" aria-hidden="true"></i><div><small>Products updated</small><strong>{{ c['update'] }}</strong></div></div>
+    <div class="mini-stat"><i class="fas fa-equals" aria-hidden="true"></i><div><small>Rows unchanged</small><strong>{{ c['same'] }}</strong></div></div>
+    <div class="mini-stat {{ 'is-error' if c['error'] }}"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i><div><small>Rows with problems</small><strong>{{ c['error'] }}</strong></div></div>
+</div>
+
+<div class="import-confirm">
+    <form method="POST" action="{{ url_for('admin.admin_import_products_confirm') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="token" value="{{ token }}">
+        {% if plan.groups %}
+        <p class="mb-2"><strong>Nothing has changed yet.</strong>
+            Import will save {{ c['ready_rows'] }} row{{ '' if c['ready_rows'] == 1 else 's' }}{% if c['error'] %}; the {{ c['error'] }} row{{ '' if c['error'] == 1 else 's' }} with problems will be skipped (fix them and import the file again){% endif %}.</p>
+        <button type="submit" name="action" value="import" class="btn btn-cart"><i class="fas fa-file-import mr-1" aria-hidden="true"></i> Import {{ c['new'] + c['update'] }} product{{ '' if (c['new'] + c['update']) == 1 else 's' }}</button>
+        {% else %}
+        <p class="mb-2"><strong>There is nothing to import.</strong> {% if c['error'] %}Fix the rows with problems and upload the file again.{% else %}The shop already matches this file.{% endif %}</p>
+        {% endif %}
+        <button type="submit" name="action" value="cancel" class="btn btn-outline-secondary" formnovalidate>Cancel</button>
+    </form>
+</div>
+
+{% set problems = plan.rows|selectattr('action', 'equalto', 'error')|list %}
+{% if problems %}
+<div class="card">
+    {% call card_head('Rows with problems (' ~ problems|length ~ ')', 'fa-exclamation-triangle') %}{% endcall %}
+    <div class="card-body p-0">{{ row_table(problems) }}</div>
+</div>
+{% endif %}
+<div class="card">
+    {% call card_head('All rows', 'fa-list') %}<span class="text-muted">as in your file</span>{% endcall %}
+    <div class="card-body p-0">{{ row_table(plan.rows) }}</div>
+</div>
+
+{% else %}
+{% call page_head('Import finished', 'Catalogue', result.filename) %}
+    <a href="{{ url_for('admin.admin_products') }}" class="btn btn-cart btn-sm"><i class="fas fa-box mr-1" aria-hidden="true"></i> See products</a>
+    <a href="{{ url_for('admin.admin_import_products') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-file-import mr-1" aria-hidden="true"></i> Import another file</a>
+{% endcall %}
+<div class="import-done">
+    <i class="fas fa-check-circle" aria-hidden="true"></i>
+    <p><strong>{{ result.created }} created, {{ result.updated }} updated, {{ result.skipped }} skipped.</strong>
+    {% if result.same %}{{ result.same }} row{{ '' if result.same == 1 else 's' }} already matched the shop.{% endif %}
+    {% if result.created %}New "was" prices only show to customers once the shop has sold at that price for 14 days.{% endif %}</p>
+</div>
+{% set problems = plan.rows|selectattr('action', 'equalto', 'error')|list %}
+{% if problems %}
+<div class="card">
+    {% call card_head('Skipped rows (' ~ problems|length ~ ')', 'fa-exclamation-triangle') %}<span class="text-muted">fix them and import again</span>{% endcall %}
+    <div class="card-body p-0">{{ row_table(problems) }}</div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}
