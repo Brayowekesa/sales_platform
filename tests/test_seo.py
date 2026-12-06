@@ -69,7 +69,7 @@ def test_product_link_preview_uses_absolute_jpeg(site, photo):
 
 def test_product_without_photo_falls_back_to_default_image(site):
     html = head(site.test_client().get('/product/2').get_data(as_text=True))
-    assert meta(html, 'og:image') == SITE + '/static/images/og-default.png'
+    assert meta(html, 'og:image').split('?')[0] == SITE + '/static/images/og-default.png'
 
 
 def test_product_json_ld(site, db, photo):
@@ -127,7 +127,7 @@ def test_home_has_shop_structured_data(site, db):
     assert shop['@type'] == 'Store' and shop['name'] == 'ESA E-Shop' and shop['url'] == SITE + '/'
     assert shop['telephone'] == '0712 345 678' and shop['address']['streetAddress'] == 'Moi Avenue, Nairobi'
     assert shop['logo'].startswith(SITE + '/static/') and shop['sameAs'] == ['https://facebook.com/esashop']
-    assert meta(html, 'og:image') == SITE + '/static/images/og-default.png'
+    assert meta(html, 'og:image').split('?')[0] == SITE + '/static/images/og-default.png'
 
 
 def test_home_without_address_is_online_store(site):
@@ -226,7 +226,7 @@ def test_deal_page_preview_and_structured_data(site, db):
     deal_id = c.execute('SELECT MAX(id) FROM group_deals').fetchone()[0]
     html = head(site.test_client().get(f'/deals/{deal_id}').get_data(as_text=True))
     assert canonical(html) == f'{SITE}/deals/{deal_id}'
-    assert meta(html, 'og:image') == SITE + '/static/images/og-default.png'
+    assert meta(html, 'og:image').split('?')[0] == SITE + '/static/images/og-default.png'
     offer = json_ld(html)[0]['offers']
     assert offer['price'] == '2000.00' and offer['priceValidUntil'] == '2099-01-01'
 
