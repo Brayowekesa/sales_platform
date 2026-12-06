@@ -18,6 +18,7 @@ class Config:
 
     SITE_NAME = env('SITE_NAME', 'ESA E-Shop')
     CURRENCY_SYMBOL = env('CURRENCY_SYMBOL', 'KSh')
+    CURRENCY_CODE = env('CURRENCY_CODE', 'KES')      # ISO code for Google (structured data, link previews)
     SHOP_TIMEZONE = env('SHOP_TIMEZONE', 'Africa/Nairobi')
 
     DATABASE_PATH = env('DATABASE_PATH', os.path.join(BASE_DIR, 'sales.db'))

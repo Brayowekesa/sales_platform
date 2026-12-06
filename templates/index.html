@@ -1,13 +1,15 @@
 {% extends "layout.html" %}
 {% from 'includes/_macros.html' import cat_icon %}
 
-{% block title %}
-    {% if current_category and current_category != 'All' %}
-        {{ current_category }} - Products
-    {% else %}
-        Our Products
-    {% endif %}
-{% endblock %}
+{% set is_category = current_category and current_category != 'All' %}
+{% block title %}{% if is_category %}{{ current_category }}{% if current_page > 1 %} - page {{ current_page }}{% endif %} | {{ SITE_NAME }}{% else %}{{ SITE_NAME }} | Online shopping in Kenya{% if current_page > 1 %} - page {{ current_page }}{% endif %}{% endif %}{% endblock %}
+{% block meta_description %}{% if is_category %}Shop {{ current_category }} at {{ SITE_NAME }}: {{ total_products }} product{{ '' if total_products == 1 else 's' }}, honest prices, delivery across Kenya. Pay with M-Pesa or cash.{% else %}{{ SHOP.tagline }} Pay with M-Pesa or cash.{% endif %}{% endblock %}
+{# an empty category (or a made-up ?category=, or a page past the end) is not worth a search result #}
+{% block meta_robots %}{{ 'noindex, follow' if not products and (is_category or current_page > 1) else '' }}{% endblock %}
+{% block og_title %}{% if is_category %}{{ current_category }} - {{ SITE_NAME }}{% else %}{{ SITE_NAME }}{% endif %}{% endblock %}
+{% block structured_data %}{% if not is_category and current_page == 1 %}
+    <script type="application/ld+json">{{ shop_jsonld(SHOP)|tojson }}</script>
+{% endif %}{% endblock %}
 
 
 {% block content %}

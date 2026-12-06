@@ -23,7 +23,12 @@ SIZES = {
     'card_lite': (260, 45),
     'large_lite': (600, 55),
     'promo_lite': (400, 45),
+    # link previews (WhatsApp, Facebook): exactly 1200x630, white bars around the photo, as JPEG
+    # because some phones' WhatsApp shows no picture for WebP. Usually 50-150 KB (WhatsApp wants < 300 KB).
+    'og': (1200, 80),
 }
+CANVAS = {'og': (1200, 630)}       # sizes padded to an exact width x height
+JPEG_SIZES = {'og'}                # sizes saved as JPEG instead of WebP
 RASTER = {'.png', '.jpg', '.jpeg', '.gif', '.webp'}
 
 
@@ -34,19 +39,27 @@ def data_saver_on():
         return False
 
 
-def sized_url(path, size):
-    """URL of a resized copy, or None if this file can't be resized (missing, SVG...)."""
+def sized_url(path, size, absolute=False):
+    """URL of a resized copy, or None if this file can't be resized (missing, SVG...).
+
+    absolute=True gives a full https:// link (using PUBLIC_URL) for search engines and link previews;
+    those always get the normal size, never the data-saver one.
+    """
     full = os.path.join(current_app.static_folder, path or '')
     if not path or not path.startswith('uploads/') or os.path.splitext(path)[1].lower() not in RASTER or not os.path.isfile(full):
         return None
+    # the file's modification time in the URL lets browsers cache it "forever"
+    version = int(os.path.getmtime(full))
+    if absolute:
+        from shop.helpers import public_url
+        return public_url('pages.image', size=size, path=path, v=version)
     if data_saver_on() and f'{size}_lite' in SIZES:
         size = f'{size}_lite'
-    # the file's modification time in the URL lets browsers cache it "forever"
-    return url_for('pages.image', size=size, path=path, v=int(os.path.getmtime(full)))
+    return url_for('pages.image', size=size, path=path, v=version)
 
 
 def cached_copy(path, size):
-    """Path of the resized WebP copy, creating it if needed. None if the source isn't a valid image.
+    """Path of the resized WebP (or JPEG, see JPEG_SIZES) copy, creating it if needed. None if the source isn't a valid image.
 
     Each image has exactly one URL per size: the request must use the file's canonical path
     (no '//', './', '../' variants), so nobody can fill the disk with copies of the same photo.
@@ -63,7 +76,7 @@ def cached_copy(path, size):
         return None
     key = hashlib.sha1(f'{rel}:{os.path.getmtime(src)}:{size}'.encode()).hexdigest()
     folder = os.path.join(current_app.config['UPLOAD_FOLDER'], '_cache', size)
-    out = os.path.join(folder, key + '.webp')
+    out = os.path.join(folder, key + ('.jpg' if size in JPEG_SIZES else '.webp'))
     if os.path.isfile(out):
         return out
     os.makedirs(folder, exist_ok=True)
@@ -75,9 +88,19 @@ def cached_copy(path, size):
             with Image.open(src) as im:
                 im = ImageOps.exif_transpose(im)               # keep phone photos the right way up
                 im = im.convert('RGBA' if im.mode in ('RGBA', 'LA', 'P') else 'RGB')
-                im.thumbnail((max_px, max_px), Image.LANCZOS)
                 tmp = out + '.tmp'
-                im.save(tmp, 'WEBP', quality=quality, method=4)   # re-encoded: no EXIF/GPS data
+                if size in CANVAS:
+                    w, h = CANVAS[size]
+                    im.thumbnail((w, h), Image.LANCZOS)
+                    canvas = Image.new('RGB', (w, h), (255, 255, 255))
+                    canvas.paste(im, ((w - im.width) // 2, (h - im.height) // 2), im if im.mode == 'RGBA' else None)
+                    im = canvas
+                else:
+                    im.thumbnail((max_px, max_px), Image.LANCZOS)
+                if size in JPEG_SIZES:
+                    im.convert('RGB').save(tmp, 'JPEG', quality=quality, optimize=True, progressive=True)
+                else:
+                    im.save(tmp, 'WEBP', quality=quality, method=4)   # re-encoded: no EXIF/GPS data
                 os.replace(tmp, out)
     except (OSError, Image.DecompressionBombError, Image.DecompressionBombWarning, ValueError) as e:
         current_app.logger.warning(f'Could not resize {rel}: {e}')

@@ -72,13 +72,13 @@ def healthz():
 
 @bp.route('/img/<size>/<path:path>')
 def image(size, path):
-    """Resized WebP copy of an uploaded photo (cached on disk and in the browser)."""
+    """Resized WebP (JPEG for link previews) copy of an uploaded photo (cached on disk and in the browser)."""
     from flask import abort, send_file
     from shop.images import cached_copy
     out = cached_copy(path, size)
     if not out:
         abort(404)
-    response = send_file(out, mimetype='image/webp', max_age=30 * 86400)
+    response = send_file(out, mimetype='image/jpeg' if out.endswith('.jpg') else 'image/webp', max_age=30 * 86400)
     response.headers['Cache-Control'] = 'public, max-age=2592000, immutable'
     return response
 
@@ -139,8 +139,13 @@ def offline():
 
 @bp.route('/robots.txt')
 def robots_txt():
-    body = "User-agent: *\nDisallow: /admin/\nDisallow: /cart\nDisallow: /checkout\nDisallow: /orders\nDisallow: /wishlist\n"
-    return current_app.response_class(body, mimetype='text/plain')
+    from shop.helpers import public_url
+    body = ("User-agent: *\nDisallow: /admin/\nDisallow: /cart\nDisallow: /checkout\nDisallow: /orders\nDisallow: /wishlist\n"
+            "Disallow: /account/\nDisallow: /deliver/\nDisallow: /gift/\nDisallow: /data-saver/\n"
+            f"\nSitemap: {public_url('seo.sitemap')}\n")
+    response = current_app.response_class(body, mimetype='text/plain')
+    response.cache_control.max_age = 3600
+    return response
 
 
 def shop_sender_email():

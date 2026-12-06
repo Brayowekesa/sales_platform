@@ -1,8 +1,12 @@
 {% extends "layout.html" %}
-{% block title %}{{ title }} - {{ SITE_NAME }}{% endblock %}
+{% block title %}{{ title|truncate([20, 57 - SITE_NAME|length]|max, True, '…', 0) }} | {{ SITE_NAME }}{% endblock %}
 {% block meta_description %}Buy together and pay less: {{ deal.product_name }} drops to {{ deal.best_price|money }} when {{ deal.tiers[-1].buyers }} people join.{% endblock %}
 {% block og_title %}Pamoja deal: {{ deal.product_name }} from {{ deal.best_price|money }}{% endblock %}
-{% block og_image %}{% if deal.product_image %}{{ url_for('static', filename=deal.product_image, _external=True) }}{% else %}{{ url_for('static', filename='images/og-default.png', _external=True) }}{% endif %}{% endblock %}
+{% block og_image %}{{ og_image_url(deal.product_image) }}{% endblock %}
+{% block meta_robots %}{{ '' if deal.is_open else 'noindex, follow' }}{% endblock %}
+{% block structured_data %}{% if deal.is_open %}
+    <script type="application/ld+json">{{ deal_jsonld(deal)|tojson }}</script>
+{% endif %}{% endblock %}
 {% block wa_text %}Hi {{ SITE_NAME }}, I have a question about the Pamoja deal for {{ deal.product_name }}.{% endblock %}
 {% set share_url = url_for('deals.deal_page', deal_id=deal.id, _external=True) %}
 {% set share_text = 'Join me on this Pamoja deal at ' ~ SITE_NAME ~ ': ' ~ deal.product_name ~ ' - the more of us buy, the cheaper it gets (down to ' ~ (deal.best_price|money) ~ '). ' ~ share_url %}

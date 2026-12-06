@@ -1,14 +1,23 @@
 {% extends "layout.html" %}
 
-{% block title %}
-    {{ product.name }}
-{% endblock %}
+{# "Name - KSh 4,999 | ESA E-Shop", the name shortened so the whole title stays near 60 characters (Google cuts longer ones) #}
+{% block title %}{% set tail = ' - ' ~ (product.price|money) ~ ' | ' ~ SITE_NAME %}{{ product.name|truncate([20, 60 - tail|length]|max, True, '…', 0) }}{{ tail }}{% endblock %}
 
-{% block meta_description %}{{ product.price|money }}{% if honest_discount(product) %} (was {{ product.original_price|money }}){% endif %} - {{ (product.description or product.category or '')|truncate(150) }}{% endblock %}
+{% block meta_description %}{{ product.price|money }}{% if honest_discount(product) %} (was {{ product.original_price|money }}){% endif %} - {{ (product.description or product.category or '')|striptags|truncate(150) }}{% endblock %}
 {% block og_type %}product{% endblock %}
 {% block wa_text %}Hi! I'm interested in {{ product.name }} ({{ product.price|money }}). {{ url_for('store.product_details', product_id=product.id, _external=True) }}{% endblock %}
 {% block og_title %}{{ product.name }} - {{ product.price|money }}{% endblock %}
-{% block og_image %}{{ url_for('static', filename=photos[0], _external=True) if photos[0] else url_for('static', filename='images/og-default.png', _external=True) }}{% endblock %}
+{% block og_image %}{{ og_image_url(photos[0]) }}{% endblock %}
+{% block og_extra %}
+    <meta property="product:price:amount" content="{{ '%.2f'|format(product.price|float) }}">
+    <meta property="product:price:currency" content="{{ CURRENCY_CODE }}">
+    <meta property="product:availability" content="{{ 'in stock' if product.stock and product.stock > 0 else 'out of stock' }}">
+    <meta property="product:condition" content="new">
+{% endblock %}
+{% block structured_data %}
+    <script type="application/ld+json">{{ product_jsonld(product, photos, reviews)|tojson }}</script>
+    <script type="application/ld+json">{{ product_breadcrumb(product)|tojson }}</script>
+{% endblock %}
 
 {% block content %}
 {% set in_stock = product.stock is not none and product.stock > 0 %}
