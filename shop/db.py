@@ -469,6 +469,31 @@ def _migration_12_product_variants(conn):
     conn.execute('CREATE INDEX IF NOT EXISTS idx_carts_user ON carts(user_id)')
 
 
+def _migration_13_promo_codes(conn):
+    """Promo codes (KARIBU10 etc.) and the discount they gave on each order."""
+    t = _TYPES[conn.dialect]
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS promo_codes (
+        id {t['ID']},
+        code TEXT NOT NULL UNIQUE,                 -- stored in capitals, e.g. KARIBU10
+        kind TEXT NOT NULL,                        -- 'percent', 'amount' or 'free_delivery'
+        value {t['MONEY']} NOT NULL DEFAULT 0,     -- 10 (= 10%) or 200 (= KSh 200 off)
+        max_discount {t['MONEY']},                 -- cap for percent codes ("10% off, up to KSh 500")
+        min_order {t['MONEY']},                    -- the items must add up to at least this
+        max_uses INTEGER,                          -- total uses allowed (empty = no limit)
+        uses INTEGER NOT NULL DEFAULT 0,           -- orders using it now (cancelled orders give their use back)
+        per_customer INTEGER NOT NULL DEFAULT 1,   -- uses per customer
+        first_order_only INTEGER NOT NULL DEFAULT 0,
+        starts_at {t['TS']},
+        ends_at {t['TS']},
+        is_active INTEGER NOT NULL DEFAULT 1,
+        note TEXT,                                 -- staff-only, e.g. "Instagram December"
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute('ALTER TABLE orders ADD COLUMN promo_code_id INTEGER')
+    conn.execute('ALTER TABLE orders ADD COLUMN promo_code TEXT')
+    conn.execute(f"ALTER TABLE orders ADD COLUMN discount {t['MONEY']} DEFAULT 0")
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_promo ON orders(promo_code_id, user_id)')
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -483,6 +508,7 @@ MIGRATIONS = [
     (10, 'log out other devices on password/2FA change; single-use 2FA codes', _migration_10_login_security),
     (11, 'customer-friendly default pickup text', _migration_11_customer_pickup_text),
     (12, 'product sizes and colours (variants)', _migration_12_product_variants),
+    (13, 'promo codes', _migration_13_promo_codes),
 ]
 
 

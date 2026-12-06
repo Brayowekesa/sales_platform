@@ -289,6 +289,12 @@ select.form-control{padding-right:2rem;text-overflow:ellipsis}
 .summary-totals .summary-total dt{color:var(--ink);font-weight:700}
 .summary-totals .summary-total dd{font-size:1.25rem;font-weight:800;color:var(--navy)}
 .summary-note{font-size:.8rem;color:var(--muted);margin:.8rem 0 0}
+.summary-totals .summary-discount dt,.summary-totals .summary-discount dd{color:#15803d}
+.promo-box{margin-top:.9rem;padding-top:.9rem;border-top:1px dashed var(--line)}
+.promo-label{font-size:.85rem;font-weight:600;color:var(--ink);margin-bottom:.35rem}
+.promo-box .form-control{text-transform:uppercase;letter-spacing:.04em}
+.promo-box .form-control::placeholder{text-transform:none;letter-spacing:0}
+.promo-applied{display:flex;align-items:center;justify-content:space-between;gap:.5rem;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:10px;padding:.55rem .75rem;font-size:.9rem}
 .place-order-btn{font-size:1.05rem;padding:.8rem}
 @media(max-width:991px){.checkout-summary{position:static}}
 @media(max-width:576px){.checkout-step{padding:1rem}.option-card{padding:.7rem .75rem;gap:.6rem}.option-icon{display:none}}

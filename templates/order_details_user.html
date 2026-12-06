@@ -208,6 +208,7 @@
                 <dl class="summary-totals">
                     <div><dt>Subtotal</dt><dd>{{ (order.subtotal if order.subtotal is not none else order.total_amount)|money }}</dd></div>
                     <div><dt>Delivery</dt><dd>{{ 'Free' if not order.delivery_fee else order.delivery_fee|money }}</dd></div>
+                    {% if order.discount %}<div class="summary-discount"><dt>Promo code{% if order.promo_code %} {{ order.promo_code }}{% endif %}</dt><dd>- {{ order.discount|money }}</dd></div>{% endif %}
                     <div class="summary-total"><dt>Total</dt><dd>{{ order.total_amount|money }}</dd></div>
                 </dl>
             </div>

@@ -31,12 +31,31 @@
                         </li>
                         {% endfor %}
                     </ul>
-                    <dl class="summary-totals" data-subtotal="{{ subtotal }}" data-currency="{{ CURRENCY_SYMBOL }}">
+                    <dl class="summary-totals" data-subtotal="{{ subtotal }}" data-currency="{{ CURRENCY_SYMBOL }}"
+                        data-items-off="{{ items_off }}" data-free-delivery="{{ 1 if free_delivery else 0 }}">
                         <div><dt>Subtotal</dt><dd>{{ subtotal|money }}</dd></div>
-                        <div><dt>Delivery</dt><dd id="summary-delivery">{% if selected_zone %}{{ 'Free' if delivery_fee == 0 else delivery_fee|money }}{% else %}Choose below{% endif %}</dd></div>
+                        <div><dt>Delivery</dt><dd id="summary-delivery">{% if selected_zone %}{{ 'Free' if delivery_fee == 0 or free_delivery else delivery_fee|money }}{% else %}Choose below{% endif %}</dd></div>
+                        {% if promo %}<div class="summary-discount"><dt>Code {{ promo.code }}</dt><dd id="summary-discount">{% if free_delivery %}Free delivery{% else %}- {{ items_off|money }}{% endif %}</dd></div>{% endif %}
                         <div class="summary-total"><dt>Total</dt><dd id="summary-total">{{ total_amount|money }}</dd></div>
                     </dl>
                     </details>
+                    {# Promo code: "Apply" reloads the page with the new total; nothing is ordered yet #}
+                    <div class="promo-box{{ ' has-code' if promo }}">
+                        {% if promo %}
+                        <div class="promo-applied">
+                            <span><i class="fas fa-tag mr-1" aria-hidden="true"></i> <strong>{{ promo.code }}</strong> · {{ promo_text }}</span>
+                            <input type="hidden" name="promo_code" value="{{ promo.code }}">
+                            <button type="submit" name="remove_promo" value="1" class="btn btn-link btn-sm p-0" formnovalidate>Remove</button>
+                        </div>
+                        {% else %}
+                        <label for="promo_code" class="promo-label">Have a promo code?</label>
+                        <div class="input-group">
+                            {{ form.promo_code(class="form-control" + (" is-invalid" if promo_error or form.promo_code.errors else ""), placeholder="e.g. KARIBU10", autocomplete="off", autocapitalize="characters", spellcheck="false") }}
+                            <div class="input-group-append"><button type="submit" name="apply_promo" value="1" class="btn btn-outline-primary" formnovalidate>Apply</button></div>
+                        </div>
+                        {% if form.promo_code.errors %}{{ field_errors(form.promo_code) }}{% elif promo_error %}<div class="invalid-feedback d-block">{{ promo_error }}</div>{% endif %}
+                        {% endif %}
+                    </div>
                     <button type="submit" class="btn btn-cart btn-lg btn-block place-order-side d-none d-lg-block mt-3">
                         <i class="fas fa-check-circle mr-1" aria-hidden="true"></i> Place order · <span class="js-total">{{ total_amount|money }}</span>
                     </button>
@@ -178,18 +197,30 @@
     var totals = document.querySelector('.summary-totals');
     if (!totals) return;
     var subtotal = parseFloat(totals.dataset.subtotal) || 0, cur = totals.dataset.currency || 'KSh';
+    var itemsOff = parseFloat(totals.dataset.itemsOff) || 0, freeDelivery = totals.dataset.freeDelivery === '1';
     var fmt = function (v) { return cur + ' ' + (Math.round(v) === v ? v.toLocaleString('en-KE') : v.toLocaleString('en-KE', {minimumFractionDigits: 2, maximumFractionDigits: 2})); };
     var addressGroup = document.getElementById('address-group');
     function update() {
         var z = document.querySelector('input[name="delivery_zone"]:checked');
         var fee = z ? parseFloat(z.dataset.fee) || 0 : 0;
+        if (freeDelivery) fee = 0;                     // promo code: free delivery
+        var total = subtotal + fee - itemsOff;
         document.getElementById('summary-delivery').textContent = z ? (fee === 0 ? 'Free' : fmt(fee)) : 'Choose below';
-        document.getElementById('summary-total').textContent = fmt(subtotal + fee);
-        document.querySelectorAll('.js-total').forEach(function (el) { el.textContent = fmt(subtotal + fee); });
+        document.getElementById('summary-total').textContent = fmt(total);
+        document.querySelectorAll('.js-total').forEach(function (el) { el.textContent = fmt(total); });
         addressGroup.style.display = (z && z.dataset.kind === 'pickup') ? 'none' : '';
     }
     document.querySelectorAll('input[name="delivery_zone"]').forEach(function (r) { r.addEventListener('change', update); });
     update();
+})();
+
+// Enter in the promo code box applies the code (instead of placing the order)
+(function () {
+    var box = document.getElementById('promo_code');
+    if (!box) return;
+    box.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); document.querySelector('button[name="apply_promo"]').click(); }
+    });
 })();
 
 // Order summary: open on laptops, folded to one line on phones

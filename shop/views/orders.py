@@ -3,7 +3,7 @@ from shop.delivery import order_from_rider_token, proof_file_path
 import ipaddress
 import hmac
 import re
-from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user, login_required
 from shop.db import get_db_connection
 from shop.extensions import csrf
@@ -14,6 +14,7 @@ from shop.variants import take_stock
 from shop.views.cart import cart_lines
 from shop.gifts import GIFT_ORDERS_PER_DAY, gift_message_problem, order_from_gift_token, recipient_sms
 from shop.notifications import notify_order_event, send_sms, sms_enabled, to_international
+from shop import promos
 from shop.payments import CheckoutError, mpesa_enabled, payment_methods, confirm_delivery_with_pin, lipa_na_mpesa_stk_push, mpesa_callback_signature, order_progress, record_order_status, release_order_stock
 from shop.security import client_ip, log_activity, rate_limited, record_rate_event, utc_minutes_ago
 
@@ -55,7 +56,30 @@ def checkout():
     zones_by_id = {str(z['id']): z for z in zones}
     selected_zone = zones_by_id.get(form.delivery_zone.data or '')
     delivery_fee = delivery_fee_for(selected_zone, subtotal)
-    total_amount = subtotal + delivery_fee
+
+    # Promo code: typed at checkout, or saved from a shared link (/promo/KARIBU10)
+    if request.method == 'POST' and request.form.get('remove_promo'):
+        form.promo_code.data = ''
+        session.pop('promo_code', None)
+    elif request.method == 'GET' and session.get('promo_code'):
+        form.promo_code.data = session['promo_code']
+    has_deal_items = any(item['deal'] for item in cart_items_raw)
+    promo_subtotal = sum(item['price'] * item['quantity'] for item in cart_items_raw if not item['deal'])
+    promo = promo_error = None
+    code = promos.normalise(form.promo_code.data)
+    if code:
+        form.promo_code.data = code
+        with get_db_connection() as conn:
+            try:
+                promo = promos.check(conn, code, current_user.id, promo_subtotal, has_deal_items)
+                session['promo_code'] = code
+            except promos.PromoError as e:
+                promo_error = str(e)
+                session.pop('promo_code', None)
+    items_off = promos.items_discount(promo, promo_subtotal)
+    free_delivery = bool(promo and promo['kind'] == 'free_delivery')
+    discount = items_off + (delivery_fee if free_delivery else 0)
+    total_amount = subtotal + delivery_fee - discount
 
     if request.method == 'GET':
         # Pre-fill from the customer's account and last order
@@ -65,9 +89,20 @@ def checkout():
     def show_form():
         return render_template('checkout.html', form=form, cart_items=cart_items_raw, subtotal=subtotal,
                                delivery_fee=delivery_fee, total_amount=total_amount, zones=zones,
-                               selected_zone=selected_zone, mpesa_on=mpesa_enabled(), title='Checkout')
+                               selected_zone=selected_zone, mpesa_on=mpesa_enabled(), title='Checkout',
+                               promo=promo, promo_text=promos.describe(promo) if promo else None, promo_error=promo_error,
+                               items_off=items_off, free_delivery=free_delivery, discount=discount)
+
+    if request.method == 'POST' and (request.form.get('apply_promo') or request.form.get('remove_promo')):
+        # "Apply" / "Remove" only recalculates the page; nothing is ordered yet
+        if promo:
+            flash(f"Code {promo['code']} applied: {promos.describe(promo)}.", 'success')
+        return show_form()
 
     if form.validate_on_submit():
+        if promo_error:
+            form.promo_code.errors.append(promo_error + ' Remove it to order without a code.')
+            return show_form()
         payment_method = form.payment_method.data
         shipping_address = (form.shipping_address.data or '').strip()
         if payment_method not in payment_methods():
@@ -137,12 +172,15 @@ def checkout():
                 order_cursor = conn.execute('''
                     INSERT INTO orders (user_id, subtotal, delivery_fee, total_amount, payment_method, shipping_address, status,
                                         contact_name, contact_phone, delivery_method, delivery_zone, delivery_landmark, delivery_lat, delivery_lng,
-                                        is_gift, sender_name, sender_phone, gift_message)
-                    VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                        is_gift, sender_name, sender_phone, gift_message, promo_code_id, promo_code, discount)
+                    VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (current_user.id, subtotal, delivery_fee, total_amount, payment_method, shipping_address,
                       receiver_name, receiver_phone, 'pickup' if is_pickup else 'delivery', selected_zone['name'],
-                      landmark, lat, lng, 1 if is_gift else 0, sender_name, sender_phone, gift_message))
+                      landmark, lat, lng, 1 if is_gift else 0, sender_name, sender_phone, gift_message,
+                      promo['id'] if promo else None, promo['code'] if promo else None, discount))
                 order_id = order_cursor.lastrowid
+                if promo and not promos.take_use(conn, promo['id']):
+                    raise CheckoutError(f"Sorry, code {promo['code']} was just used up. Remove it to order without it.")
 
                 # 2. Create Order Items and Update Product Stock
                 for item in cart_items_raw:
@@ -186,7 +224,9 @@ def checkout():
                 conn.execute('DELETE FROM carts WHERE user_id = ?', (current_user.id,))
                 # Commit is handled by 'with conn:' if no exceptions
 
-            log_activity("Order placed", user_id=current_user.id, details=f"Order ID: {order_id}, Total: {total_amount}, Payment: {payment_method}")
+            session.pop('promo_code', None)
+            log_activity("Order placed", user_id=current_user.id, details=f"Order ID: {order_id}, Total: {total_amount}, Payment: {payment_method}"
+                         + (f", Code: {promo['code']} (-{discount})" if promo else ''))
             notify_order_event(order_id, 'placed')
             return redirect(url_for('orders.order_details', order_id=order_id, placed=1))
 
@@ -205,6 +245,20 @@ def checkout():
 
     # GET request or form validation failed
     return show_form()
+
+
+@bp.route('/promo/<code>')
+def promo_link(code):
+    """Shareable link (Instagram, WhatsApp): remembers the code and applies it at checkout."""
+    code = promos.normalise(code)
+    with get_db_connection() as conn:
+        promo = promos.find(conn, code)
+    if promo and promos.status(promo)[0] in ('Active', 'Scheduled'):
+        session['promo_code'] = promo['code']
+        flash(f"Code {promo['code']} saved: {promos.describe(promo)}. It's added at checkout.", 'success')
+    else:
+        flash("That promo code isn't available any more.", 'warning')
+    return redirect(url_for('store.index'))
 
 
 @bp.route('/mpesa_callback', methods=['POST'])
