@@ -12,7 +12,7 @@ from shop.helpers import active_delivery_zones, delivery_fee_for, localtime_filt
 from shop.deals import apply_deal_prices, close_due_deals, deal_info
 from shop.gifts import GIFT_ORDERS_PER_DAY, gift_message_problem, order_from_gift_token, recipient_sms
 from shop.notifications import notify_order_event, send_sms, sms_enabled, to_international
-from shop.payments import ALLOWED_PAYMENT_METHODS, CheckoutError, confirm_delivery_with_pin, lipa_na_mpesa_stk_push, mpesa_callback_signature, order_progress, record_order_status, release_order_stock
+from shop.payments import CheckoutError, mpesa_enabled, payment_methods, confirm_delivery_with_pin, lipa_na_mpesa_stk_push, mpesa_callback_signature, order_progress, record_order_status, release_order_stock
 from shop.security import client_ip, log_activity, rate_limited, record_rate_event, utc_minutes_ago
 
 
@@ -60,13 +60,14 @@ def checkout():
     def show_form():
         return render_template('checkout.html', form=form, cart_items=cart_items_raw, subtotal=subtotal,
                                delivery_fee=delivery_fee, total_amount=total_amount, zones=zones,
-                               selected_zone=selected_zone, title='Checkout')
+                               selected_zone=selected_zone, mpesa_on=mpesa_enabled(), title='Checkout')
 
     if form.validate_on_submit():
         payment_method = form.payment_method.data
         shipping_address = (form.shipping_address.data or '').strip()
-        if payment_method not in ALLOWED_PAYMENT_METHODS:
-            flash('Please choose Cash on Delivery or Lipa na M-Pesa.', 'danger')
+        if payment_method not in payment_methods():
+            flash('Please choose Cash on Delivery or Lipa na M-Pesa.' if mpesa_enabled()
+                  else 'Please choose Cash on Delivery - online M-Pesa payment is not available yet.', 'danger')
             return show_form()
         if not selected_zone:
             form.delivery_zone.errors.append('Please choose a delivery area or pickup point.')

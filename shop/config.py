@@ -78,6 +78,9 @@ class Config:
     MPESA_BUSINESS_SHORT_CODE = env('MPESA_BUSINESS_SHORT_CODE', '174379')
     MPESA_PASSKEY = env('MPESA_PASSKEY', 'your_mpesa_passkey')
     MPESA_CALLBACK_URL = env('MPESA_CALLBACK_URL', 'https://yourdomain.com/mpesa_callback')
+    # "Lipa na M-Pesa" shows at checkout only when the Daraja details above are really filled in.
+    # MPESA_ENABLED=0 hides it even then (e.g. while the till is being set up).
+    MPESA_ENABLED = env('MPESA_ENABLED', '1') != '0'
     # Optional: only accept payment callbacks from these IPs/ranges (comma-separated, e.g. Safaricom's published list)
     MPESA_CALLBACK_ALLOWED_IPS = [x.strip() for x in env('MPESA_CALLBACK_ALLOWED_IPS', '').split(',') if x.strip()]
 

@@ -5,6 +5,7 @@ from flask_login import current_user, login_required
 from shop.db import get_db_connection
 from shop.forms import DeliveryZoneForm, ShopSettingsForm
 from shop.helpers import SHOP_SETTING_DEFAULTS, SHOP_SETTING_FIELDS
+from shop.payments import mpesa_enabled
 from shop.security import admin_required, log_activity
 
 from shop.admin import bp
@@ -41,7 +42,7 @@ def admin_settings():
     with get_db_connection() as conn:
         saved = {r['key']: r['value'] for r in conn.execute('SELECT key, value FROM settings')}
     return render_template('admin/settings.html', form=form, fields=SHOP_SETTING_FIELDS, saved=saved,
-                           defaults=SHOP_SETTING_DEFAULTS, title='Shop settings')
+                           defaults=SHOP_SETTING_DEFAULTS, mpesa_on=mpesa_enabled(), title='Shop settings')
 
 
 def _zone_values(form):

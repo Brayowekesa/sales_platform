@@ -36,6 +36,21 @@
     </div>
 </div>
 
+<div class="card mb-3">
+    <div class="card-body d-flex align-items-start" style="gap:.8rem">
+        {% if mpesa_on %}
+        <i class="fas fa-mobile-alt fa-lg text-success mt-1" aria-hidden="true"></i>
+        <div><strong>Online M-Pesa payment: on</strong>
+            <div class="small text-muted">Customers can choose "Lipa na M-Pesa" at checkout and get a payment prompt on their phone.</div></div>
+        {% else %}
+        <i class="fas fa-mobile-alt fa-lg text-muted mt-1" aria-hidden="true"></i>
+        <div><strong>Online M-Pesa payment: off</strong>
+            <div class="small text-muted">Checkout offers Cash on Delivery and pickup only (customers can still pay the rider or the counter by M-Pesa).
+            It turns on by itself once your till/paybill details from Safaricom Daraja are in the server settings (.env): MPESA_CONSUMER_KEY, MPESA_CONSUMER_SECRET, MPESA_BUSINESS_SHORT_CODE, MPESA_PASSKEY and a public https MPESA_CALLBACK_URL.</div></div>
+        {% endif %}
+    </div>
+</div>
+
 <form method="POST" action="{{ url_for('admin.admin_settings') }}">
     {{ form.hidden_tag() }}
     <div class="row">
