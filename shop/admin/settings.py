@@ -5,7 +5,7 @@ from flask_login import current_user, login_required
 from shop.db import get_db_connection
 from shop.forms import DeliveryZoneForm, ShopSettingsForm
 from shop.helpers import SHOP_SETTING_DEFAULTS, SHOP_SETTING_FIELDS
-from shop import reminders
+from shop import referrals, reminders
 from shop.notifications import mail_configured, sms_enabled
 from shop.payments import mpesa_enabled
 from shop.security import admin_required, log_activity
@@ -31,6 +31,8 @@ def admin_settings():
                 errors.append('Enter a valid email address.')
             if key == 'cart_reminder_hours' and value and not (value.isdigit() and int(value) <= 168):
                 errors.append('Remind after: enter a number of hours from 0 to 168 (0 = off).')
+            if key in ('referral_reward', 'referral_min_order') and value and not (value.isdigit() and int(value) <= 100000):
+                errors.append(f'{label}: enter a whole number of shillings.')
             if key == 'cart_reminder_code' and value:
                 value = value.upper()
                 with get_db_connection() as conn:
@@ -51,9 +53,10 @@ def admin_settings():
     with get_db_connection() as conn:
         saved = {r['key']: r['value'] for r in conn.execute('SELECT key, value FROM settings')}
         reminder_stats = reminders.stats(conn)
+        invite_stats = referrals.shop_stats(conn)
     return render_template('admin/settings.html', form=form, fields=SHOP_SETTING_FIELDS, saved=saved,
                            defaults=SHOP_SETTING_DEFAULTS, mpesa_on=mpesa_enabled(), title='Shop settings',
-                           reminder_stats=reminder_stats, can_remind=mail_configured() or sms_enabled())
+                           reminder_stats=reminder_stats, can_remind=mail_configured() or sms_enabled(), invite_stats=invite_stats)
 
 
 def _zone_values(form):

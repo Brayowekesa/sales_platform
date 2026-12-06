@@ -1,0 +1,72 @@
+{% extends "layout.html" %}
+{% block title %}Invite friends - {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="container page-shell" style="max-width: 760px;">
+    <div class="page-head"><h1 class="page-heading">Invite friends</h1></div>
+    {% if not amount %}
+    <div class="info-card"><p class="mb-0 text-muted">Invites are paused right now. You can still use any credit you have at checkout.</p></div>
+    {% else %}
+    <div class="info-card invite-hero">
+        <div class="invite-gift" aria-hidden="true"><i class="fas fa-gift"></i></div>
+        <h2 class="h4 mb-2">Give {{ amount|money }}, get {{ amount|money }}</h2>
+        <p class="text-muted mb-3">Share your link. Your friend gets <strong>{{ amount|money }} off</strong> their first order, and you get <strong>{{ amount|money }} credit</strong> when their order is delivered.</p>
+        <label for="invite-link" class="small font-weight-bold mb-1">Your invite link</label>
+        <div class="input-group mb-3">
+            <input id="invite-link" class="form-control" value="{{ link }}" readonly>
+            <div class="input-group-append"><button type="button" class="btn btn-outline-primary" id="copy-invite"><i class="fas fa-copy mr-1" aria-hidden="true"></i><span>Copy</span></button></div>
+        </div>
+        {% set message = 'Join me on ' ~ SITE_NAME ~ ' and get ' ~ (amount|money) ~ ' off your first order: ' ~ link %}
+        <div class="invite-share">
+            <a class="btn btn-whatsapp" href="https://wa.me/?text={{ message|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> Share on WhatsApp</a>
+            <a class="btn btn-outline-secondary" href="sms:?&body={{ message|urlencode }}"><i class="fas fa-sms mr-1" aria-hidden="true"></i> SMS</a>
+            <button type="button" class="btn btn-outline-secondary d-none" id="native-share" data-text="{{ message }}"><i class="fas fa-share-alt mr-1" aria-hidden="true"></i> More</button>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="invite-stats">
+        <div><strong>{{ summary.joined }}</strong><span>friend{{ '' if summary.joined == 1 else 's' }} joined</span></div>
+        <div><strong>{{ summary.ordered }}</strong><span>got their first order</span></div>
+        <div><strong>{{ summary.balance|money }}</strong><span>credit to spend</span></div>
+    </div>
+
+    <div class="info-card">
+        <h2 class="h6 mb-2">How it works</h2>
+        <ol class="small text-muted mb-0 pl-3">
+            <li>Your friend opens your link and creates an account.</li>
+            <li>They get {{ amount|money }} credit for their first order.</li>
+            <li>When their first order is delivered, you get {{ amount|money }} credit too.</li>
+            <li>Credit is used automatically at checkout on orders of {{ min_order|money }} or more, for up to half of the items' cost.</li>
+        </ol>
+    </div>
+
+    {% if summary.history %}
+    <div class="info-card">
+        <h2 class="h6 mb-2">Credit history</h2>
+        <ul class="list-unstyled credit-history mb-0">
+            {% for h in summary.history %}
+            <li><span>{{ h.note }}<small class="d-block text-muted">{{ h.created_at|localtime('%d %b %Y') }}</small></span><strong class="{{ 'text-success' if h.amount > 0 else 'text-muted' }}">{{ '+' if h.amount > 0 else '-' }} {{ h.amount|abs|money }}</strong></li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+(function () {
+    var btn = document.getElementById('copy-invite'), input = document.getElementById('invite-link');
+    if (btn) btn.addEventListener('click', function () {
+        var done = function () { btn.querySelector('span').textContent = 'Copied'; };
+        if (navigator.clipboard) navigator.clipboard.writeText(input.value).then(done, function () { input.select(); });
+        else { input.select(); document.execCommand('copy'); done(); }
+    });
+    var share = document.getElementById('native-share');
+    if (share && navigator.share) {
+        share.classList.remove('d-none');
+        share.addEventListener('click', function () { navigator.share({ text: share.dataset.text }).catch(function () {}); });
+    }
+})();
+</script>
+{% endblock %}

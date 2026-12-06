@@ -14,7 +14,7 @@ from shop.variants import take_stock
 from shop.views.cart import cart_lines
 from shop.gifts import GIFT_ORDERS_PER_DAY, gift_message_problem, order_from_gift_token, recipient_sms
 from shop.notifications import notify_order_event, send_sms, sms_enabled, to_international
-from shop import promos
+from shop import promos, referrals
 from shop.reminders import mark_recovered
 from shop.payments import CheckoutError, mpesa_enabled, payment_methods, confirm_delivery_with_pin, lipa_na_mpesa_stk_push, mpesa_callback_signature, order_progress, record_order_status, release_order_stock
 from shop.security import client_ip, log_activity, rate_limited, record_rate_event, utc_minutes_ago
@@ -80,7 +80,14 @@ def checkout():
     items_off = promos.items_discount(promo, promo_subtotal)
     free_delivery = bool(promo and promo['kind'] == 'free_delivery')
     discount = items_off + (delivery_fee if free_delivery else 0)
-    total_amount = subtotal + delivery_fee - discount
+
+    # Store credit (Invite a friend): used automatically unless they untick it
+    with get_db_connection() as conn:
+        credit_available = referrals.balance(conn, current_user.id)
+    credit_possible, credit_note = referrals.credit_for_checkout(credit_available, subtotal - items_off, subtotal)
+    use_credit = request.method == 'GET' or bool(request.form.get('use_credit'))
+    credit_used = credit_possible if use_credit else 0
+    total_amount = subtotal + delivery_fee - discount - credit_used
 
     if request.method == 'GET':
         # Pre-fill from the customer's account and last order
@@ -92,7 +99,9 @@ def checkout():
                                delivery_fee=delivery_fee, total_amount=total_amount, zones=zones,
                                selected_zone=selected_zone, mpesa_on=mpesa_enabled(), title='Checkout',
                                promo=promo, promo_text=promos.describe(promo) if promo else None, promo_error=promo_error,
-                               items_off=items_off, free_delivery=free_delivery, discount=discount)
+                               items_off=items_off, free_delivery=free_delivery, discount=discount,
+                               credit_available=credit_available, credit_possible=credit_possible, credit_note=credit_note,
+                               use_credit=use_credit, credit_used=credit_used)
 
     if request.method == 'POST' and (request.form.get('apply_promo') or request.form.get('remove_promo')):
         # "Apply" / "Remove" only recalculates the page; nothing is ordered yet
@@ -173,13 +182,17 @@ def checkout():
                 order_cursor = conn.execute('''
                     INSERT INTO orders (user_id, subtotal, delivery_fee, total_amount, payment_method, shipping_address, status,
                                         contact_name, contact_phone, delivery_method, delivery_zone, delivery_landmark, delivery_lat, delivery_lng,
-                                        is_gift, sender_name, sender_phone, gift_message, promo_code_id, promo_code, discount)
-                    VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                        is_gift, sender_name, sender_phone, gift_message, promo_code_id, promo_code, discount, credit_used)
+                    VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (current_user.id, subtotal, delivery_fee, total_amount, payment_method, shipping_address,
                       receiver_name, receiver_phone, 'pickup' if is_pickup else 'delivery', selected_zone['name'],
                       landmark, lat, lng, 1 if is_gift else 0, sender_name, sender_phone, gift_message,
-                      promo['id'] if promo else None, promo['code'] if promo else None, discount))
+                      promo['id'] if promo else None, promo['code'] if promo else None, discount, credit_used))
                 order_id = order_cursor.lastrowid
+                if credit_used:
+                    if referrals.balance(conn, current_user.id) < credit_used:     # spent in another tab meanwhile
+                        raise CheckoutError('Your credit balance just changed - please check your total and try again.')
+                    referrals.spend(conn, current_user.id, order_id, credit_used)
                 if promo and not promos.take_use(conn, promo['id']):
                     raise CheckoutError(f"Sorry, code {promo['code']} was just used up. Remove it to order without it.")
 

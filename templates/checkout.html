@@ -32,13 +32,26 @@
                         {% endfor %}
                     </ul>
                     <dl class="summary-totals" data-subtotal="{{ subtotal }}" data-currency="{{ CURRENCY_SYMBOL }}"
-                        data-items-off="{{ items_off }}" data-free-delivery="{{ 1 if free_delivery else 0 }}">
+                        data-items-off="{{ items_off }}" data-free-delivery="{{ 1 if free_delivery else 0 }}" data-credit="{{ credit_possible }}">
                         <div><dt>Subtotal</dt><dd>{{ subtotal|money }}</dd></div>
                         <div><dt>Delivery</dt><dd id="summary-delivery">{% if selected_zone %}{{ 'Free' if delivery_fee == 0 or free_delivery else delivery_fee|money }}{% else %}Choose below{% endif %}</dd></div>
                         {% if promo %}<div class="summary-discount"><dt>Code {{ promo.code }}</dt><dd id="summary-discount">{% if free_delivery %}Free delivery{% else %}- {{ items_off|money }}{% endif %}</dd></div>{% endif %}
+                        {% if credit_possible %}<div class="summary-discount" id="credit-row"{% if not use_credit %} hidden{% endif %}><dt>Credit</dt><dd>- {{ credit_possible|money }}</dd></div>{% endif %}
                         <div class="summary-total"><dt>Total</dt><dd id="summary-total">{{ total_amount|money }}</dd></div>
                     </dl>
                     </details>
+                    {% if credit_available > 0 %}
+                    <div class="credit-box">
+                        {% if credit_possible %}
+                        <div class="custom-control custom-checkbox">
+                            <input type="checkbox" class="custom-control-input" id="use_credit" name="use_credit" value="1" {{ 'checked' if use_credit }}>
+                            <label class="custom-control-label" for="use_credit">Use {{ credit_possible|money }} of my credit <span class="text-muted">({{ credit_available|money }} available)</span></label>
+                        </div>
+                        {% else %}
+                        <p class="mb-0 small text-muted"><i class="fas fa-gift mr-1" aria-hidden="true"></i> You have {{ credit_available|money }} credit. {{ credit_note }}</p>
+                        {% endif %}
+                    </div>
+                    {% endif %}
                     {# Promo code: "Apply" reloads the page with the new total; nothing is ordered yet #}
                     <div class="promo-box{{ ' has-code' if promo }}">
                         {% if promo %}
@@ -198,19 +211,23 @@
     if (!totals) return;
     var subtotal = parseFloat(totals.dataset.subtotal) || 0, cur = totals.dataset.currency || 'KSh';
     var itemsOff = parseFloat(totals.dataset.itemsOff) || 0, freeDelivery = totals.dataset.freeDelivery === '1';
+    var credit = parseFloat(totals.dataset.credit) || 0, useCredit = document.getElementById('use_credit');
     var fmt = function (v) { return cur + ' ' + (Math.round(v) === v ? v.toLocaleString('en-KE') : v.toLocaleString('en-KE', {minimumFractionDigits: 2, maximumFractionDigits: 2})); };
     var addressGroup = document.getElementById('address-group');
     function update() {
         var z = document.querySelector('input[name="delivery_zone"]:checked');
         var fee = z ? parseFloat(z.dataset.fee) || 0 : 0;
         if (freeDelivery) fee = 0;                     // promo code: free delivery
-        var total = subtotal + fee - itemsOff;
+        var total = subtotal + fee - itemsOff - (useCredit && useCredit.checked ? credit : 0);
+        var creditRow = document.getElementById('credit-row');
+        if (creditRow) creditRow.hidden = !(useCredit && useCredit.checked);
         document.getElementById('summary-delivery').textContent = z ? (fee === 0 ? 'Free' : fmt(fee)) : 'Choose below';
         document.getElementById('summary-total').textContent = fmt(total);
         document.querySelectorAll('.js-total').forEach(function (el) { el.textContent = fmt(total); });
         addressGroup.style.display = (z && z.dataset.kind === 'pickup') ? 'none' : '';
     }
     document.querySelectorAll('input[name="delivery_zone"]').forEach(function (r) { r.addEventListener('change', update); });
+    if (useCredit) useCredit.addEventListener('change', update);
     update();
 })();
 

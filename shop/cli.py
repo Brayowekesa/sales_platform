@@ -83,7 +83,7 @@ def send_cart_reminders_command():
 # (order_items and carts point at group_deals through deal_id and at product_variants through
 # variant_id, so deals and variants come first)
 COPY_ORDER = ['users', 'products', 'product_variants', 'price_history', 'group_deals', 'promotions', 'delivery_zones', 'promo_codes', 'settings',
-              'orders', 'order_items', 'order_status_history', 'order_proofs', 'reviews', 'wishlists', 'carts', 'cart_reminders',
+              'orders', 'credits', 'order_items', 'order_status_history', 'order_proofs', 'reviews', 'wishlists', 'carts', 'cart_reminders',
               'product_images', 'activity_logs']
 
 

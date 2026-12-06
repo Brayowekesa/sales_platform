@@ -9,7 +9,8 @@ Note from us: {{ note }}
 Order #{{ order.id }}
 {% for i in items %}- {{ i.name }}{% if i.variant_label %} ({{ i.variant_label }}){% endif %} x {{ i.quantity }}: {{ (i.price * i.quantity)|money }}
 {% endfor %}Delivery: {{ 'Free' if not order.delivery_fee else order.delivery_fee|money }}{% if order.discount %}
-Promo code{% if order.promo_code %} {{ order.promo_code }}{% endif %}: - {{ order.discount|money }}{% endif %}
+Promo code{% if order.promo_code %} {{ order.promo_code }}{% endif %}: - {{ order.discount|money }}{% endif %}{% if order.credit_used %}
+Credit used: - {{ order.credit_used|money }}{% endif %}
 Total: {{ order.total_amount|money }}
 
 Payment: {{ order.payment_method }}

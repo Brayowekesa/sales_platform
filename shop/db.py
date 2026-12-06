@@ -509,6 +509,25 @@ def _migration_14_cart_reminders(conn):
     conn.execute('CREATE INDEX IF NOT EXISTS idx_cart_reminders_user ON cart_reminders(user_id, sent_at)')
 
 
+def _migration_15_invite_friends(conn):
+    """Invite a friend: personal invite codes, who invited whom, and a store-credit ledger."""
+    t = _TYPES[conn.dialect]
+    conn.execute('ALTER TABLE users ADD COLUMN ref_code TEXT')              # e.g. K7QM4X, made the first time it's needed
+    conn.execute('ALTER TABLE users ADD COLUMN referred_by INTEGER')         # the friend who invited them
+    conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS ux_users_ref_code ON users(ref_code)')
+    conn.execute(f"ALTER TABLE orders ADD COLUMN credit_used {t['MONEY']} DEFAULT 0")
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS credits (
+        id {t['ID']},
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        amount {t['MONEY']} NOT NULL,              -- + credit added, - credit spent
+        kind TEXT NOT NULL,                        -- 'welcome', 'referral', 'used', 'refund'
+        order_id INTEGER,
+        friend_id INTEGER,                         -- for 'referral': the friend whose order earned it
+        note TEXT,
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_credits_user ON credits(user_id)')
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -525,6 +544,7 @@ MIGRATIONS = [
     (12, 'product sizes and colours (variants)', _migration_12_product_variants),
     (13, 'promo codes', _migration_13_promo_codes),
     (14, 'abandoned cart reminders', _migration_14_cart_reminders),
+    (15, 'invite a friend: invite codes and store credit', _migration_15_invite_friends),
 ]
 
 
