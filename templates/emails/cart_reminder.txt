@@ -1,0 +1,13 @@
+Hi {{ name }},
+
+You left {{ what }} in your cart:
+{% for i in items %}- {{ i.name }}{% if i.variant_label %} ({{ i.variant_label }}){% endif %} x {{ i.quantity }}: {{ (i.price * i.quantity)|money }}
+{% endfor %}{% if more %}+ {{ more }} more
+{% endif %}Items total: {{ total|money }}
+{% if promo_text %}
+{{ promo_text }}
+{% endif %}
+Complete your order: {{ cart_url }}
+
+--
+{{ SITE_NAME }}. We send at most one cart reminder a week. Stop them: {{ stop_url }}

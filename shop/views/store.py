@@ -1,4 +1,5 @@
 """Shop front: home page, product pages, reviews, search."""
+from shop.reminders import maybe_send_in_background
 from shop.deals import deal_info, open_deal_for_product, open_deals
 from shop.pricing import price_chart
 from datetime import datetime
@@ -23,6 +24,7 @@ SORT_ORDERS = {
 
 @bp.route('/')  # public: visitors can browse without an account # Keep this if you want the homepage to require login
 def index():
+    maybe_send_in_background()          # cart reminders, at most every 15 minutes (cron also runs them)
     category_filter = request.args.get('category', 'All')
     sort = request.args.get('sort', 'newest')
     if sort not in SORT_ORDERS:

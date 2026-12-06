@@ -15,6 +15,7 @@ from shop.views.cart import cart_lines
 from shop.gifts import GIFT_ORDERS_PER_DAY, gift_message_problem, order_from_gift_token, recipient_sms
 from shop.notifications import notify_order_event, send_sms, sms_enabled, to_international
 from shop import promos
+from shop.reminders import mark_recovered
 from shop.payments import CheckoutError, mpesa_enabled, payment_methods, confirm_delivery_with_pin, lipa_na_mpesa_stk_push, mpesa_callback_signature, order_progress, record_order_status, release_order_stock
 from shop.security import client_ip, log_activity, rate_limited, record_rate_event, utc_minutes_ago
 
@@ -222,6 +223,7 @@ def checkout():
                 # 4. Remember the phone for next time, clear the cart
                 conn.execute('UPDATE users SET phone = ? WHERE id = ?', (contact_phone, current_user.id))
                 conn.execute('DELETE FROM carts WHERE user_id = ?', (current_user.id,))
+                mark_recovered(conn, current_user.id, order_id)   # came back after a cart reminder?
                 # Commit is handled by 'with conn:' if no exceptions
 
             session.pop('promo_code', None)

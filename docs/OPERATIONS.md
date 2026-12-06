@@ -272,6 +272,19 @@ them exactly on time even when nobody is browsing, also add:
 */5 * * * * cd /opt/shop && docker compose exec -T web flask --app app close-deals >> backups/deals.log 2>&1
 ```
 
+### Cart reminders
+
+Customers who leave items in their cart get one reminder (email, plus SMS if Africa's Talking is
+set up) after the number of hours set in **Admin > Shop settings > Cart reminders** (default 6,
+`0` turns them off). They're sent in the background while people browse the shop; to send them
+on time even when the shop is quiet, also add:
+
+```
+*/30 * * * * cd /opt/shop && docker compose exec -T web flask --app app send-cart-reminders >> backups/reminders.log 2>&1
+```
+
+Set `PUBLIC_URL` (e.g. `https://esa-shop.co.ke`) so the links in reminders point at your shop.
+
 `backup.sh` sets `umask 077`, so the `backups/` folder (mode 700) and every file in it can only be
 read by the user who runs the script.
 

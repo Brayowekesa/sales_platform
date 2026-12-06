@@ -494,6 +494,21 @@ def _migration_13_promo_codes(conn):
     conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_promo ON orders(promo_code_id, user_id)')
 
 
+def _migration_14_cart_reminders(conn):
+    """Abandoned-cart reminders: one row per reminder sent, and a per-customer "stop reminders" switch."""
+    t = _TYPES[conn.dialect]
+    conn.execute('ALTER TABLE users ADD COLUMN reminders_off INTEGER DEFAULT 0')
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS cart_reminders (
+        id {t['ID']},
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        sent_at {t['TS']} DEFAULT CURRENT_TIMESTAMP,
+        channels TEXT,                             -- 'email', 'sms' or 'email,sms'
+        items INTEGER,
+        cart_value {t['MONEY']},
+        order_id INTEGER)                          -- set when they come back and order within 7 days''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_cart_reminders_user ON cart_reminders(user_id, sent_at)')
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -509,6 +524,7 @@ MIGRATIONS = [
     (11, 'customer-friendly default pickup text', _migration_11_customer_pickup_text),
     (12, 'product sizes and colours (variants)', _migration_12_product_variants),
     (13, 'promo codes', _migration_13_promo_codes),
+    (14, 'abandoned cart reminders', _migration_14_cart_reminders),
 ]
 
 
