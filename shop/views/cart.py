@@ -5,28 +5,61 @@ from shop.db import IntegrityError, get_db_connection
 from shop.deals import apply_deal_prices
 from shop.forms import UpdateCartForm
 from shop.security import log_activity, same_site_referrer
+from shop.variants import resolve_choice, variant_label
 
 
 bp = Blueprint('cart', __name__)
 
 
+def cart_lines(conn, user_id):
+    """The customer's cart: one line per product and size/colour, with deal prices applied.
+
+    Each line has 'stock' (of that size/colour if it has one) and 'problem':
+    None, 'choose' (the product now comes in sizes/colours - pick one) or 'gone' (that size/colour was removed).
+    """
+    rows = conn.execute('''
+        SELECT c.id AS line_id, p.id, p.id AS product_id, p.name, p.price, p.image, p.stock AS product_stock,
+               c.quantity, c.deal_id, c.variant_id, COALESCE(p.has_variants, 0) AS has_variants,
+               p.original_price, p.was_price_verified, p.discount_started_at,
+               v.size, v.colour, v.stock AS variant_stock, v.is_active AS variant_active
+        FROM carts c
+        JOIN products p ON c.product_id = p.id
+        LEFT JOIN product_variants v ON v.id = c.variant_id AND v.product_id = c.product_id
+        WHERE c.user_id = ?
+        ORDER BY c.id
+    ''', (user_id,)).fetchall()
+    items = apply_deal_prices(conn, rows, user_id)
+    for item in items:
+        item['variant_label'] = variant_label(item['size'], item['colour']) or None
+        item['problem'] = None
+        if item['variant_id']:
+            if not item['variant_active'] or item['variant_stock'] is None:
+                item['problem'], item['stock'] = 'gone', 0
+            else:
+                item['stock'] = item['variant_stock']
+        elif item['has_variants']:
+            item['problem'], item['stock'] = 'choose', 0
+        else:
+            item['stock'] = item['product_stock']
+    return items
+
+
+def _refuse(message, status=400, product_id=None):
+    """An add-to-cart problem: JSON for the page's script, a message and the product page without it."""
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return jsonify({'success': False, 'message': message}), status
+    flash(message, 'warning')
+    return redirect(url_for('store.product_details', product_id=product_id) if product_id else url_for('store.index'))
+
+
 @bp.route('/cart')
 @login_required
 def view_cart():
-    update_forms = {} # To hold a form for each item
+    update_forms = {} # To hold a form for each line
     with get_db_connection() as conn:
-        cart_items = apply_deal_prices(conn, conn.execute('''
-            SELECT p.id, p.name, p.price, p.image, p.stock, c.quantity, c.deal_id,
-                   p.original_price, p.was_price_verified, p.discount_started_at
-            FROM carts c
-            JOIN products p ON c.product_id = p.id
-            WHERE c.user_id = ?
-        ''', (current_user.id,)).fetchall(), current_user.id)
-
-        # Prepare update forms for each cart item
+        cart_items = cart_lines(conn, current_user.id)
         for item in cart_items:
-            update_forms[item['id']] = UpdateCartForm(quantity=item['quantity'])
-
+            update_forms[item['line_id']] = UpdateCartForm(quantity=item['quantity'])
 
     total_price = sum(item['price'] * item['quantity'] for item in cart_items)
     # Savings shown in the cart: only checked discounts (same honest-price rule as the product page)
@@ -42,7 +75,7 @@ def view_cart():
             savings += (float(item['normal_price']) - float(item['price'])) * item['quantity']
     item_count = sum(item['quantity'] for item in cart_items)
     return render_template('cart.html', cart_items=cart_items, total_price=total_price, savings=savings, item_count=item_count,
-                           update_forms=update_forms, title='Your Cart')
+                           update_forms=update_forms, has_problem=any(i['problem'] for i in cart_items), title='Your Cart')
 
 
 @bp.route('/cart/add/<int:product_id>', methods=['POST'])
@@ -62,27 +95,35 @@ def add_to_cart(product_id):
             if not product:
                 return jsonify({'success': False, 'message': 'Product not found.'}), 404
 
+            # Sizes/colours: the customer must pick one, and it must be this product's, on sale and in stock
+            variant, problem = resolve_choice(conn, product_id, request.form)
+            if problem:
+                return _refuse(problem, product_id=product_id)
+            variant_id = variant['id'] if variant else None
+            stock = variant['stock'] if variant else product['stock']
+            name = f"{product['name']} ({variant['label']})" if variant else product['name']
+
             current_in_cart = conn.execute(
-                'SELECT quantity FROM carts WHERE user_id = ? AND product_id = ?',
-                (current_user.id, product_id)
+                'SELECT quantity FROM carts WHERE user_id = ? AND product_id = ? AND COALESCE(variant_id, 0) = ?',
+                (current_user.id, product_id, variant_id or 0)
             ).fetchone()
             current_in_cart_quantity = current_in_cart['quantity'] if current_in_cart else 0
-            remaining_stock = max(0, product['stock'] - current_in_cart_quantity)
+            remaining_stock = max(0, stock - current_in_cart_quantity)
 
-            if product['stock'] <= 0:
+            if stock <= 0:
                 return jsonify({'success': False, 'message': 'This product is currently out of stock.'}), 400
             if quantity > remaining_stock:
-                return jsonify({'success': False, 'message': f"Only {remaining_stock} left in stock for {product['name']}."}), 400
+                return jsonify({'success': False, 'message': f"Only {remaining_stock} left in stock for {name}."}), 400
 
+            # One cart line per product and size/colour (unique index on user, product, variant)
             conn.execute('''
-                INSERT INTO carts (user_id, product_id, quantity)
-                VALUES (?, ?, ?)
-                ON CONFLICT(user_id, product_id)
+                INSERT INTO carts (user_id, product_id, variant_id, quantity)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT (user_id, product_id, COALESCE(variant_id, 0))
                 DO UPDATE SET quantity = CASE
-                    WHEN carts.quantity + excluded.quantity > (SELECT stock FROM products WHERE id = excluded.product_id)
-                    THEN (SELECT stock FROM products WHERE id = excluded.product_id)
+                    WHEN carts.quantity + excluded.quantity > ? THEN ?
                     ELSE carts.quantity + excluded.quantity END
-            ''', (current_user.id, product_id, quantity))
+            ''', (current_user.id, product_id, variant_id, quantity, stock, stock))
             conn.commit()
 
             new_count_result = conn.execute(
@@ -95,10 +136,12 @@ def add_to_cart(product_id):
             with get_db_connection() as conn:
                 conn.execute('DELETE FROM wishlists WHERE user_id = ? AND product_id = ?', (current_user.id, product_id))
                 conn.commit()
-        log_activity("Added to cart", user_id=current_user.id, details=f"Product ID: {product_id}, Quantity: {quantity}")
+        log_activity("Added to cart", user_id=current_user.id,
+                     details=f"Product ID: {product_id}, Quantity: {quantity}" + (f", Variant: {variant['label']}" if variant else ''))
+        message = f"{variant['label']} added to cart!" if variant else 'Item added to cart!'
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-            return jsonify({'success': True, 'message': 'Item added to cart!', 'count': new_count})
-        flash('Item added to cart!', 'success')
+            return jsonify({'success': True, 'message': message, 'count': new_count})
+        flash(message, 'success')
         return redirect(same_site_referrer() or url_for('store.index'))
 
     except IntegrityError:
@@ -109,56 +152,58 @@ def add_to_cart(product_id):
         return jsonify({'success': False, 'message': 'Sorry, something went wrong. Please try again.'}), 500
 
 
-@bp.route('/cart/remove/<int:product_id>', methods=['POST'])
+@bp.route('/cart/line/<int:line_id>/remove', methods=['POST'])
 @login_required
-def remove_from_cart(product_id):
+def remove_from_cart(line_id):
     try:
         with get_db_connection() as conn:
-            conn.execute('DELETE FROM carts WHERE user_id = ? AND product_id = ?', (current_user.id, product_id))
+            conn.execute('DELETE FROM carts WHERE id = ? AND user_id = ?', (line_id, current_user.id))
             conn.commit()
         flash('Item removed from cart.', 'success')
-        log_activity("Removed from cart", user_id=current_user.id, details=f"Product ID: {product_id}")
+        log_activity("Removed from cart", user_id=current_user.id, details=f"Cart line: {line_id}")
     except Exception as e:
         flash('Sorry, that item could not be removed. Please try again.', 'danger')
-        log_activity("Remove from cart failed", user_id=current_user.id, details=f"Product ID: {product_id}, Error: {str(e)}")
+        log_activity("Remove from cart failed", user_id=current_user.id, details=f"Cart line: {line_id}, Error: {str(e)}")
     return redirect(url_for('cart.view_cart'))
 
 
-@bp.route('/cart/update/<int:product_id>', methods=['POST'])
+@bp.route('/cart/line/<int:line_id>/update', methods=['POST'])
 @login_required
-def update_cart_item(product_id):
+def update_cart_item(line_id):
     form = UpdateCartForm() # Use this for CSRF protection if nothing else
     if form.validate_on_submit(): # Basic validation, or just check CSRF if only CSRF is needed
         try:
             new_quantity = int(request.form.get('quantity')) # Get quantity from the specific form for this item
             if new_quantity <= 0:
                 # If quantity is 0 or less, remove the item
-                return remove_from_cart(product_id)
+                return remove_from_cart(line_id)
 
             with get_db_connection() as conn:
-                product = conn.execute("SELECT id, name, stock FROM products WHERE id = ?", (product_id,)).fetchone()
-                if not product:
+                line = next((i for i in cart_lines(conn, current_user.id) if i['line_id'] == line_id), None)
+                if not line:
                     flash('Product not found in cart.', 'danger')
                     return redirect(url_for('cart.view_cart'))
-                if product['stock'] <= 0:
-                    flash(f"{product['name']} is currently out of stock. Cart not updated.", 'warning')
+                name = f"{line['name']} ({line['variant_label']})" if line['variant_label'] else line['name']
+                if line['problem']:
+                    flash(f"{line['name']}: please choose a size/colour that is on sale. Cart not updated.", 'warning')
                     return redirect(url_for('cart.view_cart'))
-                if product['stock'] < new_quantity:
-                    flash(f"Not enough stock for {product['name']}. Only {product['stock']} available. Cart not updated.", 'warning')
+                if line['stock'] <= 0:
+                    flash(f"{name} is currently out of stock. Cart not updated.", 'warning')
+                    return redirect(url_for('cart.view_cart'))
+                if line['stock'] < new_quantity:
+                    flash(f"Not enough stock for {name}. Only {line['stock']} available. Cart not updated.", 'warning')
                     return redirect(url_for('cart.view_cart'))
 
-                conn.execute('''
-                    UPDATE carts SET quantity = ?
-                    WHERE user_id = ? AND product_id = ?
-                ''', (new_quantity, current_user.id, product_id))
+                conn.execute('UPDATE carts SET quantity = ? WHERE id = ? AND user_id = ?',
+                             (new_quantity, line_id, current_user.id))
                 conn.commit()
             flash('Cart updated.', 'success')
-            log_activity("Cart updated", user_id=current_user.id, details=f"Product ID: {product_id}, New Quantity: {new_quantity}")
+            log_activity("Cart updated", user_id=current_user.id, details=f"Product ID: {line['product_id']}, New Quantity: {new_quantity}")
         except ValueError:
             flash('Invalid quantity.', 'danger')
         except Exception as e:
             flash('Sorry, your cart could not be updated. Please try again.', 'danger')
-            log_activity("Cart update failed", user_id=current_user.id, details=f"Product ID: {product_id}, Error: {str(e)}")
+            log_activity("Cart update failed", user_id=current_user.id, details=f"Cart line: {line_id}, Error: {str(e)}")
     else:
         flash('Invalid form submission for cart update.', 'danger')
     return redirect(url_for('cart.view_cart'))
@@ -193,7 +238,7 @@ def cart_count_api(): # Renamed from original to avoid conflict if you had a tem
 def view_wishlist():
     with get_db_connection() as conn:
         wishlist_items = conn.execute('''
-            SELECT p.id, p.name, p.price, p.original_price, p.category, p.image, p.stock
+            SELECT p.id, p.name, p.price, p.original_price, p.category, p.image, p.stock, p.has_variants
             FROM wishlists w
             JOIN products p ON w.product_id = p.id
             WHERE w.user_id = ?

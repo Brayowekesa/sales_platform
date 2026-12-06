@@ -1,0 +1,25 @@
+{# Size / colour chips. Radio buttons styled as chips: keyboard friendly (Tab, then arrow keys) and they
+   work without JavaScript (the server finds the variant from size + colour). static/js/variants.js
+   fills in variant_id, crosses out sold-out combinations and shows "Only 2 left in M".
+   Put it inside the form it belongs to. #}
+{% macro variant_picker(variants, options, id_prefix='v') %}
+{% set data = [] %}
+{% for v in variants %}{% set _ = data.append({'id': v.id, 'size': v.size, 'colour': v.colour, 'stock': v.stock, 'label': v.label}) %}{% endfor %}
+<div class="variant-picker" data-variants='{{ data|tojson }}'>
+    {% for name, title, values in [('size', 'Size', options.sizes), ('colour', 'Colour', options.colours)] if values %}
+    <fieldset class="variant-group" data-option="{{ name }}">
+        <legend class="variant-legend">{{ title }}: <span class="variant-chosen" data-chosen="{{ name }}">choose one</span></legend>
+        <div class="variant-chips">
+            {% for value in values %}
+            {% set left = variants|selectattr(name, 'equalto', value)|sum(attribute='stock') %}
+            <input type="radio" class="variant-input" name="{{ name }}" value="{{ value }}" id="{{ id_prefix }}-{{ name }}-{{ loop.index }}"
+                   {% if left <= 0 %}disabled{% endif %}>
+            <label class="variant-chip {{ 'is-soldout' if left <= 0 }}{{ ' is-colour' if name == 'colour' }}" for="{{ id_prefix }}-{{ name }}-{{ loop.index }}">{{ value }}{% if left <= 0 %}<span class="sr-only"> - sold out</span>{% endif %}</label>
+            {% endfor %}
+        </div>
+    </fieldset>
+    {% endfor %}
+    <input type="hidden" name="variant_id" value="">
+    <p class="variant-hint" aria-live="polite" data-prompt="Please choose a {{ ['size' if options.sizes, 'colour' if options.colours]|select|join(' and ') }}."></p>
+</div>
+{% endmacro %}

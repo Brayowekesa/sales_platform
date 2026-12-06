@@ -26,7 +26,7 @@
                         {% for item in cart_items %}
                         <li>
                             <span class="summary-thumb"><img src="{{ product_img(item.image, 'thumb') }}" alt="" loading="lazy"></span>
-                            <span class="summary-name">{{ item.name }} <small class="text-muted">× {{ item.quantity }}</small></span>
+                            <span class="summary-name">{{ item.name }}{% if item.variant_label %} <span class="variant-tag">{{ item.variant_label }}</span>{% endif %} <small class="text-muted">× {{ item.quantity }}</small></span>
                             <span class="summary-price">{{ (item.price * item.quantity)|money }}</span>
                         </li>
                         {% endfor %}
