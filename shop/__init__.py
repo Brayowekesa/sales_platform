@@ -88,6 +88,8 @@ def create_app(overrides=None):
     app.jinja_env.filters.update(money=money_filter, localtime=localtime_filter, safe_link=safe_link_filter)
     app.context_processor(utility_processor)
     app.after_request(set_security_headers)
+    from shop import speed
+    speed.init_app(app)             # compressed CSS/JS, long caching of static files
     # search engines and link previews (canonical links, noindex on private pages, structured data)
     from shop import seo
     app.jinja_env.globals.update(canonical_url=seo.canonical_url, robots_directive=seo.robots_directive,
