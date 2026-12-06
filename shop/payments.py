@@ -10,6 +10,27 @@ from flask import current_app
 
 ALLOWED_PAYMENT_METHODS = ('Cash on Delivery', 'Lipa na M-Pesa')
 
+# Placeholder values from config.py / .env.example - not a real Daraja setup
+_MPESA_PLACEHOLDERS = ('', 'your_consumer_key', 'your_consumer_secret', 'your_mpesa_passkey')
+
+
+def mpesa_enabled():
+    """True when online M-Pesa (STK push) is set up: all Daraja details filled in and a real callback URL.
+    Until then checkout offers Cash on Delivery / pickup only (customers can still pay the rider by M-Pesa)."""
+    c = current_app.config
+    if not c.get('MPESA_ENABLED', True):
+        return False
+    values = [c.get('MPESA_CONSUMER_KEY'), c.get('MPESA_CONSUMER_SECRET'), c.get('MPESA_PASSKEY'), c.get('MPESA_BUSINESS_SHORT_CODE')]
+    if any((v or '').strip() in _MPESA_PLACEHOLDERS for v in values):
+        return False
+    callback = (c.get('MPESA_CALLBACK_URL') or '').strip()
+    return callback.startswith('https://') and 'yourdomain.com' not in callback
+
+
+def payment_methods():
+    """Payment methods customers can choose right now."""
+    return ALLOWED_PAYMENT_METHODS if mpesa_enabled() else ('Cash on Delivery',)
+
 
 STOCK_RELEASED_STATUSES = ('Cancelled', 'Payment Failed')
 
