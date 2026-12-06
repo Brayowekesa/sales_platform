@@ -12,7 +12,7 @@
     <p style="margin:0 0 6px;font-size:13px;color:#5b6b82;">Order #{{ order.id }}</p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e1e8f0;font-size:14px;">
       {% for i in items %}
-      <tr><td style="padding:8px 0;border-bottom:1px solid #f1f5f9;">{{ i.name }} × {{ i.quantity }}</td><td align="right" style="padding:8px 0;border-bottom:1px solid #f1f5f9;">{{ (i.price * i.quantity)|money }}</td></tr>
+      <tr><td style="padding:8px 0;border-bottom:1px solid #f1f5f9;">{{ i.name }}{% if i.variant_label %} <strong>({{ i.variant_label }})</strong>{% endif %} × {{ i.quantity }}</td><td align="right" style="padding:8px 0;border-bottom:1px solid #f1f5f9;">{{ (i.price * i.quantity)|money }}</td></tr>
       {% endfor %}
       <tr><td style="padding:8px 0;color:#5b6b82;">Delivery{% if order.delivery_zone %} ({{ order.delivery_zone }}){% endif %}</td><td align="right" style="padding:8px 0;color:#5b6b82;">{{ 'Free' if not order.delivery_fee else order.delivery_fee|money }}</td></tr>
       <tr><td style="padding:8px 0;font-weight:bold;font-size:16px;">Total</td><td align="right" style="padding:8px 0;font-weight:bold;font-size:16px;">{{ order.total_amount|money }}</td></tr>

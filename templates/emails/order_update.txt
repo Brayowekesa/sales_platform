@@ -7,7 +7,7 @@ Hi {{ order.contact_name or order.username }},
 Note from us: {{ note }}
 {% endif %}
 Order #{{ order.id }}
-{% for i in items %}- {{ i.name }} x {{ i.quantity }}: {{ (i.price * i.quantity)|money }}
+{% for i in items %}- {{ i.name }}{% if i.variant_label %} ({{ i.variant_label }}){% endif %} x {{ i.quantity }}: {{ (i.price * i.quantity)|money }}
 {% endfor %}Delivery: {{ 'Free' if not order.delivery_fee else order.delivery_fee|money }}
 Total: {{ order.total_amount|money }}
 

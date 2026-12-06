@@ -59,6 +59,60 @@
                     </label>
                 </div>
             </div>
+
+            {# ---------- Sizes & colours ---------- #}
+            {% macro variant_row(v=None) -%}
+            <tr class="variant-row">
+                <td data-label="Size">
+                    <input type="hidden" name="v_id" value="{{ v.id if v and v.id else '' }}">
+                    <input type="hidden" name="v_stock_was" value="{{ v.stock_was if v and v.stock_was is not none else '' }}">
+                    <input type="text" name="v_size" value="{{ v.size or '' if v else '' }}" class="form-control form-control-sm" maxlength="30" placeholder="e.g. M" aria-label="Size">
+                </td>
+                <td data-label="Colour"><input type="text" name="v_colour" value="{{ v.colour or '' if v else '' }}" class="form-control form-control-sm" maxlength="30" placeholder="e.g. Black" aria-label="Colour"></td>
+                <td data-label="SKU"><input type="text" name="v_sku" value="{{ v.sku or '' if v else '' }}" class="form-control form-control-sm" maxlength="30" placeholder="optional" aria-label="SKU (optional)"></td>
+                <td data-label="Stock" class="col-num"><input type="number" name="v_stock" value="{{ v.stock if v else 0 }}" min="0" class="form-control form-control-sm variant-stock" inputmode="numeric" aria-label="Stock"></td>
+                <td class="col-actions">
+                    {% if v and v.id %}
+                    <label class="variant-remove" title="Remove this size/colour when you save"><input type="checkbox" name="v_remove" value="{{ v.id }}"> Remove</label>
+                    {% else %}
+                    <button type="button" class="btn btn-link btn-sm text-danger js-drop-row" aria-label="Remove this row"><i class="fas fa-times" aria-hidden="true"></i></button>
+                    {% endif %}
+                </td>
+            </tr>
+            {%- endmacro %}
+            <div class="card" id="variants">
+                {% call card_head('Sizes & colours', 'fa-tshirt') %}<span class="text-muted">optional</span>{% endcall %}
+                <div class="card-body">
+                    <p class="small text-muted mb-3">For clothes, shoes and anything that comes in sizes or colours. Each size/colour has its <strong>own stock</strong>, customers must choose one,
+                        and your order page shows exactly which one to pack. <strong>All sizes and colours sell at the product's price.</strong> Leave this empty for products that come in one version.</p>
+                    <div class="variant-quick">
+                        <div class="form-group mb-2">
+                            <label for="quick_sizes" class="form-label">Sizes</label>
+                            <input type="text" id="quick_sizes" name="quick_sizes" class="form-control" placeholder="e.g. S, M, L, XL" maxlength="300">
+                        </div>
+                        <div class="form-group mb-2">
+                            <label for="quick_colours" class="form-label">Colours</label>
+                            <input type="text" id="quick_colours" name="quick_colours" class="form-control" placeholder="e.g. Black, White" maxlength="300">
+                        </div>
+                        <button type="button" class="btn btn-outline-primary mb-2" id="variant-quick-add"><i class="fas fa-magic mr-1" aria-hidden="true"></i> Add all combinations</button>
+                    </div>
+                    <small class="form-text text-muted mt-0 mb-3">Separate with commas. Every size × colour is added with stock 0 - then type in how many you have of each. (Also done when you save.)</small>
+
+                    {% for vid in removed_variants or [] %}<input type="hidden" name="v_remove" value="{{ vid }}">{% endfor %}
+                    <div class="variant-table-wrap" {% if not variant_rows %}hidden{% endif %}>
+                        <table class="table admin-table variant-table">
+                            <thead><tr><th>Size</th><th>Colour</th><th>SKU</th><th class="col-num">Stock</th><th class="col-actions"><span class="sr-only">Remove</span></th></tr></thead>
+                            <tbody id="variant-rows">
+                                {% for v in variant_rows or [] %}{{ variant_row(v) }}{% endfor %}
+                            </tbody>
+                        </table>
+                        <p class="variant-total mb-0">Total stock: <strong id="variant-total">{{ (variant_rows or [])|sum(attribute='stock') }}</strong> <span class="text-muted">- this becomes the product's stock.</span></p>
+                    </div>
+                    <template id="variant-row-template">{{ variant_row() }}</template>
+                    <button type="button" class="btn btn-link px-0" id="variant-add-row"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Add one size/colour</button>
+                    {% if variant_rows %}<p class="small text-muted mb-0 mt-1">Removing a size/colour that is in past orders hides it from the shop but keeps those orders as they were.</p>{% endif %}
+                </div>
+            </div>
         </div>
 
         <aside class="form-side">
@@ -95,10 +149,15 @@
                         </div>
                         <div class="form-group col-5">
                             {{ form.stock.label(class="form-label") }}
+                            {% if variant_rows %}
+                            {{ form.stock(class="form-control", inputmode="numeric", min="0", readonly=True, value=variant_rows|sum(attribute='stock'), **{'aria-describedby': 'stock-from-variants'}) }}
+                            {% else %}
                             {{ form.stock(class="form-control" + (" is-invalid" if form.stock.errors else ""), inputmode="numeric", min="0") }}
+                            {% endif %}
                             {{ errors(form.stock) }}
                         </div>
                     </div>
+                    <small class="form-text text-muted mt-n2 mb-3" id="stock-from-variants" {% if not variant_rows %}hidden{% endif %}><i class="fas fa-tshirt mr-1" aria-hidden="true"></i> Stock is the total of the <a href="#variants">sizes &amp; colours</a>. They all sell at this price.</small>
                     <div class="form-actions">
                         {{ form.submit(class="btn btn-primary btn-block", value=('Add product' if action == 'Add' else 'Save changes')) }}
                         <a href="{{ url_for('admin.admin_products') }}" class="btn btn-link btn-block">Cancel</a>
@@ -108,4 +167,8 @@
         </aside>
     </div>
 </form>
+{% endblock %}
+
+{% block admin_scripts_extra %}
+<script src="{{ url_for('static', filename='js/admin_variants.js') }}"></script>
 {% endblock %}

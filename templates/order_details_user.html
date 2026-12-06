@@ -172,6 +172,7 @@
                         <a href="{{ url_for('store.product_details', product_id=item.product_id) }}" class="thumb"><img src="{{ product_img(item.image, 'thumb') }}" alt=""></a>
                         <div class="info">
                             <a href="{{ url_for('store.product_details', product_id=item.product_id) }}">{{ item.name }}</a>
+                            {% if item.variant_label %}<span class="variant-tag">{{ item.variant_label }}</span>{% endif %}
                             <small class="text-muted">{{ item.quantity }} × {{ item.price|money }}</small>
                         </div>
                         <strong>{{ (item.price * item.quantity)|money }}</strong>

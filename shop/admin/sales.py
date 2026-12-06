@@ -178,10 +178,12 @@ def admin_order_details(order_id):
         proofs = conn.execute('SELECT id, kind, created_at FROM order_proofs WHERE order_id = ? ORDER BY id', (order_id,)).fetchall()
         deals_open = open_deal_ids_for_order(conn, order_id)
         order_items = conn.execute('''
-            SELECT oi.quantity, oi.price, p.name, p.image, p.id as product_id
+            SELECT oi.quantity, oi.price, oi.variant_label, v.sku, p.name, p.image, p.id as product_id
             FROM order_items oi
             JOIN products p ON oi.product_id = p.id
+            LEFT JOIN product_variants v ON v.id = oi.variant_id
             WHERE oi.order_id = ?
+            ORDER BY oi.id
         ''', (order_id,)).fetchall()
 
     rider_link = public_url('orders.rider_delivery', token=rider_token(order_id)) \

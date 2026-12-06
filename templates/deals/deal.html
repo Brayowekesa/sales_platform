@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% from 'includes/_variant_picker.html' import variant_picker %}
 {% block title %}{{ title|truncate([20, 57 - SITE_NAME|length]|max, True, '…', 0) }} | {{ SITE_NAME }}{% endblock %}
 {% block meta_description %}Buy together and pay less: {{ deal.product_name }} drops to {{ deal.best_price|money }} when {{ deal.tiers[-1].buyers }} people join.{% endblock %}
 {% block og_title %}Pamoja deal: {{ deal.product_name }} from {{ deal.best_price|money }}{% endblock %}
@@ -35,8 +36,9 @@
                     <span class="text-muted">({{ deal.ends_at|localtime }})</span>
                 </div>
                 {% if deal.stock > 0 %}
-                <form method="POST" action="{{ url_for('deals.join_deal', deal_id=deal.id) }}" class="deal-join" id="deal-join-form">
+                <form method="POST" action="{{ url_for('deals.join_deal', deal_id=deal.id) }}" class="deal-join{{ ' has-variants' if variants }}" id="deal-join-form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% if variants %}{{ variant_picker(variants, options, 'dv') }}{% endif %}
                     <label for="deal-qty" class="sr-only">Quantity</label>
                     <select id="deal-qty" name="quantity" class="form-control">
                         {% for n in range(1, [deal.max_per_buyer, deal.stock]|min + 1) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
@@ -74,6 +76,7 @@
 </div>
 {% endblock %}
 {% block scripts_extra %}
+{% if variants %}<script src="{{ url_for('static', filename='js/variants.js') }}" defer></script>{% endif %}
 <script>
 (function () {
     var box = document.querySelector('.deal-countdown');

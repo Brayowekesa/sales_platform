@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% from 'includes/_variant_picker.html' import variant_picker %}
 
 {# "Name - KSh 4,999 | ESA E-Shop", the name shortened so the whole title stays near 60 characters (Google cuts longer ones) #}
 {% block title %}{% set tail = ' - ' ~ (product.price|money) ~ ' | ' ~ SITE_NAME %}{{ product.name|truncate([20, 60 - tail|length]|max, True, '…', 0) }}{{ tail }}{% endblock %}
@@ -99,6 +100,7 @@
                 {% if in_stock %}
                 <form method="POST" action="{{ url_for('cart.add_to_cart', product_id=product.id) }}" class="buy-form add-to-cart-form-js" id="add-to-cart-form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    {% if variants %}{{ variant_picker(variants, options, 'pv') }}{% endif %}
                     <div class="buy-qty">
                         <label for="quantity_{{ product.id }}">Quantity</label>
                         <input type="number" name="quantity" id="quantity_{{ product.id }}" value="1" min="1" max="{{ product.stock }}" class="form-control" inputmode="numeric">
@@ -168,9 +170,10 @@
         <div class="buy-bar-price">
             <span class="buy-bar-now">{{ product.price|money }}</span>
             {% if pct %}<span class="buy-bar-was">{{ product.original_price|money }}</span>{% endif %}
+            {% if variants %}<span class="buy-bar-variant" data-variant-label></span>{% endif %}
         </div>
         <button type="submit" form="add-to-cart-form" class="btn btn-cart buy-bar-btn">
-            <i class="fas fa-cart-plus mr-1" aria-hidden="true"></i> Add to cart
+            <i class="fas fa-cart-plus mr-1" aria-hidden="true"></i> {% if variants %}{% set choose = 'Choose ' ~ (['size' if options.sizes, 'colour' if options.colours]|select|join(' & ')) %}<span data-variant-action data-ready="Add to cart" data-choose="{{ choose }}">{{ choose }}</span>{% else %}Add to cart{% endif %}
         </button>
     </div>
     {% endif %}
@@ -234,6 +237,7 @@
 {% endblock %}
 
 {% block scripts_extra %}
+{% if variants %}<script src="{{ url_for('static', filename='js/variants.js') }}" defer></script>{% endif %}
 <script>
 // Sticky buy bar: let the page (and the WhatsApp button) make room for it on browsers without :has()
 if (document.querySelector('.buy-bar')) { document.body.classList.add('has-buy-bar'); }

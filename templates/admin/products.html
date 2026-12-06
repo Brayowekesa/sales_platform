@@ -49,12 +49,15 @@
                         <td class="col-name">
                             <a href="{{ url_for('admin.admin_edit_product', product_id=product.id) }}" class="cell-title" title="{{ product.name }}">{{ product.name }}</a>
                             <span class="cell-sub">{{ product.category }} · #{{ product.id }}</span>
+                            {% set vi = variant_info.get(product.id) %}
+                            {% if vi %}<a href="{{ url_for('admin.admin_edit_product', product_id=product.id) }}#variants" class="variant-summary"><i class="fas fa-tshirt" aria-hidden="true"></i> {{ vi.text }}{% if vi.sold_out %} <span class="text-danger">· {{ vi.sold_out }} sold out</span>{% endif %}</a>{% endif %}
                         </td>
                         <td class="col-money" data-label="Price">{{ product.price|money }}</td>
                         <td class="col-num" data-label="Stock">
                             {% if product.stock <= 0 %}<span class="stock-badge is-out">Sold out</span>
                             {% elif product.stock <= low_stock_threshold %}<span class="stock-badge is-low">{{ product.stock }} left</span>
                             {% else %}<span class="stock-badge is-ok">{{ product.stock }}</span>{% endif %}
+                            {% if variant_info.get(product.id) %}<span class="cell-sub">in total</span>{% endif %}
                         </td>
                         <td class="wide-only col-date">{{ product.added_at|localtime('%d %b %Y') or '-' }}</td>
                         <td class="col-actions">

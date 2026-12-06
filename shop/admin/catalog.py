@@ -12,6 +12,7 @@ from shop.helpers import (MAX_PRODUCT_PHOTOS, _delete_upload, max_upload_mb, pro
                           save_product_photos, valid_photo_upload)
 from shop.security import admin_required, log_activity
 from shop.images import save_clean_image
+from shop.variants import load_variants, parse_admin_form, save_admin_variants, summaries
 
 from shop.admin import bp
 
@@ -68,6 +69,7 @@ def admin_products():
                     # Optionally, set to None or keep as string, so template logic `if product.added_at` still works
                     # product_dict['added_at'] = None # Or keep as string and handle in template
             products.append(product_dict)
+        variant_info = summaries(conn, [p['id'] for p in products])
 
         total_pages = (total_products_count + per_page - 1) // per_page if total_products_count > 0 else 0
         pagination_query_params = {k: v for k, v in (('q', q), ('category', category), ('stock', stock_filter)) if v}
@@ -75,6 +77,7 @@ def admin_products():
     return render_template(
         'admin/products.html',
         products=products, # Pass the processed list
+        variant_info=variant_info,
         title='Products',
         q=q, category=category, stock_filter=stock_filter, categories=categories,
         total_count=total_products_count,
@@ -92,7 +95,10 @@ def admin_products():
 def admin_add_product():
     form = ProductForm()
     form.category.choices = product_category_choices()
-    if form.validate_on_submit():
+    variant_rows, removed_variants, variant_errors = parse_admin_form(request.form) if request.method == 'POST' else ([], set(), [])
+    for problem in variant_errors:
+        flash(problem, 'danger')
+    if form.validate_on_submit() and not variant_errors:
         try:
             name = form.name.data
             current_price_val = form.price.data # Already a float due to FloatField
@@ -139,6 +145,8 @@ def admin_add_product():
                     VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
                 ''', (name, current_price_val, db_original_price, description, category, stock_val, image_filename))
                 new_product_id = cur.lastrowid
+                if variant_rows:   # sizes/colours: the product's stock is their total
+                    stock_val = save_admin_variants(conn, new_product_id, variant_rows, set())
                 apply_price_change(conn, new_product_id, None, current_price_val, db_original_price, stock_val)
                 conn.commit()
             save_product_photos(new_product_id)
@@ -153,6 +161,7 @@ def admin_add_product():
             log_activity("Admin add product failed", user_id=current_user.id, details=str(e))
             
     return render_template('admin/add_edit_product.html', form=form, title='Add Product', action='Add',
+                           variant_rows=variant_rows,
                            photos=[], max_photos=MAX_PRODUCT_PHOTOS, max_upload_mb=max_upload_mb())
 
 
@@ -172,8 +181,11 @@ def admin_edit_product(product_id):
 
     form = ProductForm() # Create empty form first
     form.category.choices = product_category_choices(product.get('category'))
+    variant_rows, removed_variants, variant_errors = parse_admin_form(request.form) if request.method == 'POST' else (None, set(), [])
+    for problem in variant_errors:
+        flash(problem, 'danger')
 
-    if form.validate_on_submit(): # POST request
+    if form.validate_on_submit() and not variant_errors: # POST request
         try:
             name = form.name.data
             current_price_val = form.price.data
@@ -221,6 +233,10 @@ def admin_edit_product(product_id):
                     UPDATE products SET name = ?, price = ?, original_price = ?, description = ?,
                     category = ?, stock = ?, image = ? WHERE id = ?
                 ''', (name, current_price_val, db_original_price, description, category, stock_val, image_filename, product_id))
+                # Sizes/colours: saved with the product; when there are any, stock is their total
+                variant_total = save_admin_variants(conn, product_id, variant_rows, removed_variants)
+                if variant_total is not None:
+                    stock_val = variant_total
                 alerts = apply_price_change(conn, product_id, product, current_price_val, db_original_price, stock_val)
                 conn.commit()
             save_product_photos(product_id)
@@ -246,6 +262,8 @@ def admin_edit_product(product_id):
 
     with get_db_connection() as conn:
         photos = product_photos(conn, product_id, product.get('image'))
+        if variant_rows is None:   # opening the form (a failed save shows what was typed instead)
+            variant_rows = [dict(v, stock_was=v['stock']) for v in load_variants(conn, product_id)]
     from shop.pricing import VERIFY_DAYS, check_was_price, honest_discount
     discount_status = None
     if product.get('original_price') and product['original_price'] > product['price']:
@@ -254,7 +272,7 @@ def admin_edit_product(product_id):
         discount_status = {'shown': bool(honest_discount(product)), 'verified': bool(product.get('was_price_verified')),
                            'days': round(days, 1), 'need': VERIFY_DAYS}
     return render_template('admin/add_edit_product.html', form=form, title='Edit Product', product=product, action='Edit',
-                           discount_status=discount_status,
+                           discount_status=discount_status, variant_rows=variant_rows, removed_variants=removed_variants,
                            photos=photos, max_photos=MAX_PRODUCT_PHOTOS, max_upload_mb=max_upload_mb())
 
 

@@ -8,6 +8,7 @@ from shop.db import DatabaseError, IntegrityError, get_db_connection
 from shop.forms import ReviewForm
 from shop.helpers import active_delivery_zones, product_photos
 from shop.security import log_activity
+from shop.variants import load_variants, options_of
 
 
 bp = Blueprint('store', __name__)
@@ -225,6 +226,7 @@ def product_details(product_id):
         chart = price_chart(conn, product_id)
         deal_row = open_deal_for_product(conn, product_id)
         deal = deal_info(conn, deal_row, current_user.id if current_user.is_authenticated else None) if deal_row else None
+        variants = load_variants(conn, product_id)
     ratings = [r['rating'] for r in processed_reviews if r.get('rating')]
     my_review = None
     if current_user.is_authenticated:
@@ -234,6 +236,8 @@ def product_details(product_id):
     return render_template(
         'product_details.html',
         deal=deal,
+        variants=variants,
+        options=options_of(variants),
         delivery_hint=delivery_hint(),
         rating_avg=round(sum(ratings) / len(ratings), 1) if ratings else None,
         my_review=my_review,
