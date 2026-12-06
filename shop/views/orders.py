@@ -357,7 +357,8 @@ def order_details(order_id): # Renamed from order_details_user to match your exi
     return render_template('order_details_user.html', order=order_dict, order_items=order_items,
                            history=history, proofs=proofs, just_placed=request.args.get('placed') == '1',
                            gift_link=gift_link, sms_on=sms_enabled(), open_deal=open_deal,
-                           progress=order_progress(order_dict), title=f"Order #{order_id}")
+                           progress=order_progress(order_dict), can_cancel=order_dict['status'] in CANCELLABLE,
+                           cancel_reasons=CANCEL_REASONS, title=f"Order #{order_id}")
 
 
 # --- Packing proof (customer side) and the rider's delivery page ---
@@ -449,6 +450,91 @@ def gift_tracking(token):
     response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Robots-Tag'] = 'noindex'
     return response
+
+
+# --- Customer self-service: cancel before it ships, and buy again ---
+CANCELLABLE = ('Pending', 'Pending Payment', 'Processing')     # not Paid (needs a refund) and not on its way
+CANCEL_REASONS = {
+    'changed_mind': 'Changed my mind',
+    'wrong_item': 'Ordered the wrong item or size',
+    'too_slow': 'Delivery takes too long',
+    'cheaper': 'Found it cheaper elsewhere',
+    'other': 'Other reason',
+}
+
+
+@bp.route('/orders/<int:order_id>/cancel', methods=['POST'])
+@login_required
+def cancel_order(order_id):
+    """The customer cancels their own order while it hasn't been sent (stock goes back on sale)."""
+    reason_key = request.form.get('reason') if request.form.get('reason') in CANCEL_REASONS else 'other'
+    note = (request.form.get('note') or '').strip()[:200]
+    reason = CANCEL_REASONS[reason_key] + (f': {note}' if note else '')
+    with get_db_connection() as conn:
+        # only if it's still theirs and still cancellable - in one step, so a double tap or a staff
+        # "Shipped" at the same moment can't both win
+        cur = conn.execute(f"UPDATE orders SET status = 'Cancelled' WHERE id = ? AND user_id = ? "
+                           f"AND status IN ({','.join('?' * len(CANCELLABLE))})",
+                           (order_id, current_user.id, *CANCELLABLE))
+        if cur.rowcount == 0:
+            exists = conn.execute('SELECT status FROM orders WHERE id = ? AND user_id = ?', (order_id, current_user.id)).fetchone()
+            if not exists:
+                abort(404)
+            flash("This order can't be cancelled here any more - it's on its way or already paid. "
+                  "Please contact us and we'll sort it out.", 'warning')
+            return redirect(url_for('orders.order_details', order_id=order_id))
+        release_order_stock(conn, order_id)
+        record_order_status(conn, order_id, 'Cancelled', f'Cancelled by the customer - {reason}')
+        conn.commit()
+    log_activity('Customer cancelled order', user_id=current_user.id, details=f'Order ID: {order_id}, reason: {reason}')
+    notify_order_event(order_id, 'status')
+    flash('Your order has been cancelled. Nothing more to pay.', 'success')
+    return redirect(url_for('orders.order_details', order_id=order_id))
+
+
+@bp.route('/orders/<int:order_id>/buy-again', methods=['POST'])
+@login_required
+def buy_again(order_id):
+    """Put the items of an earlier order back in the cart (today's prices; sold-out items skipped)."""
+    added, skipped = 0, []
+    with get_db_connection() as conn:
+        if not conn.execute('SELECT 1 FROM orders WHERE id = ? AND user_id = ?', (order_id, current_user.id)).fetchone():
+            abort(404)
+        items = conn.execute('''SELECT oi.product_id, oi.variant_id, oi.variant_label, oi.quantity, p.name, p.stock,
+                                       COALESCE(p.has_variants, 0) AS has_variants,
+                                       v.stock AS variant_stock, v.is_active AS variant_active
+                                FROM order_items oi JOIN products p ON p.id = oi.product_id
+                                LEFT JOIN product_variants v ON v.id = oi.variant_id
+                                WHERE oi.order_id = ?''', (order_id,)).fetchall()
+        for it in items:
+            label = f"{it['name']} ({it['variant_label']})" if it['variant_label'] else it['name']
+            if it['variant_id']:
+                stock = it['variant_stock'] if it['variant_active'] else 0
+            elif it['has_variants']:
+                skipped.append(f"{it['name']} (choose a size)")        # bought before it had sizes
+                continue
+            else:
+                stock = it['stock']
+            if not stock or stock <= 0:
+                skipped.append(label)
+                continue
+            have = conn.execute('SELECT quantity FROM carts WHERE user_id = ? AND product_id = ? AND COALESCE(variant_id, 0) = ?',
+                                (current_user.id, it['product_id'], it['variant_id'] or 0)).fetchone()
+            want = min(it['quantity'], max(0, stock - (have['quantity'] if have else 0)))
+            if want <= 0:
+                continue                                                 # already in the cart up to the stock left
+            conn.execute('''INSERT INTO carts (user_id, product_id, variant_id, quantity) VALUES (?, ?, ?, ?)
+                            ON CONFLICT (user_id, product_id, COALESCE(variant_id, 0))
+                            DO UPDATE SET quantity = carts.quantity + excluded.quantity''',
+                         (current_user.id, it['product_id'], it['variant_id'], want))
+            added += want
+        conn.commit()
+    if added:
+        flash(f"Added {added} item{'s' if added != 1 else ''} to your cart at today's prices."
+              + (f" Not available now: {', '.join(skipped)}." if skipped else ''), 'success')
+    else:
+        flash('Sorry, none of these items are available right now.' + (f" ({', '.join(skipped)})" if skipped else ''), 'warning')
+    return redirect(url_for('cart.view_cart'))
 
 
 @bp.route('/deliver/<token>', methods=['GET', 'POST'])

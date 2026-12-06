@@ -5,6 +5,7 @@ create_app() builds the application; app.py at the project root calls it, so
 """
 import os
 import secrets
+from importlib import import_module
 
 from dotenv import load_dotenv
 
@@ -98,6 +99,7 @@ def create_app(overrides=None):
     # --- pages ---
     from shop.admin import bp as admin_bp
     from shop.views import account, auth, cart, deals, orders, pages, store
+    import_module('shop.views.receipts')     # adds the printable receipt (/orders/<id>/receipt) to orders.bp
     for bp in (store.bp, cart.bp, orders.bp, auth.bp, account.bp, pages.bp, deals.bp):
         app.register_blueprint(bp)
     app.register_blueprint(admin_bp, url_prefix='/admin')

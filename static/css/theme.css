@@ -1031,3 +1031,11 @@ body.with-navbar{padding-top:62px}
 .buy-bar-variant:empty{display:none}
 .deal-join.has-variants{flex-wrap:wrap}
 .rider-variant{color:var(--navy);font-weight:800;white-space:nowrap}
+
+/* ===== Order self-service (cancel, buy again) ===== */
+.order-actions{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.order-actions form{margin:0}
+.cancel-box{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:.7rem 1rem}
+.cancel-box summary{cursor:pointer;font-weight:600;color:var(--muted);min-height:32px;display:flex;align-items:center}
+.cancel-box[open] summary{margin-bottom:.6rem;color:var(--ink)}
+.cancel-form{max-width:420px}

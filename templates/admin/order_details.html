@@ -8,6 +8,8 @@
 {% block admin_content %}
 {% call page_head('Order #' ~ order.id, 'Placed ' ~ (order.order_date|localtime)) %}
     {{ status_badge(order.status, 'staff') }}
+    <a href="{{ url_for('admin.admin_packing_slip', order_id=order.id) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="fas fa-print mr-1" aria-hidden="true"></i> Packing slip</a>
+    <a href="{{ url_for('orders.receipt', order_id=order.id) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="fas fa-receipt mr-1" aria-hidden="true"></i> Customer receipt</a>
     <a href="{{ url_for('admin.admin_orders') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> All orders</a>
 {% endcall %}
 <div>

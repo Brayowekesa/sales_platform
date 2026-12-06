@@ -15,6 +15,7 @@
         </div>
         <div class="dash-head-actions">
             <a href="{{ url_for('admin.admin_orders') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-file-invoice mr-1" aria-hidden="true"></i> All orders</a>
+            {% if ready_to_pack_count %}<a href="{{ url_for('admin.admin_packing_slips') }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm" title="One slip per page for every order that is Processing or Paid"><i class="fas fa-print mr-1" aria-hidden="true"></i> Print packing slips ({{ ready_to_pack_count }})</a>{% endif %}
             <a href="{{ url_for('admin.admin_add_product') }}" class="btn btn-cart btn-sm"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Add product</a>
         </div>
     </div>

@@ -35,8 +35,34 @@
             <h2 class="mb-0">Order #{{ order.id }}</h2>
             <small class="text-muted">Placed {{ order.order_date_formatted }}</small>
         </div>
-        <a href="{{ url_for('orders.order_history') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left mr-1"></i> All orders</a>
+        <div class="order-actions">
+            <a href="{{ url_for('orders.receipt', order_id=order.id) }}" class="btn btn-outline-secondary btn-sm order-receipt-link"><i class="fas fa-receipt mr-1" aria-hidden="true"></i> {{ 'Receipt' if order.status in ['Paid', 'Delivered'] else 'Order summary' }}</a>
+            <form method="POST" action="{{ url_for('orders.buy_again', order_id=order.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-outline-primary btn-sm"><i class="fas fa-redo mr-1" aria-hidden="true"></i> Buy again</button>
+            </form>
+            <a href="{{ url_for('orders.order_history') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left mr-1"></i> All orders</a>
+        </div>
     </div>
+
+    {% if can_cancel %}
+    <details class="cancel-box mb-3">
+        <summary><i class="fas fa-times-circle mr-1" aria-hidden="true"></i> Need to cancel this order?</summary>
+        <form method="POST" action="{{ url_for('orders.cancel_order', order_id=order.id) }}" class="cancel-form"
+              onsubmit="return confirm('Cancel order #{{ order.id }}? This can\'t be undone.');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <p class="small text-muted mb-2">You can cancel until we send it. {% if order.payment_method == 'Cash on Delivery' %}Nothing has been paid, so there's nothing to refund.{% endif %}</p>
+            <label for="cancel-reason" class="form-label small">Why are you cancelling? <span class="text-muted">(helps us improve)</span></label>
+            <select name="reason" id="cancel-reason" class="form-control form-control-sm mb-2">
+                {% for key, label in cancel_reasons.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+            </select>
+            <input type="text" name="note" class="form-control form-control-sm mb-2" maxlength="200" placeholder="Anything else? (optional)" aria-label="Anything else (optional)">
+            <button class="btn btn-outline-danger btn-sm">Cancel order</button>
+        </form>
+    </details>
+    {% elif order.status in ('Paid', 'Shipped') %}
+    <p class="small text-muted mb-3"><i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Need to change or cancel this order? It's {{ 'paid' if order.status == 'Paid' else 'on its way' }}, so please <a href="{{ url_for('pages.page_contact') }}">contact us</a> and we'll help.</p>
+    {% endif %}
 
     {# ---------- Progress tracker ---------- #}
     <div class="order-card">

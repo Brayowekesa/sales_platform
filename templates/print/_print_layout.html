@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+{# Minimal page for documents meant for paper or "Save as PDF": no navbar, footer or WhatsApp button.
+   The toolbar at the top is for the screen only and disappears when printing. #}
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{{ title }} - {{ SITE_NAME }}</title>
+    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" sizes="any">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/print.css') }}">
+    {% block head_extra %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+    <div class="print-toolbar" role="toolbar" aria-label="Print options">
+        <a class="pt-back" href="{% block back_url %}{{ url_for('store.index') }}{% endblock %}">&larr; {% block back_label %}Back{% endblock %}</a>
+        <span class="pt-hint">{% block hint %}On a phone: Print, then choose "Save as PDF".{% endblock %}</span>
+        <button type="button" class="pt-print" data-print>Print / Save as PDF</button>
+    </div>
+    {% block document %}{% endblock %}
+    <script>
+    document.querySelectorAll('[data-print]').forEach(function (b) {
+        b.addEventListener('click', function () { window.print(); });
+    });
+    </script>
+</body>
+</html>
