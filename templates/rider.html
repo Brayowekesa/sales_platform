@@ -40,7 +40,7 @@
                     <dt>Area</dt><dd>{{ order.delivery_zone }}</dd>
                     {% if order.delivery_method != 'pickup' %}<dt>Address</dt><dd class="pre-line">{{ order.shipping_address }}</dd>{% endif %}
                     {% if order.delivery_landmark %}<dt>Landmark</dt><dd>{{ order.delivery_landmark }}</dd>{% endif %}
-                    <dt>Items</dt><dd>{% for i in items %}{{ i.quantity }} × {{ i.name }}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>
+                    <dt>Items</dt><dd>{% for i in items %}{{ i.quantity }} × {{ i.name }}{% if i.variant_label %} <strong class="rider-variant">({{ i.variant_label }})</strong>{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>
                 </dl>
                 {% set wa = order.contact_phone|replace('+', '')|replace(' ', '') %}{% set wa = ('254' ~ wa[1:]) if wa.startswith('0') else wa %}
                 <div class="rider-contact">

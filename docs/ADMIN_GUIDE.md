@@ -271,6 +271,32 @@ When you save a product and the price goes **down**, or the stock goes from 0 to
 customers who have it in their wishlist get an email (and SMS, if switched on). Each person gets at
 most one alert per product per day.
 
+### Sizes and colours
+
+For T-shirts, shoes, jackets and anything else that comes in sizes or colours, use the **Sizes &
+colours** section of the product page instead of adding one product per size.
+
+- **Quick add:** type the sizes (`S, M, L, XL`) and/or colours (`Black, White`) and press **Add all
+  combinations**. Every size × colour is added with stock 0 - then type in how many you have of each
+  and press **Save changes**. A product can use sizes only, colours only, or both (every row then
+  needs both).
+- **Stock:** each size/colour has its own stock. The product's **In stock** box becomes the total
+  and can't be typed into. Customers can't buy more of a size than you have of that size.
+- **Price:** all sizes and colours sell at the product's price (and its honest-price history).
+  If one size must cost more, make it a separate product.
+- **SKU** is optional - your own code for the shelf or supplier. It shows on the order page.
+- **Remove** a size/colour by ticking **Remove** and saving. If it is in past orders it is only
+  hidden from the shop, so those orders still show exactly what was bought.
+
+Customers must pick a size/colour on the product page (and on a Pamoja deal page) before they can
+add it to the cart; sold-out combinations are crossed out. The size/colour is shown in the cart, at
+checkout, in the order emails, on the order page (big and dark, so you pack the right one - there is
+also a checklist above the packing-proof upload), on the rider page and on the gift tracking page.
+Cancelling an order puts the items back into **that** size/colour. **Reports → Low stock** lists every
+size/colour that is running low or sold out, and **Sales by product** shows which sizes sold.
+
+The products list shows "4 sizes · 2 colours" under the name, and how many are sold out.
+
 ---
 
 ## 7. Honest prices

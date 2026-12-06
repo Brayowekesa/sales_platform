@@ -9,7 +9,9 @@ from shop.db import get_db_connection
 from shop.extensions import csrf
 from shop.forms import CheckoutForm
 from shop.helpers import active_delivery_zones, delivery_fee_for, localtime_filter, public_url
-from shop.deals import apply_deal_prices, close_due_deals, deal_info
+from shop.deals import close_due_deals, deal_info
+from shop.variants import take_stock
+from shop.views.cart import cart_lines
 from shop.gifts import GIFT_ORDERS_PER_DAY, gift_message_problem, order_from_gift_token, recipient_sms
 from shop.notifications import notify_order_event, send_sms, sms_enabled, to_international
 from shop.payments import CheckoutError, mpesa_enabled, payment_methods, confirm_delivery_with_pin, lipa_na_mpesa_stk_push, mpesa_callback_signature, order_progress, record_order_status, release_order_stock
@@ -24,11 +26,7 @@ bp = Blueprint('orders', __name__)
 def checkout():
     form = CheckoutForm()
     with get_db_connection() as conn:
-        cart_items_raw = apply_deal_prices(conn, conn.execute('''
-            SELECT p.id as product_id, p.name, p.price, p.stock, p.image, c.quantity, c.deal_id
-            FROM carts c JOIN products p ON c.product_id = p.id
-            WHERE c.user_id = ?
-        ''', (current_user.id,)).fetchall(), current_user.id)
+        cart_items_raw = cart_lines(conn, current_user.id)
         saved_phone = conn.execute('SELECT phone FROM users WHERE id = ?', (current_user.id,)).fetchone()['phone']
         # The name they used last time (a real name, not the username); gift orders hold the recipient's name instead
         last_order = conn.execute('''SELECT contact_name, sender_name, is_gift FROM orders WHERE user_id = ?
@@ -41,8 +39,15 @@ def checkout():
 
     # Validate stock for all cart items before proceeding
     for item in cart_items_raw:
+        if item['problem'] == 'choose':
+            flash(f"{item['name']} now comes in different sizes/colours - please remove it from your cart and choose one.", 'warning')
+            return redirect(url_for('cart.view_cart'))
+        if item['problem'] == 'gone':
+            flash(f"{item['name']} ({item['variant_label']}) is no longer available. Please remove it from your cart.", 'warning')
+            return redirect(url_for('cart.view_cart'))
         if item['quantity'] > item['stock']:
-            flash(f"Not enough stock for {item['name']}. Only {item['stock']} available. Please update your cart.", 'danger')
+            what = f"{item['name']} ({item['variant_label']})" if item['variant_label'] else item['name']
+            flash(f"Not enough stock for {what}. Only {item['stock']} available. Please update your cart.", 'danger')
             return redirect(url_for('cart.view_cart'))
 
     subtotal = sum(item['price'] * item['quantity'] for item in cart_items_raw)
@@ -89,8 +94,12 @@ def checkout():
             landmark = None
             shipping_address = f"Pickup: {selected_zone['name']}"
         contact_phone = form.contact_phone.data
+        per_deal = {}
+        for item in cart_items_raw:   # sizes of one deal product count together towards the limit
+            if item['deal']:
+                per_deal[item['deal_id']] = per_deal.get(item['deal_id'], 0) + item['quantity']
         for item in cart_items_raw:
-            if item['deal'] and item['quantity'] > item['deal']['max_per_buyer']:
+            if item['deal'] and per_deal[item['deal_id']] > item['deal']['max_per_buyer']:
                 flash(f"The Pamoja deal for {item['name']} allows {item['deal']['max_per_buyer']} per person - please lower the quantity in your cart.", 'warning')
                 return redirect(url_for('cart.view_cart'))
         # Tuma kwa Mama: the recipient becomes the order's contact (rider calls them, they get the PIN)
@@ -138,18 +147,19 @@ def checkout():
                 # 2. Create Order Items and Update Product Stock
                 for item in cart_items_raw:
                     conn.execute('''
-                        INSERT INTO order_items (order_id, product_id, quantity, price, deal_id)
-                        VALUES (?, ?, ?, ?, ?)
-                    ''', (order_id, item['product_id'], item['quantity'], item['price'], item['deal_id']))
+                        INSERT INTO order_items (order_id, product_id, quantity, price, deal_id, variant_id, variant_label)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ''', (order_id, item['product_id'], item['quantity'], item['price'], item['deal_id'],
+                          item['variant_id'], item['variant_label']))
                     if item['deal']:
                         record_order_status(conn, order_id, 'Joined Pamoja deal',
                                             f"{item['name']}: you pay the lowest price reached when the deal ends - never more than "
                                             f"KSh {item['price']:,.0f} each. We send your order after the deal ends.")
                     # Decrease stock in one step, only if enough is still left (two shoppers can't both buy the last item)
-                    cur = conn.execute("UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?",
-                                       (item['quantity'], item['product_id'], item['quantity']))
-                    if cur.rowcount == 0:
-                        raise CheckoutError(f"Sorry, {item['name']} just sold out or has fewer items left. Please update your cart.")
+                    # (for sizes/colours: from that size/colour, and from the product's total)
+                    if not take_stock(conn, item['product_id'], item['variant_id'], item['quantity']):
+                        what = f"{item['name']} ({item['variant_label']})" if item['variant_label'] else item['name']
+                        raise CheckoutError(f"Sorry, {what} just sold out or has fewer items left. Please update your cart.")
 
                 # 3. Handle Payment
                 transaction_id = None
@@ -292,7 +302,7 @@ def order_history():
         items = {}
         if orders_raw:
             ids = [r['id'] for r in orders_raw]
-            for it in conn.execute(f'''SELECT oi.order_id, oi.quantity, p.name, p.image FROM order_items oi
+            for it in conn.execute(f'''SELECT oi.order_id, oi.quantity, oi.variant_label, p.name, p.image FROM order_items oi
                                        JOIN products p ON p.id = oi.product_id
                                        WHERE oi.order_id IN ({','.join('?' * len(ids))}) ORDER BY oi.id''', ids).fetchall():
                 items.setdefault(it['order_id'], []).append(dict(it))
@@ -325,7 +335,7 @@ def order_details(order_id): # Renamed from order_details_user to match your exi
             return redirect(url_for('orders.order_history'))
 
         order_items = conn.execute('''
-            SELECT oi.quantity, oi.price, p.name, p.image, p.id as product_id
+            SELECT oi.quantity, oi.price, oi.variant_label, p.name, p.image, p.id as product_id
             FROM order_items oi
             JOIN products p ON oi.product_id = p.id
             WHERE oi.order_id = ?
@@ -431,7 +441,7 @@ def gift_tracking(token):
                                 FROM orders WHERE id = ? AND is_gift = 1''', (order_id,)).fetchone()
         if not order:
             abort(404)
-        items = conn.execute('''SELECT oi.quantity, p.name, p.image FROM order_items oi JOIN products p ON p.id = oi.product_id
+        items = conn.execute('''SELECT oi.quantity, oi.variant_label, p.name, p.image FROM order_items oi JOIN products p ON p.id = oi.product_id
                                 WHERE oi.order_id = ?''', (order_id,)).fetchall()
     order = dict(order)
     response = current_app.make_response(render_template('gift_tracking.html', order=order, items=items,
@@ -455,7 +465,7 @@ def rider_delivery(token):
                                        delivery_landmark, delivery_lat, delivery_lng, is_gift, sender_name,
                                        payment_method, total_amount
                                 FROM orders WHERE id = ?''', (order_id,)).fetchone()
-        items = conn.execute('''SELECT oi.quantity, p.name FROM order_items oi JOIN products p ON p.id = oi.product_id
+        items = conn.execute('''SELECT oi.quantity, oi.variant_label, p.name FROM order_items oi JOIN products p ON p.id = oi.product_id
                                 WHERE oi.order_id = ?''', (order_id,)).fetchall()
     if not order:
         abort(404)

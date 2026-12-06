@@ -30,7 +30,10 @@
         {% if in_stock and P.stock <= 5 %}<span class="product-card-stock">Only {{ P.stock }} left</span>{% endif %}
     </div>
     <div class="product-card-actions">
-        {% if in_stock %}
+        {% if in_stock and P.has_variants %}
+        {# sizes/colours: chosen on the product page #}
+        <a href="{{ url_for('store.product_details', product_id=P.id) }}" class="btn btn-cart btn-block" aria-label="Choose options for {{ P.name }}"><i class="fas fa-sliders-h mr-1" aria-hidden="true"></i> Choose options</a>
+        {% elif in_stock %}
         <form action="{{ url_for('cart.add_to_cart', product_id=P.id) }}" method="POST" class="add-to-cart-form-js">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="quantity" value="1">

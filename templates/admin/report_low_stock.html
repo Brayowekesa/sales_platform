@@ -4,7 +4,7 @@
 {% block admin_title %}Low stock{% endblock %}
 
 {% block admin_content %}
-{% call page_head('Low stock', 'Reports', 'Products with ' ~ threshold ~ ' or fewer left. Sold-out products are in Products, filtered by "Sold out".') %}
+{% call page_head('Low stock', 'Reports', 'Products with ' ~ threshold ~ ' or fewer left, and each size/colour that is low or sold out. Sold-out products are in Products, filtered by "Sold out".') %}
     <a href="{{ url_for('admin.admin_products', stock='out') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-ban mr-1" aria-hidden="true"></i> Sold-out products</a>
 {% endcall %}
 
@@ -25,8 +25,8 @@
                 <tbody>
                     {% for product in products %}
                     <tr>
-                        <td class="col-name"><a href="{{ url_for('admin.admin_edit_product', product_id=product.id) }}" class="cell-title">{{ product.name }}</a><span class="cell-sub">{{ product.category }}</span></td>
-                        <td class="col-num" data-label="Left"><span class="stock-badge is-low">{{ product.stock }}</span></td>
+                        <td class="col-name"><a href="{{ url_for('admin.admin_edit_product', product_id=product.id) }}{{ '#variants' if product.variant_label }}" class="cell-title">{{ product.name }}</a>{% if product.variant_label %} <span class="variant-tag">{{ product.variant_label }}</span>{% endif %}<span class="cell-sub">{{ product.category }}</span></td>
+                        <td class="col-num" data-label="Left">{% if product.stock <= 0 %}<span class="stock-badge is-out">Sold out</span>{% else %}<span class="stock-badge is-low">{{ product.stock }}</span>{% endif %}</td>
                         <td class="col-money" data-label="Price">{{ product.price|money }}</td>
                         <td class="col-actions"><span class="row-actions"><a href="{{ url_for('admin.admin_edit_product', product_id=product.id) }}" class="btn btn-outline-primary" aria-label="Restock {{ product.name }}"><i class="fas fa-plus mr-1" aria-hidden="true"></i>Restock</a></span></td>
                     </tr>

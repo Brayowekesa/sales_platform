@@ -4,6 +4,7 @@ from flask_login import current_user, login_required
 
 from shop.db import get_db_connection
 from shop.deals import close_due_deals, deal_info, open_deals, utc_now_str
+from shop.variants import load_variants, options_of, resolve_choice
 
 bp = Blueprint('deals', __name__)
 
@@ -32,9 +33,11 @@ def deal_page(deal_id):
         if not row:
             abort(404)
         deal = deal_info(conn, row, uid)
+        variants = load_variants(conn, row['product_id'])
     deal.update(product_name=row['product_name'], product_image=row['product_image'], normal_price=row['normal_price'],
                 product_description=row['product_description'], stock=row['stock'])
-    return render_template('deals/deal.html', deal=deal, title=deal['title'] or f"Pamoja deal: {row['product_name']}")
+    return render_template('deals/deal.html', deal=deal, variants=variants, options=options_of(variants),
+                           title=deal['title'] or f"Pamoja deal: {row['product_name']}")
 
 
 @bp.route('/deals/<int:deal_id>/join', methods=['POST'])
@@ -50,15 +53,29 @@ def join_deal(deal_id):
         if not deal:
             flash('Sorry, this Pamoja deal has ended.', 'info')
             return redirect(url_for('deals.deal_page', deal_id=deal_id))
-        quantity = max(1, min(quantity, deal['max_per_buyer'], deal['stock']))
         if deal['stock'] < 1:
             flash('Sorry, this item is sold out.', 'warning')
             return redirect(url_for('deals.deal_page', deal_id=deal_id))
-        existing = conn.execute('SELECT id FROM carts WHERE user_id = ? AND product_id = ?', (current_user.id, deal['product_id'])).fetchone()
+        # Sizes/colours: the buyer picks one on the deal page (checked here too)
+        variant, problem = resolve_choice(conn, deal['product_id'], request.form)
+        if problem:
+            flash(problem, 'warning')
+            return redirect(url_for('deals.deal_page', deal_id=deal_id) + '#deal-join-form')
+        variant_id = variant['id'] if variant else None
+        # The per-person limit counts every size/colour of this deal already in the cart
+        others = conn.execute('''SELECT COALESCE(SUM(quantity), 0) FROM carts WHERE user_id = ? AND deal_id = ?
+                                 AND COALESCE(variant_id, 0) <> ?''', (current_user.id, deal_id, variant_id or 0)).fetchone()[0]
+        allowed = deal['max_per_buyer'] - int(others or 0)
+        if allowed < 1:
+            flash(f"This deal allows {deal['max_per_buyer']} per person, and they're already in your cart.", 'info')
+            return redirect(url_for('cart.view_cart'))
+        quantity = max(1, min(quantity, allowed, variant['stock'] if variant else deal['stock']))
+        existing = conn.execute('SELECT id FROM carts WHERE user_id = ? AND product_id = ? AND COALESCE(variant_id, 0) = ?',
+                                (current_user.id, deal['product_id'], variant_id or 0)).fetchone()
         if existing:
             conn.execute('UPDATE carts SET quantity = ?, deal_id = ? WHERE id = ?', (quantity, deal_id, existing['id']))
         else:
-            conn.execute('INSERT INTO carts (user_id, product_id, quantity, deal_id) VALUES (?, ?, ?, ?)',
-                         (current_user.id, deal['product_id'], quantity, deal_id))
+            conn.execute('INSERT INTO carts (user_id, product_id, variant_id, quantity, deal_id) VALUES (?, ?, ?, ?, ?)',
+                         (current_user.id, deal['product_id'], variant_id, quantity, deal_id))
     flash("You're in! Finish your order to lock your place in the deal.", 'success')
     return redirect(url_for('orders.checkout'))

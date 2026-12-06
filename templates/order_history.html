@@ -21,7 +21,7 @@
                 <a href="{{ url_for('orders.order_details', order_id=order.id) }}" class="order-row">
                     <span class="order-row-thumb">{% if first %}<img src="{{ product_img(first.image, 'thumb') }}" alt="" loading="lazy">{% else %}<i class="fas fa-receipt" aria-hidden="true"></i>{% endif %}</span>
                     <span class="order-row-main">
-                        <strong class="order-row-title">{% if first %}{{ first.name }}{% else %}Order #{{ order.id }}{% endif %}</strong>
+                        <strong class="order-row-title">{% if first %}{{ first.name }}{% if first.variant_label %} · {{ first.variant_label }}{% endif %}{% else %}Order #{{ order.id }}{% endif %}</strong>
                         {% if more > 0 %}<span class="order-row-more">+ {{ more }} more item{{ '' if more == 1 else 's' }}</span>{% endif %}
                         <small>Order #{{ order.id }} · {{ order.order_date_formatted }}</small>
                         {% if order.is_gift %}<span class="order-row-gift"><i class="fas fa-gift" aria-hidden="true"></i> Gift to {{ order.contact_name }}</span>{% endif %}

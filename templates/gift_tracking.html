@@ -52,7 +52,7 @@
         <h2 class="order-card-title">What's in it</h2>
         <ul class="gift-items">
             {% for i in items %}
-            <li><img src="{{ product_img(i.image, 'thumb') }}" alt="" loading="lazy"><span>{{ i.name }}</span><small>× {{ i.quantity }}</small></li>
+            <li><img src="{{ product_img(i.image, 'thumb') }}" alt="" loading="lazy"><span>{{ i.name }}{% if i.variant_label %} <span class="variant-tag">{{ i.variant_label }}</span>{% endif %}</span><small>× {{ i.quantity }}</small></li>
             {% endfor %}
         </ul>
         {% if order.payment_method == 'Cash on Delivery' and order.status not in ('Delivered', 'Cancelled') %}

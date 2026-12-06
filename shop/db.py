@@ -424,6 +424,51 @@ def _migration_11_customer_pickup_text(conn):
         conn.execute('UPDATE delivery_zones SET details = ? WHERE details = ?', (PICKUP_DEFAULT_DETAILS, old))
 
 
+def _migration_12_product_variants(conn):
+    """Sizes and colours: product_variants, a variant on cart lines and order items.
+
+    A cart line is now unique per (user, product, variant). The old UNIQUE (user_id, product_id)
+    table constraint is replaced by a unique index on (user_id, product_id, COALESCE(variant_id, 0))
+    (plain UNIQUE would let two "no variant" lines in, because NULLs never clash). SQLite can't drop
+    a table constraint, so there the carts table is rebuilt and its rows copied across.
+    """
+    t = _TYPES[conn.dialect]
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS product_variants (
+        id {t['ID']},
+        product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+        size TEXT,
+        colour TEXT,
+        sku TEXT,
+        stock INTEGER NOT NULL DEFAULT 0,
+        sort_order INTEGER DEFAULT 0,
+        is_active INTEGER DEFAULT 1,             -- 0 = removed by staff but kept for past orders
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_product_variants_product ON product_variants(product_id, is_active)')
+    conn.execute('ALTER TABLE products ADD COLUMN has_variants INTEGER DEFAULT 0')
+    conn.execute('ALTER TABLE order_items ADD COLUMN variant_id INTEGER REFERENCES product_variants(id)')
+    conn.execute('ALTER TABLE order_items ADD COLUMN variant_label TEXT')   # "M · Black", kept even if the variant goes
+    if conn.dialect == 'sqlite':
+        conn.execute(f'''CREATE TABLE carts_new (
+            id {t['ID']},
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+            quantity INTEGER NOT NULL,
+            added_at {t['TS']} DEFAULT CURRENT_TIMESTAMP,
+            deal_id INTEGER,
+            variant_id INTEGER REFERENCES product_variants(id) ON DELETE CASCADE)''')
+        conn.execute('''INSERT INTO carts_new (id, user_id, product_id, quantity, added_at, deal_id)
+                        SELECT id, user_id, product_id, quantity, added_at, deal_id FROM carts''')
+        conn.execute('DROP TABLE carts')
+        conn.execute('ALTER TABLE carts_new RENAME TO carts')
+    else:
+        conn.execute('ALTER TABLE carts ADD COLUMN variant_id INTEGER REFERENCES product_variants(id) ON DELETE CASCADE')
+        for row in conn.execute("""SELECT conname FROM pg_constraint
+                                   WHERE conrelid = 'carts'::regclass AND contype = 'u'""").fetchall():
+            conn.execute(f'ALTER TABLE carts DROP CONSTRAINT "{row[0]}"')
+    conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS ux_carts_line ON carts(user_id, product_id, COALESCE(variant_id, 0))')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_carts_user ON carts(user_id)')
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -437,6 +482,7 @@ MIGRATIONS = [
     (9, 'fix default pickup point text', _migration_9_pickup_text),
     (10, 'log out other devices on password/2FA change; single-use 2FA codes', _migration_10_login_security),
     (11, 'customer-friendly default pickup text', _migration_11_customer_pickup_text),
+    (12, 'product sizes and colours (variants)', _migration_12_product_variants),
 ]
 
 

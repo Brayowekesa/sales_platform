@@ -136,7 +136,7 @@ def notify_order_event(order_id, event):
                                     WHERE o.id = ?''', (order_id,)).fetchone()
             if not order:
                 return
-            items = conn.execute('''SELECT oi.quantity, oi.price, p.name FROM order_items oi
+            items = conn.execute('''SELECT oi.quantity, oi.price, oi.variant_label, p.name FROM order_items oi
                                     JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?''', (order_id,)).fetchall()
             last = conn.execute('SELECT note FROM order_status_history WHERE order_id = ? ORDER BY id DESC LIMIT 1',
                                 (order_id,)).fetchone()
@@ -177,6 +177,11 @@ def notify_order_event(order_id, event):
         text = render_template('emails/order_update.txt', order=order, items=items, headline=headline,
                                message=message, note=note, order_url=order_url, shop=shop, event=event)
         sms_text = f"{SITE_NAME}: {headline} (#{order_id}). {message}" + (f" {note}" if note else '')
+        if event == 'placed' and any(i.get('variant_label') for i in items):
+            # sizes/colours in the confirmation text, so a wrong size can be caught early
+            sms_text += ' Items: ' + ', '.join(f"{i['name']} ({i['variant_label']}) x{i['quantity']}" if i.get('variant_label')
+                                               else f"{i['name']} x{i['quantity']}" for i in items[:3]) + \
+                ('...' if len(items) > 3 else '') + '.'
         buyer_phone = order.get('sender_phone') if is_gift else order.get('contact_phone')
         gift_text = recipient_sms(order, event)
         if gift_text and order['status'] in ('Processing', 'Paid') and not order.get('gift_notified_at'):
