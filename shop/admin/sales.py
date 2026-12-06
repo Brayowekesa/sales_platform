@@ -14,6 +14,31 @@ from shop.security import admin_required, log_activity
 from shop.admin import bp
 
 
+def order_list_filters(args):
+    """The orders list's filters (status tab and search box) as SQL, shared with the Excel/CSV download.
+
+    Returns (where_sql, params, query_params, search) for a query on `orders o JOIN users u`.
+    """
+    conditions, params, query_params = [], [], {}
+    status_filter = args.get('status')
+    if status_filter and status_filter != 'All':
+        conditions.append('o.status = ?')
+        params.append(status_filter)
+        query_params['status'] = status_filter   # for pagination and download links
+    # Search by order number, customer, receiver name or phone
+    search = (args.get('q') or '').strip()[:60]
+    if search:
+        like = f'%{search.lstrip("#")}%'
+        cond = '(lower(u.username) LIKE lower(?) OR lower(o.contact_name) LIKE lower(?) OR o.contact_phone LIKE ?'
+        params.extend([like, like, like])
+        if search.lstrip('#').isdigit():
+            cond += ' OR o.id = ?'
+            params.append(int(search.lstrip('#')))
+        conditions.append(cond + ')')
+        query_params['q'] = search
+    return (' WHERE ' + ' AND '.join(conditions)) if conditions else '', params, query_params, search
+
+
 @bp.route('/orders')
 @login_required
 @admin_required
@@ -41,29 +66,7 @@ def admin_orders():
                                         o.contact_name, o.contact_phone, o.delivery_method, o.delivery_zone, o.is_gift
                                  FROM orders o JOIN users u ON o.user_id = u.id'''
 
-            sql_filter_params = [] # Parameters for the SQL WHERE clause
-
-            # Filtering logic
-            where_conditions = []
-            if status_filter and status_filter != 'All':
-                where_conditions.append('o.status = ?')
-                sql_filter_params.append(status_filter)
-                pagination_query_params['status'] = status_filter # For pagination links
-            # Search by order number, customer, receiver name or phone
-            search = (request.args.get('q') or '').strip()[:60]
-            if search:
-                like = f'%{search.lstrip("#")}%'
-                cond = '(lower(u.username) LIKE lower(?) OR lower(o.contact_name) LIKE lower(?) OR o.contact_phone LIKE ?'
-                sql_filter_params.extend([like, like, like])
-                if search.lstrip('#').isdigit():
-                    cond += ' OR o.id = ?'
-                    sql_filter_params.append(int(search.lstrip('#')))
-                where_conditions.append(cond + ')')
-                pagination_query_params['q'] = search
-
-            where_clause_str = ""
-            if where_conditions:
-                where_clause_str = ' WHERE ' + ' AND '.join(where_conditions)
+            where_clause_str, sql_filter_params, pagination_query_params, search = order_list_filters(request.args)
 
             # Construct final SQL queries
             final_count_sql = base_count_sql + where_clause_str

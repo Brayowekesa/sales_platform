@@ -365,3 +365,30 @@ tr.is-clickable{cursor:pointer}
   .variant-table .variant-stock{width:100%;text-align:left}
   .variant-table tr.variant-row td.col-actions{display:flex;align-items:flex-end;justify-content:flex-start;text-align:left;padding-bottom:.6rem}
 }
+
+/* Bulk import: preview and result */
+.import-badge{display:inline-block;font-size:.75rem;font-weight:700;border-radius:999px;padding:.15em .6em;white-space:nowrap}
+.import-badge.is-new{background:#dcfce7;color:#166534}
+.import-badge.is-update{background:var(--brand-soft);color:var(--navy)}
+.import-badge.is-same{background:#e2e8f0;color:#334155}
+.import-badge.is-error{background:#fee2e2;color:#991b1b}
+.import-row.is-error td:first-child{box-shadow:inset 3px 0 0 var(--danger)}
+.import-msgs{margin:.3rem 0 0;padding-left:1.1rem;font-size:.82rem;color:var(--muted)}
+.import-msgs.is-error{color:#991b1b}
+.import-table td{vertical-align:top}
+.import-help{padding-left:1.1rem;font-size:.88rem;color:var(--muted);margin-bottom:1rem}
+.import-confirm{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:.9rem 1rem;margin-bottom:1rem}
+.import-confirm .btn{margin:.25rem .4rem 0 0}
+.mini-stat.is-error>i{color:var(--danger)}
+.import-done{display:flex;gap:.8rem;align-items:flex-start;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:.9rem 1rem;margin-bottom:1rem}
+.import-done i{color:var(--ok);font-size:1.4rem;margin-top:.1rem}
+.import-done p{margin:0}
+.import-table .col-money{white-space:nowrap}
+@media(max-width:767.98px){.import-row.is-error td:first-child{box-shadow:none}.import-row.is-error{box-shadow:inset 3px 0 0 var(--danger)}}
+/* product list filters wrap on phones instead of running off the card */
+.search-inline{flex-wrap:wrap}
+@media(max-width:575.98px){
+  .search-inline{width:100%}
+  .search-inline .form-control{min-width:0;flex:1 1 100%}
+  .search-inline select.form-control{flex:1 1 calc(50% - .2rem)}
+}

@@ -24,6 +24,7 @@ Contents:
 13. [Activity logs](#13-activity-logs)
 14. [Two-step login for admins](#14-two-step-login-for-admins)
 15. [Pamoja deals (buy together)](#15-pamoja-deals-buy-together)
+16. [Bulk upload and exports](#16-bulk-upload-and-exports)
 
 ---
 
@@ -516,3 +517,63 @@ click **End now**. Then:
 - **Paid by M-Pesa:** the order page shows a blue box "Refund KSh ... to the customer's M-Pesa".
   Send that amount back; the deals list shows how many refunds are due for each deal.
 - Now pack and send the orders as usual.
+
+---
+
+## 16. Bulk upload and exports
+
+### Adding or updating many products at once
+
+**Products → Import from Excel/CSV.**
+
+1. Download the **template** (Excel or CSV). Columns: `name, category, price, original_price, stock,
+   description, size, colour, sku, image_url`. The Excel template has an *Instructions* sheet. Delete
+   the three `EXAMPLE` rows (they are never imported).
+2. One row per product. A product with sizes/colours has **one row per size/colour**, all with the
+   same name and category (and the same price).
+3. Upload the file (.xlsx or .csv, up to 2 MB / 2,000 rows) and press **Check the file**.
+4. The **preview** shows every row: *New product*, *Update*, *New size/colour*, *No change* or
+   *Skipped* with the reason (missing name, price not a number, negative stock, duplicate row,
+   size/colour clash...). A new category is allowed but pointed out, so you can catch spelling mistakes.
+   **Nothing is saved yet.**
+5. Press **Import**. Everything is saved together: if anything goes wrong, nothing is saved. You see
+   "X created, Y updated, Z skipped" and the import is written to the Activity log. Fix skipped rows and
+   import the file again - rows that already match the shop show as *No change*.
+
+How rows are matched to products already in the shop:
+
+- A size/colour row with an **SKU** that exists updates that size/colour (even if the name in the file
+  is spelled differently; the product keeps its name).
+- Otherwise by **exact name + category**. Anything else becomes a new product.
+- Empty **stock** or **description** on an existing product keeps what the shop has. An empty
+  **original_price** ("was" price) removes it. Sizes/colours in the shop that are not in the file are
+  left as they are.
+- If one row of a product has a problem, the whole product is skipped (a product never gets half of its sizes).
+
+Prices go through **honest prices** ([section 7](#7-honest-prices)): price history is kept, and a "was"
+price only shows once the shop really sold at that price for 14 days - so a "was" price on a brand-new
+product is saved but not shown yet. Wishlist alerts (price drop, back in stock) go out as with a normal edit.
+
+`image_url` can only point to a photo already uploaded to the shop (e.g. `uploads/kettle.jpg`); add new
+photos on the product page.
+
+### Stock-take sheet
+
+**Products → Products & stock (Excel)** downloads every product (one row per size/colour) in the same
+columns as the template. Count the shelf, type the counted stock into the sheet and import it again:
+only the rows you changed are updated, and each product's stock stays the total of its sizes. Import soon
+after counting - the counted number replaces the shop's stock, so sales made in between are not subtracted.
+
+### Downloading orders
+
+**Orders → Download (Excel)** (or **CSV**) downloads the orders **shown by the current filter** (status
+tab and search), one row per item: order number, date (Nairobi time), status, customer, phone,
+delivery area, address, payment, product, size/colour, SKU, quantity, unit price, line total, order
+total, delivery fee, gift and recipient. For a gift, "Customer" is the sender and "Recipient" the
+person receiving it. Order total and delivery fee repeat on each item of an order - add up **Line
+total** for item sales. Up to 20,000 rows per download.
+
+The files are safe to open: text that starts like a spreadsheet formula (`=`, `+`, `-`, `@`) is kept as
+plain text, so a customer can't put a formula into your Excel. (In the CSV such text starts with an
+apostrophe, e.g. `'+254...`.) The files contain customer phone numbers and addresses - keep them private
+and delete them when you are done.
