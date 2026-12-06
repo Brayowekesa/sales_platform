@@ -23,6 +23,7 @@
                             <span class="cell-thumb"><img src="{{ product_img(item.image, 'thumb') }}" alt="" loading="lazy"></span>
                             <span class="info">
                                 <a href="{{ url_for('admin.admin_edit_product', product_id=item.product_id) }}" class="cell-title">{{ item.name }}</a>
+                                {% if item.variant_label %}<span class="pack-variant" title="Pack this size/colour"><i class="fas fa-tag" aria-hidden="true"></i> {{ item.variant_label }}{% if item.sku %} <small>SKU {{ item.sku }}</small>{% endif %}</span>{% endif %}
                                 <span class="qty">{{ item.quantity }} × {{ item.price|money }}</span>
                             </span>
                             <span class="money">{{ (item.price * item.quantity)|money }}</span>
@@ -49,6 +50,12 @@
                     {% elif proofs %}<span class="badge badge-secondary">Waiting for the customer</span>{% endif %}
                 </div>
                 <div class="card-body">
+                    {% if order_items|selectattr('variant_label')|list %}
+                    <div class="pack-check">
+                        <strong><i class="fas fa-clipboard-check" aria-hidden="true"></i> Check the size/colour as you pack:</strong>
+                        <ul>{% for item in order_items %}<li>{{ item.quantity }} × {{ item.name }}{% if item.variant_label %} - <span class="pack-variant">{{ item.variant_label }}</span>{% endif %}</li>{% endfor %}</ul>
+                    </div>
+                    {% endif %}
                     {% if order.proof_response == 'problem' %}
                     <div class="alert alert-danger mb-3"><strong>Customer says:</strong> {{ order.proof_response_note }}<br><small>Call {{ order.sender_phone if order.is_gift else order.contact_phone }} before sending.</small></div>
                     {% endif %}

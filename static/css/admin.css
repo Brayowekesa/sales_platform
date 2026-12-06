@@ -331,3 +331,37 @@ tr.is-clickable{cursor:pointer}
 .text-break{overflow-wrap:anywhere}
 /* long emails/addresses wrap instead of being cut off in narrow cards */
 .admin-main dd,.admin-main td small,.admin-main dd small{overflow-wrap:anywhere}
+/* ===== Sizes & colours ===== */
+.pack-variant{display:inline-flex;align-items:center;gap:.35rem;margin:.2rem .4rem .2rem 0;padding:.2rem .65rem;border-radius:8px;
+  background:var(--navy);color:#fff;font-weight:800;font-size:1rem;letter-spacing:.01em}
+.pack-variant small{font-weight:600;opacity:.8;font-size:.75rem}
+.item-list .info .pack-variant{display:inline-flex}
+.item-list .info>.cell-title{display:block}
+.pack-check{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:.7rem .9rem;margin-bottom:1rem;font-size:.9rem}
+.pack-check ul{margin:.4rem 0 0;padding-left:1.1rem}
+.pack-check li{margin:.2rem 0}
+.pack-check .pack-variant{font-size:.85rem;padding:.1rem .5rem}
+.variant-summary{display:inline-block;font-size:.8rem;font-weight:600;color:var(--brand);margin-top:.15rem}
+.variant-quick{display:grid;grid-template-columns:1fr 1fr auto;gap:.75rem;align-items:end}
+.variant-table{margin-bottom:.5rem}
+.variant-table td{vertical-align:middle;padding:.4rem .5rem}
+.variant-table th{padding:.5rem}
+.variant-table .variant-stock{width:90px;margin-left:auto;text-align:right}
+.variant-table td:nth-child(3) input{min-width:140px}
+.variant-table .variant-row.is-removed td{opacity:.45}
+.variant-table .variant-row.is-removed .variant-remove{opacity:1;color:var(--danger)}
+.variant-remove{display:inline-flex;align-items:center;gap:.3rem;margin:0;font-size:.82rem;font-weight:600;color:var(--muted);white-space:nowrap;cursor:pointer}
+.variant-total{font-size:.9rem}
+@media (max-width:767.98px){
+  .variant-quick{grid-template-columns:1fr}
+  .variant-table thead{display:none}
+  .variant-table,.variant-table tbody{display:block;width:100%}
+  .variant-table tr.variant-row{display:grid;grid-template-columns:1fr 1fr 84px;grid-template-areas:"size colour stock" "sku sku remove";gap:.4rem .5rem;padding:.6rem 0;border-bottom:1px solid var(--line)}
+  .variant-table tr.variant-row td:nth-child(1){grid-area:size}.variant-table tr.variant-row td:nth-child(2){grid-area:colour}
+  .variant-table tr.variant-row td:nth-child(3){grid-area:sku}.variant-table tr.variant-row td:nth-child(4){grid-area:stock;text-align:left}
+  .variant-table tr.variant-row td:nth-child(5){grid-area:remove}
+  .variant-table tr.variant-row td{display:block;border:0;padding:0}
+  .variant-table td[data-label]:before{content:attr(data-label);display:block;font-size:.72rem;color:var(--muted);font-weight:600}
+  .variant-table .variant-stock{width:100%;text-align:left}
+  .variant-table tr.variant-row td.col-actions{display:flex;align-items:flex-end;justify-content:flex-start;text-align:left;padding-bottom:.6rem}
+}

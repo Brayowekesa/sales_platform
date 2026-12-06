@@ -7,6 +7,7 @@ from flask_login import login_required
 from shop.db import DatabaseError, get_db_connection
 from shop.helpers import SHOP_TZ
 from shop.security import admin_required
+from shop.variants import variant_label
 
 from shop.admin import bp
 
@@ -370,6 +371,7 @@ def report_sales_by_product():
 
     products_sales_data = []
     categories = ['All']  # For category filter dropdown
+    variant_sales = {}
 
     try:
         with get_db_connection() as conn:
@@ -411,6 +413,13 @@ def report_sales_by_product():
             base_query += " LIMIT 100;"  # Limit results for performance
 
             products_sales_data = conn.execute(base_query, tuple(params)).fetchall()
+            # Sizes/colours sold, for products that have them ("M × 4 · L × 2")
+            for row in conn.execute(f"""SELECT oi.product_id, oi.variant_label, SUM(oi.quantity) AS qty
+                                        FROM order_items oi JOIN products p ON oi.product_id = p.id
+                                        JOIN orders o ON oi.order_id = o.id
+                                        WHERE oi.variant_label IS NOT NULL AND {' AND '.join(conditions)}
+                                        GROUP BY oi.product_id, oi.variant_label ORDER BY qty DESC""", tuple(params)).fetchall():
+                variant_sales.setdefault(row['product_id'], []).append(f"{row['variant_label']} × {row['qty']}")
 
     except DatabaseError as e:
         current_app.logger.error(f"Database error fetching sales by product report: {e}")
@@ -423,6 +432,7 @@ def report_sales_by_product():
         'admin/report_sales_by_product.html',
         title='Sales by product',
         sales_data=products_sales_data,
+        variant_sales=variant_sales,
         start_date=start_date_str,
         end_date=end_date_str,
         sort_by=sort_by,
@@ -446,13 +456,20 @@ def report_low_stock():
     low_stock_products = []
     try:
         with get_db_connection() as conn:
+            # Products without sizes/colours: their own stock. With sizes/colours: each size/colour on its
+            # own (a T-shirt can have 40 left in total but none in M), including ones that just sold out.
             query = """
-                SELECT id, name, category, stock, price 
-                FROM products 
-                WHERE stock > 0 AND stock <= ? 
-                ORDER BY stock ASC, name ASC;
+                SELECT id, name, category, stock, price, NULL AS size, NULL AS colour
+                FROM products
+                WHERE stock > 0 AND stock <= ? AND COALESCE(has_variants, 0) = 0
+                UNION ALL
+                SELECT p.id, p.name, p.category, v.stock, p.price, v.size, v.colour
+                FROM product_variants v JOIN products p ON p.id = v.product_id
+                WHERE v.is_active = 1 AND v.stock <= ?
+                ORDER BY 4 ASC, 2 ASC
             """
-            low_stock_products = conn.execute(query, (threshold,)).fetchall()
+            low_stock_products = [dict(r, variant_label=variant_label(r['size'], r['colour']))
+                                  for r in conn.execute(query, (threshold, threshold)).fetchall()]
     except DatabaseError as e:
         current_app.logger.error(f"Database error fetching low stock report: {e}")
         flash("Error fetching low stock report data.", "danger")
