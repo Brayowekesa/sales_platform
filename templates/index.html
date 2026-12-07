@@ -1,5 +1,6 @@
 {% extends "layout.html" %}
 {% from 'includes/_macros.html' import cat_icon %}
+{% from 'includes/_product_strip.html' import product_strip with context %}
 
 {% set is_category = current_category and current_category != 'All' %}
 {% block title %}{% if is_category %}{{ current_category }}{% if current_page > 1 %} - page {{ current_page }}{% endif %} | {{ SITE_NAME }}{% else %}{{ SITE_NAME }} | Online shopping in Kenya{% if current_page > 1 %} - page {{ current_page }}{% endif %}{% endif %}{% endblock %}
@@ -147,6 +148,8 @@
         </div>
     </section>
     {% endif %}
+
+    {% if not filtering %}{{ product_strip('Recently viewed', recently_viewed, 'recent') }}{% endif %}
 
     <!-- Featured Products -->
     {# Only worth a separate strip when the shop has more products than fit on the first page #}

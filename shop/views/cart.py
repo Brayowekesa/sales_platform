@@ -4,6 +4,7 @@ from flask_login import current_user, login_required
 from shop.db import IntegrityError, get_db_connection
 from shop.deals import apply_deal_prices
 from shop.forms import UpdateCartForm
+from shop.recommend import also_like, recently_viewed
 from shop.security import log_activity, same_site_referrer
 from shop.variants import resolve_choice, variant_label
 
@@ -60,6 +61,9 @@ def view_cart():
         cart_items = cart_lines(conn, current_user.id)
         for item in cart_items:
             update_forms[item['line_id']] = UpdateCartForm(quantity=item['quantity'])
+        in_cart = {i['product_id'] for i in cart_items}
+        suggestions = [p for p in also_like(conn, sorted(in_cart), limit=10) if p['id'] not in in_cart][:8] if cart_items \
+            else recently_viewed(conn)
 
     total_price = sum(item['price'] * item['quantity'] for item in cart_items)
     # Savings shown in the cart: only checked discounts (same honest-price rule as the product page)
@@ -75,7 +79,8 @@ def view_cart():
             savings += (float(item['normal_price']) - float(item['price'])) * item['quantity']
     item_count = sum(item['quantity'] for item in cart_items)
     return render_template('cart.html', cart_items=cart_items, total_price=total_price, savings=savings, item_count=item_count,
-                           update_forms=update_forms, has_problem=any(i['problem'] for i in cart_items), title='Your Cart')
+                           update_forms=update_forms, has_problem=any(i['problem'] for i in cart_items), title='Your Cart',
+                           suggestions=suggestions)
 
 
 @bp.route('/cart/add/<int:product_id>', methods=['POST'])

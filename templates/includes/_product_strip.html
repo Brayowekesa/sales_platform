@@ -1,0 +1,21 @@
+{# A scrolling row of product cards: product_strip('Recently viewed', products, 'recent') #}
+{% macro product_strip(title, products, key, note=None) %}
+{% if products %}
+<section class="horizontal-scroll-section product-strip" aria-labelledby="{{ key }}-title">
+    <div class="section-title-bar section-title-row">
+        <h2 id="{{ key }}-title">{{ title }}{% if note %} <small class="strip-note">{{ note }}</small>{% endif %}</h2>
+        {% if products|length > 4 %}
+        <span class="scroll-btns d-none d-md-flex">
+            <button type="button" class="scroll-btn" data-scroll="-1" aria-label="Scroll {{ title|lower }} left"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+            <button type="button" class="scroll-btn" data-scroll="1" aria-label="Scroll {{ title|lower }} right"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+        </span>
+        {% endif %}
+    </div>
+    <div class="horizontal-scroll-wrapper" id="{{ key }}-strip">
+        {% for card_product in products %}
+            <div class="product-card-item">{% set product = card_product %}{% include 'includes/_product_card.html' %}</div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+{% endmacro %}
