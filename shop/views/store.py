@@ -1,4 +1,5 @@
 """Shop front: home page, product pages, reviews, search."""
+from shop.recommend import also_like, recent_ids, recently_viewed, remember_view
 from shop.reminders import maybe_send_in_background
 from shop.deals import deal_info, open_deal_for_product, open_deals
 from shop.pricing import price_chart
@@ -144,9 +145,14 @@ def index():
                 info = deal_info(conn, row)
                 info.update(product_name=row['product_name'], product_image=row['product_image'])
                 home_deals.append(info)
+    recent = []
+    if category_filter == 'All' and page == 1 and recent_ids():
+        with get_db_connection() as conn:
+            recent = recently_viewed(conn)
     return render_template(
         'index.html',
         home_deals=home_deals,
+        recently_viewed=recent,
         products=products,                      # Main paginated product list
         featured_products=featured_products,    # NEW: For the horizontal scroll section
         # categories=page_categories,           # Only if you fetch page_categories specifically here
@@ -229,6 +235,9 @@ def product_details(product_id):
         deal_row = open_deal_for_product(conn, product_id)
         deal = deal_info(conn, deal_row, current_user.id if current_user.is_authenticated else None) if deal_row else None
         variants = load_variants(conn, product_id)
+        also = also_like(conn, [product_id])
+        recent = recently_viewed(conn, exclude={product_id})
+    remember_view(product_id)
     ratings = [r['rating'] for r in processed_reviews if r.get('rating')]
     my_review = None
     if current_user.is_authenticated:
@@ -246,6 +255,8 @@ def product_details(product_id):
         can_review=can_review,
         photos=photos,
         chart=chart,
+        also_like=also,
+        recently_viewed=recent,
         product=product_data_for_template,  # Pass the (potentially processed) product dict
         reviews=processed_reviews,          # Pass the list of processed review dicts
         review_form=review_form,

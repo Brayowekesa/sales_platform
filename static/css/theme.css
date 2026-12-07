@@ -1068,3 +1068,7 @@ body.with-navbar{padding-top:62px}
 .credit-history li:first-child{border-top:0}
 .credit-history strong{white-space:nowrap}
 @media(max-width:576px){.invite-stats strong{font-size:1.1rem}.invite-stats>div{padding:.75rem .4rem}}
+
+/* Recently viewed / You may also like strips */
+.product-strip{margin:2rem 0}
+.product-strip .strip-note{font-size:.8rem;font-weight:500;color:var(--muted)}

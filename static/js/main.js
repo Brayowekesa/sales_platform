@@ -262,7 +262,8 @@ $(document).ready(function() {
 
     // 7. Arrow buttons for horizontal product strips
     $('body').on('click', '.scroll-btn', function () {
-        var strip = document.getElementById('featured-strip');
+        var section = $(this).closest('section')[0];
+        var strip = (section && section.querySelector('.horizontal-scroll-wrapper')) || document.getElementById('featured-strip');
         if (strip) strip.scrollBy({ left: (parseInt(this.dataset.scroll, 10) || 1) * strip.clientWidth * 0.8, behavior: 'smooth' });
     });
 
