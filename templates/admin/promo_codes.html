@@ -1,0 +1,126 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head, empty %}
+
+{% block admin_title %}Promo codes{% endblock %}
+
+{% macro errors(field) %}{% for e in field.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}{% endmacro %}
+
+{% block admin_content %}
+{% call page_head('Promo codes', 'Marketing', 'Codes customers type at checkout, e.g. KARIBU10 for 10% off a first order. Each code also has a link you can post on Instagram, TikTok or WhatsApp: tapping it saves the code for checkout.') %}
+    <a href="#code-form" class="btn btn-primary"><i class="fas fa-plus mr-1" aria-hidden="true"></i> New code</a>
+{% endcall %}
+
+<div class="card">
+    {% call card_head('Your codes', 'fa-tags') %}<span class="text-muted">{{ codes|length }} code{{ '' if codes|length == 1 else 's' }}</span>{% endcall %}
+    <div class="card-body p-0">
+        {% if codes %}
+        <div class="table-responsive">
+        <table class="table admin-table stack-table promo-table">
+            <thead><tr><th>Code</th><th>Offer</th><th>Rules</th><th class="col-num">Used</th><th class="col-money">Discount given</th><th class="col-money">Orders worth</th><th>Status</th><th class="col-actions"><span class="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+            {% for c in codes %}
+            <tr class="{{ 'table-active' if editing and editing.id == c.id }}">
+                <td class="col-name">
+                    <strong class="promo-code-tag">{{ c.code }}</strong>
+                    {% if c.note %}<span class="cell-sub">{{ c.note }}</span>{% endif %}
+                    <span class="cell-sub"><button type="button" class="btn btn-link btn-sm p-0 copy-link" data-link="{{ c.link }}"><i class="fas fa-link mr-1" aria-hidden="true"></i>Copy link</button></span>
+                </td>
+                <td data-label="Offer">{{ c.describe }}</td>
+                <td data-label="Rules" class="small">
+                    {% set rules = [] %}
+                    {% if c.min_order %}{% set _ = rules.append('Spend ' ~ c.min_order|money ~ '+') %}{% endif %}
+                    {% if c.first_order_only %}{% set _ = rules.append('First order only') %}{% endif %}
+                    {% if (c.per_customer or 1) > 1 %}{% set _ = rules.append(c.per_customer ~ ' uses per customer') %}{% else %}{% set _ = rules.append('Once per customer') %}{% endif %}
+                    {% if c.starts_at %}{% set _ = rules.append('From ' ~ c.starts_at|localtime('%d %b %H:%M')) %}{% endif %}
+                    {% if c.ends_at %}{% set _ = rules.append('Until ' ~ c.ends_at|localtime('%d %b %Y %H:%M')) %}{% endif %}
+                    {{ rules|join(' · ') }}
+                </td>
+                <td class="col-num" data-label="Used">{{ c.uses }}{% if c.max_uses %} / {{ c.max_uses }}{% endif %}</td>
+                <td class="col-money" data-label="Discount given">{{ c.given|money }}</td>
+                <td class="col-money" data-label="Orders worth">{{ c.sales|money }}</td>
+                <td data-label="Status"><span class="status-badge {{ c.css }}">{{ c.label }}</span></td>
+                <td class="col-actions">
+                    <span class="row-actions">
+                        <a href="{{ url_for('admin.admin_edit_promo_code', code_id=c.id) }}#code-form" class="btn btn-outline-primary" aria-label="Edit {{ c.code }}"><i class="fas fa-pen mr-1" aria-hidden="true"></i>Edit</a>
+                        <form action="{{ url_for('admin.admin_toggle_promo_code', code_id=c.id) }}" method="POST">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-outline-secondary">{{ 'Switch off' if c.is_active else 'Switch on' }}</button>
+                        </form>
+                    </span>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+            {% call empty('fa-tags', 'No promo codes yet', 'Try KARIBU10: 10% off a first order, to welcome new customers.') %}{% endcall %}
+        {% endif %}
+    </div>
+</div>
+
+<div class="card" id="code-form" style="max-width:900px">
+    {% call card_head('Edit: ' ~ editing.code if editing else 'New code', 'fa-pen' if editing else 'fa-plus') %}{% if editing %}<a href="{{ url_for('admin.admin_promo_codes') }}">Cancel</a>{% endif %}{% endcall %}
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('admin.admin_edit_promo_code', code_id=editing.id) if editing else url_for('admin.admin_promo_codes') }}" novalidate>
+            {{ form.hidden_tag() }}
+            <div class="form-row">
+                <div class="form-group col-md-4">{{ form.code.label(class="form-label") }} {{ form.code(class="form-control promo-code-input" + (" is-invalid" if form.code.errors else ""), placeholder="e.g. KARIBU10", autocomplete="off") }}{{ errors(form.code) }}</div>
+                <div class="form-group col-md-4">{{ form.kind.label(class="form-label") }} {{ form.kind(class="form-control", id="promo-kind") }}</div>
+                <div class="form-group col-md-4 js-value">{{ form.value.label(class="form-label", text="Discount") }}
+                    <div class="input-group">
+                        {{ form.value(class="form-control" + (" is-invalid" if form.value.errors else ""), step="any", placeholder="10") }}
+                        <div class="input-group-append"><span class="input-group-text" id="value-unit">%</span></div>
+                    </div>{{ errors(form.value) }}
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-md-4 js-percent-only">{{ form.max_discount.label(class="form-label") }} {{ form.max_discount(class="form-control", placeholder="Optional, e.g. 500") }}{{ errors(form.max_discount) }}</div>
+                <div class="form-group col-md-4">{{ form.min_order.label(class="form-label") }} {{ form.min_order(class="form-control", placeholder="Optional, e.g. 2000") }}{{ errors(form.min_order) }}</div>
+                <div class="form-group col-md-4">{{ form.max_uses.label(class="form-label") }} {{ form.max_uses(class="form-control", placeholder="Empty = no limit") }}{{ errors(form.max_uses) }}<small class="form-text text-muted">e.g. 50 = only the first 50 orders.</small></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-md-4">{{ form.starts_at.label(class="form-label", text="Starts (optional)") }} {{ form.starts_at(class="form-control", type="datetime-local") }}{{ errors(form.starts_at) }}</div>
+                <div class="form-group col-md-4">{{ form.ends_at.label(class="form-label", text="Ends (optional)") }} {{ form.ends_at(class="form-control", type="datetime-local") }}{{ errors(form.ends_at) }}<small class="form-text text-muted">Nairobi time.</small></div>
+                <div class="form-group col-md-4">{{ form.per_customer.label(class="form-label") }} {{ form.per_customer(class="form-control") }}{{ errors(form.per_customer) }}</div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-md-8">{{ form.note.label(class="form-label") }} {{ form.note(class="form-control", placeholder="Optional, e.g. Instagram December post") }}</div>
+                <div class="form-group col-md-4 pt-md-4">
+                    <div class="custom-control custom-switch">{{ form.first_order_only(class="custom-control-input") }} {{ form.first_order_only.label(class="custom-control-label") }}</div>
+                    <div class="custom-control custom-switch mt-1">{{ form.is_active(class="custom-control-input") }} {{ form.is_active.label(class="custom-control-label") }}</div>
+                </div>
+            </div>
+            <p class="small text-muted mb-3"><i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Codes don't take money off Pamoja deal items (they already have the group price). A cancelled order gives its use back.</p>
+            <div class="form-actions">
+                {{ form.submit(class="btn btn-primary", value=('Save changes' if editing else 'Add code')) }}
+                {% if editing %}<a href="{{ url_for('admin.admin_promo_codes') }}" class="btn btn-link">Cancel</a>{% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block admin_scripts_extra %}
+<script>
+(function () {
+    var kind = document.getElementById('promo-kind');
+    if (kind) {
+        var sync = function () {
+            var k = kind.value;
+            document.querySelector('.js-value').style.display = k === 'free_delivery' ? 'none' : '';
+            document.querySelectorAll('.js-percent-only').forEach(function (el) { el.style.display = k === 'percent' ? '' : 'none'; });
+            document.getElementById('value-unit').textContent = k === 'percent' ? '%' : 'KSh';
+        };
+        kind.addEventListener('change', sync); sync();
+    }
+    document.querySelectorAll('.copy-link').forEach(function (b) {
+        b.addEventListener('click', function () {
+            var done = function () { b.innerHTML = '<i class="fas fa-check mr-1" aria-hidden="true"></i>Copied'; };
+            if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.link).then(done, function () { window.prompt('Copy this link:', b.dataset.link); });
+            else window.prompt('Copy this link:', b.dataset.link);
+        });
+    });
+})();
+</script>
+{% endblock %}

@@ -392,3 +392,8 @@ tr.is-clickable{cursor:pointer}
   .search-inline .form-control{min-width:0;flex:1 1 100%}
   .search-inline select.form-control{flex:1 1 calc(50% - .2rem)}
 }
+
+/* Promo codes */
+.promo-code-tag{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;color:var(--navy,#0b2545)}
+.promo-code-input{text-transform:uppercase;letter-spacing:.04em}
+.promo-code-input::placeholder{text-transform:none;letter-spacing:0}

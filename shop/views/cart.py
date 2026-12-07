@@ -1,5 +1,5 @@
 """Cart and wishlist."""
-from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from shop.db import IntegrityError, get_db_connection
 from shop.deals import apply_deal_prices
@@ -231,6 +231,27 @@ def cart_count_api(): # Renamed from original to avoid conflict if you had a tem
         result = conn.execute('SELECT SUM(quantity) as total FROM carts WHERE user_id = ?', (current_user.id,)).fetchone()
     count = result['total'] if result and result['total'] else 0
     return jsonify({'count': count})
+
+
+@bp.route('/cart/reminders/off/<token>', methods=['GET', 'POST'])
+def reminders_off(token):
+    """'Stop cart reminders' link from the email/SMS. Works without logging in (the link is signed).
+    GET only shows the button, so email link scanners can't switch reminders off by themselves."""
+    from shop.reminders import user_from_stop_token
+    user_id = user_from_stop_token(token)
+    if not user_id:
+        abort(404)
+    turn_on = bool(request.form.get('on'))
+    with get_db_connection() as conn:
+        if request.method == 'POST':
+            conn.execute('UPDATE users SET reminders_off = ? WHERE id = ?', (0 if turn_on else 1, user_id))
+        row = conn.execute('SELECT reminders_off FROM users WHERE id = ?', (user_id,)).fetchone()
+    if not row:
+        abort(404)
+    if request.method == 'POST':
+        log_activity('Cart reminders ' + ('on' if turn_on else 'off'), user_id=user_id)
+        flash('Cart reminders are back on.' if not row['reminders_off'] else "Done - we won't send cart reminders any more.", 'success')
+    return render_template('reminders_off.html', off=bool(row['reminders_off']), title='Cart reminders')
 
 
 @bp.route('/wishlist')

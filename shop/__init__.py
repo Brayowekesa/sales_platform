@@ -108,8 +108,9 @@ def create_app(overrides=None):
     app.register_blueprint(seo.bp)
 
     # --- command line: flask --app app init-db / create-admin / copy-to-postgres ---
-    from shop.cli import close_deals_command, copy_to_postgres_command, create_admin_command, init_db_command, reset_2fa_command
+    from shop.cli import close_deals_command, copy_to_postgres_command, create_admin_command, init_db_command, reset_2fa_command, send_cart_reminders_command
     app.cli.add_command(close_deals_command)
+    app.cli.add_command(send_cart_reminders_command)
     app.cli.add_command(reset_2fa_command)
     app.cli.add_command(init_db_command)
     app.cli.add_command(create_admin_command)

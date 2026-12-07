@@ -251,12 +251,19 @@ SHOP_SETTING_FIELDS = [
     ('instagram', 'Instagram link', 'Optional.'),
     ('tiktok', 'TikTok link', 'Optional.'),
     ('returns_days', 'Return window (days)', 'How many days customers have to return an item. Default 7.'),
+    ('cart_reminder_hours', 'Remind after (hours)', 'Customers who leave items in their cart get one email/SMS after this many hours (at most one a week). 0 turns reminders off. Default 6.'),
+    ('referral_reward', 'Invite reward (KSh)', 'A friend who joins with an invite link gets this much credit, and so does the person who invited them once the friend\'s first order is delivered. 0 turns invites off. Default 200.'),
+    ('referral_min_order', 'Minimum order to use credit (KSh)', 'Credit can be used on orders whose items add up to at least this. Default 1000.'),
+    ('cart_reminder_code', 'Promo code in the reminder', 'Optional, e.g. KARIBU10 - mentioned in the reminder to win them back. Only shown while the code is active.'),
 ]
 
 
 SHOP_SETTING_DEFAULTS = {
     'tagline': 'Quality electronics, fashion and home essentials, delivered across Kenya.',
     'returns_days': '7',
+    'cart_reminder_hours': '6',
+    'referral_reward': '200',
+    'referral_min_order': '1000',
 }
 
 

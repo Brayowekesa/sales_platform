@@ -1,4 +1,5 @@
 """All web forms."""
+import re
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileAllowed, FileField
 from wtforms import BooleanField, FloatField, IntegerField, PasswordField, SelectField, StringField, SubmitField, TextAreaField
@@ -107,6 +108,7 @@ class CheckoutForm(FlaskForm):
         Optional(),
         Regexp(r'^(?:\+?254|0)[17]\d{8}$', message='Enter a Safaricom number like 0712345678 or +254712345678.')
     ])
+    promo_code = StringField('Promo code', validators=[Optional(), Length(max=40)])
     submit = SubmitField('Place Order')
 
 
@@ -148,3 +150,31 @@ class PromotionForm(FlaskForm):
     display_order = IntegerField('Position (0 = first)', default=0, 
                                  validators=[Optional(), NumberRange(min=0)])
     submit = SubmitField('Save Promotion')
+
+
+class PromoCodeForm(FlaskForm):
+    code = StringField('Code', filters=[lambda v: re.sub(r'\s+', '', v or '').upper()], validators=[
+        DataRequired(message='Enter a code, e.g. KARIBU10.'),
+        Regexp(r'^[A-Z0-9][A-Z0-9_-]{2,29}$', message='Use 3-30 letters, numbers, - or _ (no spaces), e.g. KARIBU10.')])
+    kind = SelectField('Type', choices=[('percent', 'Percent off'), ('amount', 'Amount off (KSh)'), ('free_delivery', 'Free delivery')])
+    value = FloatField('Discount', validators=[Optional(), NumberRange(min=0)])
+    max_discount = FloatField('Most it can take off (KSh)', validators=[Optional(), NumberRange(min=1)])
+    min_order = FloatField('Minimum spend (KSh)', validators=[Optional(), NumberRange(min=0)])
+    max_uses = IntegerField('Total uses allowed', validators=[Optional(), NumberRange(min=1)])
+    per_customer = IntegerField('Uses per customer', default=1, validators=[Optional(), NumberRange(min=1, max=100)])
+    first_order_only = BooleanField('First order only (new customers)')
+    starts_at = StringField('Starts', validators=[Optional(), Length(max=20)])
+    ends_at = StringField('Ends', validators=[Optional(), Length(max=20)])
+    note = StringField('Note for staff', validators=[Optional(), Length(max=120)])
+    is_active = BooleanField('Switched on', default=True)
+    submit = SubmitField('Save')
+
+    def validate(self, extra_validators=None):
+        ok = super().validate(extra_validators)
+        if self.kind.data == 'percent' and not (self.value.data and 0 < self.value.data <= 90):
+            self.value.errors.append('Enter a percent between 1 and 90.')
+            ok = False
+        if self.kind.data == 'amount' and not (self.value.data and self.value.data > 0):
+            self.value.errors.append('Enter how many shillings to take off.')
+            ok = False
+        return ok

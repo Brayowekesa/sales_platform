@@ -63,6 +63,9 @@ def order_progress(order):
 def record_order_status(conn, order_id, status, note=None):
     """Add a step to the order's timeline (shown on the customer's order page)."""
     conn.execute('INSERT INTO order_status_history (order_id, status, note) VALUES (?, ?, ?)', (order_id, status, note))
+    if status == 'Delivered':
+        from shop.referrals import reward_on_delivery
+        reward_on_delivery(conn, order_id)        # an invited friend's first order: the inviter earns their credit
 
 
 def release_order_stock(conn, order_id):
@@ -75,6 +78,10 @@ def release_order_stock(conn, order_id):
     from shop.variants import put_back_stock
     for item in conn.execute('SELECT product_id, variant_id, quantity FROM order_items WHERE order_id = ?', (order_id,)).fetchall():
         put_back_stock(conn, item['product_id'], item['variant_id'], item['quantity'])   # back to the right size/colour
+    from shop.promos import give_back_use
+    from shop.referrals import give_back
+    give_back_use(conn, order_id)                 # a promo code use comes back too
+    give_back(conn, order_id)                     # and any store credit it used
 
 
 def reserve_order_stock(conn, order_id):
@@ -82,6 +89,10 @@ def reserve_order_stock(conn, order_id):
     Raises CheckoutError if there isn't enough stock left."""
     if conn.execute('UPDATE orders SET stock_released = 0 WHERE id = ? AND stock_released = 1', (order_id,)).rowcount == 0:
         return                                    # stock is already taken for this order
+    from shop.promos import retake_use
+    from shop.referrals import take_again
+    retake_use(conn, order_id)
+    take_again(conn, order_id)
     from shop.variants import take_stock
     items = conn.execute('''SELECT oi.product_id, oi.variant_id, oi.variant_label, oi.quantity, p.name FROM order_items oi
                             JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?''', (order_id,)).fetchall()

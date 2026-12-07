@@ -5,6 +5,7 @@
     flask --app app copy-to-postgres sales.db     move an existing SQLite shop into PostgreSQL (DATABASE_URL)
     flask --app app reset-2fa USERNAME            turn off two-step login for someone who lost their phone
     flask --app app close-deals                   end Pamoja deals whose time is up (run every few minutes from cron)
+    flask --app app send-cart-reminders           remind customers about items left in their cart (run every 30 minutes)
 """
 import os
 import re
@@ -70,11 +71,19 @@ def close_deals_command():
     click.echo(f'Closed {close_due_deals()} deal(s).')
 
 
+@click.command('send-cart-reminders')
+@with_appcontext
+def send_cart_reminders_command():
+    """Email/SMS customers who left items in their cart (once each, see Admin > Shop settings)."""
+    from shop.reminders import send_cart_reminders
+    click.echo(f'Sent {send_cart_reminders()} cart reminder(s).')
+
+
 # Parents before children, so foreign keys are satisfied while copying
 # (order_items and carts point at group_deals through deal_id and at product_variants through
 # variant_id, so deals and variants come first)
-COPY_ORDER = ['users', 'products', 'product_variants', 'price_history', 'group_deals', 'promotions', 'delivery_zones', 'settings',
-              'orders', 'order_items', 'order_status_history', 'order_proofs', 'reviews', 'wishlists', 'carts',
+COPY_ORDER = ['users', 'products', 'product_variants', 'price_history', 'group_deals', 'promotions', 'delivery_zones', 'promo_codes', 'settings',
+              'orders', 'credits', 'order_items', 'order_status_history', 'order_proofs', 'reviews', 'wishlists', 'carts', 'cart_reminders',
               'product_images', 'activity_logs']
 
 

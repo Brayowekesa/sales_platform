@@ -763,9 +763,9 @@ def template_sheets():
 # ---------------------------------------------------------------- exports
 ORDER_EXPORT_HEADER = ['Order', 'Date (Nairobi)', 'Status', 'Customer', 'Phone', 'Delivery area', 'Address',
                        'Payment', 'Product', 'Size / colour', 'SKU', 'Qty', 'Unit price', 'Line total', 'Order total',
-                       'Delivery fee', 'Gift', 'Recipient', 'Recipient phone']
-ORDER_EXPORT_WIDTHS = [8, 17, 14, 22, 15, 20, 30, 16, 34, 14, 12, 6, 11, 11, 12, 11, 6, 20, 15]
-ORDER_MONEY_COLUMNS = (12, 13, 14, 15)
+                       'Delivery fee', 'Gift', 'Recipient', 'Recipient phone', 'Promo code', 'Discount', 'Credit used']
+ORDER_EXPORT_WIDTHS = [8, 17, 14, 22, 15, 20, 30, 16, 34, 14, 12, 6, 11, 11, 12, 11, 6, 20, 15, 12, 10, 10]
+ORDER_MONEY_COLUMNS = (12, 13, 14, 15, 20, 21)
 
 
 def order_export_rows(conn, where_sql, params, limit=MAX_EXPORT_ROWS):
@@ -774,7 +774,7 @@ def order_export_rows(conn, where_sql, params, limit=MAX_EXPORT_ROWS):
     found = conn.execute(f'''
         SELECT o.id, o.order_date, o.status, o.contact_name, o.contact_phone, o.delivery_zone, o.delivery_method,
                o.shipping_address, o.payment_method, o.total_amount, o.delivery_fee, o.is_gift, o.sender_name,
-               o.sender_phone, u.username, oi.quantity, oi.price, oi.variant_label, v.sku, p.name AS product_name
+               o.sender_phone, o.promo_code, o.discount, o.credit_used, u.username, oi.quantity, oi.price, oi.variant_label, v.sku, p.name AS product_name
         FROM orders o JOIN users u ON o.user_id = u.id
         LEFT JOIN order_items oi ON oi.order_id = o.id
         LEFT JOIN products p ON p.id = oi.product_id
@@ -798,7 +798,8 @@ def order_export_rows(conn, where_sql, params, limit=MAX_EXPORT_ROWS):
             r['product_name'] or '', r['variant_label'] or '', r['sku'] or '',
             qty if r['product_name'] else None, unit, round(unit * qty, 2) if unit is not None else None,
             float(r['total_amount'] or 0), float(r['delivery_fee'] or 0),
-            'Yes' if gift else 'No', (r['contact_name'] or '') if gift else '', (r['contact_phone'] or '') if gift else ''])
+            'Yes' if gift else 'No', (r['contact_name'] or '') if gift else '', (r['contact_phone'] or '') if gift else '',
+            r['promo_code'] or '', float(r['discount'] or 0), float(r['credit_used'] or 0)])
     return rows, len(found) > limit
 
 

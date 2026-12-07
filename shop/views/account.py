@@ -132,6 +132,21 @@ def security():
                            disable_form=DisableForm(), title='Account security')
 
 
+@bp.route('/account/invite')
+@login_required
+def invite():
+    """Invite friends: the customer's personal link, what they've earned, and their credit."""
+    from shop import referrals
+    from shop.helpers import public_url
+    with get_db_connection() as conn:
+        code = referrals.ref_code_for(conn, current_user.id)
+        summary = referrals.invite_summary(conn, current_user.id)
+    link = public_url('auth.invite_link', code=code)
+    amount = referrals.reward_amount()
+    return render_template('account/invite.html', link=link, code=code, amount=amount, summary=summary,
+                           min_order=referrals.min_order(), title='Invite friends')
+
+
 @bp.route('/account/two-step/setup', methods=['GET', 'POST'])
 @login_required
 def setup():

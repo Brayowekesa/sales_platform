@@ -2,9 +2,10 @@
 from shop.views.account import start_two_factor_login
 import secrets
 from datetime import datetime, timedelta
-from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
+from shop import referrals
 from shop.db import IntegrityError, get_db_connection
 from shop.extensions import token_serializer
 from shop.forms import LoginForm, RegistrationForm, RequestResetForm, ResetPasswordForm, VerifyEmailForm
@@ -78,11 +79,15 @@ def register():
         expires_at = (datetime.utcnow() + timedelta(minutes=15)).strftime('%Y-%m-%d %H:%M:%S')
         try:
             with get_db_connection() as conn:
-                conn.execute(
+                cur = conn.execute(
                     'INSERT INTO users (username, email, password_hash, confirmed, verification_code, verification_code_expires) VALUES (?, ?, ?, ?, ?, ?)',
                     (form.username.data, email_value, hashed_password, 0, code, expires_at)
                 )
+                inviter = referrals.inviter_for_code(conn, session.get('ref')) if session.get('ref') else None
+                if inviter and referrals.reward_amount():
+                    referrals.welcome_new_customer(conn, cur.lastrowid, inviter['id'])
                 conn.commit()
+            session.pop('ref', None)
             record_rate_event('register_ip', client_ip())
             sent = send_verification_email(email_value, code)
             if sent:
@@ -235,6 +240,23 @@ def confirm_email(token):
     flash('Your account has been confirmed! You can now log in.', 'success')
     log_activity("Email confirmed", details=f"Email: {email}")
     return redirect(url_for('auth.login'))
+
+
+@bp.route('/r/<code>')
+def invite_link(code):
+    """A friend's invite link: remember who invited them, then sign up."""
+    with get_db_connection() as conn:
+        inviter = referrals.inviter_for_code(conn, code)
+    amount = referrals.reward_amount()
+    if current_user.is_authenticated:
+        flash('Invite links are for new customers - share your own from "Invite friends".', 'info')
+        return redirect(url_for('store.index'))
+    if not inviter or not amount:
+        flash('That invite link is not valid any more, but you are welcome to join!', 'info')
+        return redirect(url_for('auth.register'))
+    session['ref'] = code.strip().upper()[:12]
+    flash(f'Your friend invited you! Create an account and get KSh {amount:,.0f} off your first order.', 'success')
+    return redirect(url_for('auth.register'))
 
 
 @bp.route('/login', methods=['GET', 'POST'])

@@ -11,7 +11,7 @@
     <textarea id="set-{{ key }}" name="{{ key }}" class="form-control" rows="2" maxlength="300" placeholder="{{ defaults.get(key, '') }}">{{ request.form.get(key, saved.get(key, '')) }}</textarea>
     {% else %}
     <input id="set-{{ key }}" name="{{ key }}" class="form-control" maxlength="300"
-           {% if key == 'email' %}type="email"{% elif key in ('map_url','facebook','instagram','tiktok') %}type="url"{% elif key == 'returns_days' %}type="number" min="0"{% elif key in ('phone', 'whatsapp') %}type="tel" inputmode="tel"{% else %}type="text"{% endif %}
+           {% if key == 'email' %}type="email"{% elif key in ('map_url','facebook','instagram','tiktok') %}type="url"{% elif key in ('returns_days', 'cart_reminder_hours', 'referral_reward', 'referral_min_order') %}type="number" min="0"{% elif key in ('phone', 'whatsapp') %}type="tel" inputmode="tel"{% else %}type="text"{% endif %}
            value="{{ request.form.get(key, saved.get(key, '')) }}" placeholder="{{ defaults.get(key, '') }}">
     {% endif %}
     <small class="form-text text-muted">{{ help }}</small>
@@ -86,7 +86,28 @@
             </div>
         </div>
     </div>
-    {% for key, label, help in fields if key not in ['phone', 'whatsapp', 'email', 'tagline', 'returns_days', 'address', 'hours', 'map_url', 'facebook', 'instagram', 'tiktok'] %}{{ field(key) }}{% endfor %}
+    <div class="card" id="invites" style="max-width:900px">
+        {% call card_head('Invite a friend', 'fa-gift') %}<span class="text-muted">{{ invite_stats.joined }} joined · {{ invite_stats.rewarded }} rewarded · {{ invite_stats.given|money }} given · {{ invite_stats.used|money }} spent</span>{% endcall %}
+        <div class="card-body">
+            <p class="text-muted small mb-3">Every customer has an invite link under <em>Invite friends</em>. A friend who joins with it gets credit for their first order; the person who invited them gets the same once that order is <strong>delivered</strong> (once per friend, not when the order goes to the inviter's own phone).</p>
+            <div class="form-row">
+                <div class="col-md-5">{{ field('referral_reward') }}</div>
+                <div class="col-md-7">{{ field('referral_min_order') }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="card" id="cart-reminders" style="max-width:900px">
+        {% call card_head('Cart reminders', 'fa-shopping-cart') %}<span class="text-muted">last {{ reminder_stats.days }} days: {{ reminder_stats.sent }} sent · {{ reminder_stats.orders }} came back and ordered{% if reminder_stats.orders %} ({{ reminder_stats.sales_text }}){% endif %}</span>{% endcall %}
+        <div class="card-body">
+            <p class="text-muted small mb-3">When a logged-in customer leaves items in their cart, we email them (and SMS, if SMS is set up) once, with a link straight back to their cart. Staff accounts are never reminded, and every reminder has a "stop reminders" link.</p>
+            {% if not can_remind %}<div class="alert alert-warning small"><i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i> Email and SMS aren't set up on the server yet, so no reminders are sent.</div>{% endif %}
+            <div class="form-row">
+                <div class="col-md-5">{{ field('cart_reminder_hours') }}</div>
+                <div class="col-md-7">{{ field('cart_reminder_code') }}</div>
+            </div>
+        </div>
+    </div>
+    {% for key, label, help in fields if key not in ['phone', 'whatsapp', 'email', 'tagline', 'returns_days', 'address', 'hours', 'map_url', 'facebook', 'instagram', 'tiktok', 'cart_reminder_hours', 'cart_reminder_code', 'referral_reward', 'referral_min_order'] %}{{ field(key) }}{% endfor %}
     <div class="save-bar">
         {{ form.submit(class="btn btn-primary", value="Save settings") }}
         <span class="text-muted small">Changes show on the shop straight away.</span>
