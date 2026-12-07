@@ -1,0 +1,144 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head, empty %}
+
+{% block admin_title %}Visitors{% endblock %}
+
+{% macro range_link(n, label) -%}
+<a href="{{ url_for('admin.report_visitors', start_date=quick_starts[n], end_date=end_date) }}" class="btn btn-sm {{ 'btn-primary' if days == n else 'btn-outline-secondary' }}">{{ label }}</a>
+{%- endmacro %}
+
+{% block admin_content %}
+{% call page_head('Visitors', 'Reports', 'Counted on your own server: no Google Analytics, no cookies, no names or IP addresses kept. A visit is one person on one day. Bots, link previews and staff accounts are not counted.') %}{% endcall %}
+
+<div class="card">
+    <div class="card-body">
+        <form method="GET" action="{{ url_for('admin.report_visitors') }}" class="report-filter">
+            <div class="form-group"><label for="start_date">From</label><input type="date" class="form-control" id="start_date" name="start_date" value="{{ start_date }}"></div>
+            <div class="form-group"><label for="end_date">To</label><input type="date" class="form-control" id="end_date" name="end_date" value="{{ end_date }}"></div>
+            <button type="submit" class="btn btn-primary">Show</button>
+            <span class="quick-ranges ml-lg-auto">{{ range_link(7, 'Last 7 days') }}{{ range_link(30, 'Last 30 days') }}{{ range_link(90, 'Last 90 days') }}</span>
+        </form>
+    </div>
+</div>
+
+<section class="kpi-grid" aria-label="Totals for this period">
+    <div class="kpi-card">
+        <span class="kpi-top"><span class="kpi-label">Visits</span><span class="kpi-icon"><i class="fas fa-user-friends" aria-hidden="true"></i></span></span>
+        <span class="kpi-value">{{ '{:,}'.format(r.visits) }}</span>
+        <span class="kpi-note">{{ r.phone_share }}% on phones</span>
+    </div>
+    <div class="kpi-card">
+        <span class="kpi-top"><span class="kpi-label">Pages viewed</span><span class="kpi-icon"><i class="fas fa-eye" aria-hidden="true"></i></span></span>
+        <span class="kpi-value">{{ '{:,}'.format(r.page_views) }}</span>
+        <span class="kpi-note">{{ r.pages_per_visit }} per visit</span>
+    </div>
+    <div class="kpi-card">
+        <span class="kpi-top"><span class="kpi-label">Orders</span><span class="kpi-icon is-ok"><i class="fas fa-shopping-bag" aria-hidden="true"></i></span></span>
+        <span class="kpi-value">{{ r.orders }}</span>
+        <span class="kpi-note">not cancelled or refunded</span>
+    </div>
+    <div class="kpi-card">
+        <span class="kpi-top"><span class="kpi-label">Visits that ordered</span><span class="kpi-icon is-accent"><i class="fas fa-percentage" aria-hidden="true"></i></span></span>
+        <span class="kpi-value">{{ r.conversion }}%</span>
+        <span class="kpi-note">orders ÷ visits</span>
+    </div>
+</section>
+
+{% if not r.visits %}
+<div class="card"><div class="card-body">
+    {% call empty('fa-user-friends', 'No visits counted in this period yet', 'Numbers start from the day this feature went live. Visits from staff accounts are not counted, so browse the shop logged out (or on another phone) to see it work.') %}{% endcall %}
+</div></div>
+{% else %}
+<div class="card">
+    {% call card_head('Visits per day', 'fa-chart-bar') %}<span class="text-muted">{{ period_label }}</span>{% endcall %}
+    <div class="card-body"><div class="chart-box"><canvas id="visitsChart" role="img" aria-label="Visits per day, {{ r.visits }} in total"></canvas></div></div>
+</div>
+
+<div class="row">
+    <div class="col-lg-6">
+        <div class="card">
+            {% call card_head('From visit to order', 'fa-filter') %}{% endcall %}
+            <div class="card-body">
+                {% set top_n = r.funnel[0][1] or 1 %}
+                <ol class="funnel list-unstyled mb-2">
+                    {% for label, n in r.funnel %}
+                    {% set prev = r.funnel[loop.index0 - 1][1] if not loop.first else n %}
+                    <li>
+                        <span class="funnel-label">{{ label }}</span>
+                        <span class="funnel-bar"><span style="width: {{ [100 * n / top_n, 1.5]|max if n else 0 }}%"></span></span>
+                        <span class="funnel-num">{{ '{:,}'.format(n) }}{% if not loop.first and prev %} <small>{{ (100 * n / prev)|round|int }}%</small>{% endif %}</span>
+                    </li>
+                    {% endfor %}
+                </ol>
+                <p class="small text-muted mb-0">The % is how many of the step before went on to this one. A big drop shows where people give up.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card">
+            {% call card_head('Where visitors come from', 'fa-share-alt') %}{% endcall %}
+            <div class="card-body">
+                {% set max_src = (r.sources|map(attribute='visits')|max) if r.sources else 1 %}
+                <ul class="list-unstyled source-list mb-2">
+                    {% for s in r.sources %}
+                    <li><span class="source-name">{{ s.name }}</span><span class="funnel-bar"><span style="width: {{ 100 * s.visits / max_src }}%"></span></span><span class="funnel-num">{{ '{:,}'.format(s.visits) }}</span></li>
+                    {% endfor %}
+                </ul>
+                <p class="small text-muted mb-0">Tip: add <code>?utm_source=instagram</code> (or tiktok, whatsapp, flyer...) to links you post, so each post's visitors are counted here.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    {% call card_head('Most viewed products', 'fa-box-open') %}<span class="text-muted">top {{ r.products|length }}</span>{% endcall %}
+    <div class="card-body p-0">
+        {% if r.products %}
+        <div class="table-responsive">
+        <table class="table admin-table stack-table">
+            <thead><tr><th>Product</th><th class="col-num">Visitors</th><th class="col-num">Views</th><th class="col-num">Orders</th><th class="col-num">Buy rate</th></tr></thead>
+            <tbody>
+            {% for p in r.products %}
+            <tr>
+                <td class="col-name"><a href="{{ url_for('admin.admin_edit_product', product_id=p.id) }}">{{ p.name }}</a>
+                    {% if p.visitors >= 10 and p.orders == 0 %}<span class="cell-sub text-warning"><i class="fas fa-lightbulb mr-1" aria-hidden="true"></i>Many look, nobody buys: check the price, photos and description</span>{% endif %}</td>
+                <td class="col-num" data-label="Visitors">{{ p.visitors }}</td>
+                <td class="col-num" data-label="Views">{{ p.views }}</td>
+                <td class="col-num" data-label="Orders">{{ p.orders }}</td>
+                <td class="col-num" data-label="Buy rate">{{ p.rate }}%</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+            {% call empty('fa-box-open', 'No product views yet', 'Product pages opened in this period will show here.') %}{% endcall %}
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block admin_scripts_extra %}
+{% if r.visits %}
+<script src="{{ url_for('static', filename='vendor/chartjs-4.6.1/chart.umd.min.js') }}"></script>
+<script>
+(function () {
+    var days = {{ r.days|tojson }};
+    new Chart(document.getElementById('visitsChart'), {
+        type: 'bar',
+        data: { labels: days.map(function (d) { return d.label; }),
+                datasets: [{ label: 'Visits', data: days.map(function (d) { return d.visits; }), backgroundColor: '#1d8fd6', hoverBackgroundColor: '#0b2545', borderRadius: 4, maxBarThickness: 28 }] },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var d = days[c.dataIndex]; return d.visits + ' visits · ' + d.views + ' pages'; } } } },
+            scales: {
+                y: { beginAtZero: true, suggestedMax: 5, ticks: { precision: 0, color: '#5b6b82' }, grid: { color: '#e1e8f0' } },
+                x: { grid: { display: false }, ticks: { color: '#5b6b82', autoSkip: true, maxRotation: 0 } }
+            }
+        }
+    });
+})();
+</script>
+{% endif %}
+{% endblock %}
