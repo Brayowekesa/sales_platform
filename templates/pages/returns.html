@@ -16,8 +16,8 @@
 </ul>
 <h2>How to return an item</h2>
 <ol>
-    <li>Contact us{% if SHOP.whatsapp %} on WhatsApp ({{ SHOP.whatsapp }}){% elif SHOP.phone %} on {{ SHOP.phone }}{% endif %} with your order number and the reason.</li>
-    <li>We'll arrange a pickup or tell you where to drop the item off.</li>
+    <li>Open the order in <a href="{{ url_for('orders.order_history') }}">My orders</a> and tap <strong>Return an item</strong>. Choose the items and the reason, and add a photo if the item is faulty, damaged or wrong. (No account? Contact us{% if SHOP.whatsapp %} on WhatsApp ({{ SHOP.whatsapp }}){% elif SHOP.phone %} on {{ SHOP.phone }}{% endif %} with your order number.)</li>
+    <li>We reply within 1 working day. Once we approve the return, we'll arrange a pickup or tell you where to drop the item off. You can follow every step on your order page.</li>
     <li>Once we've checked the item, we refund you to <strong>M-Pesa</strong> (usually within 3 working days) or replace it.</li>
 </ol>
 <p>If you changed your mind, the delivery fee isn't refunded and you may need to cover the return trip.</p>

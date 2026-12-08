@@ -421,3 +421,14 @@ tr.is-clickable{cursor:pointer}
 .order-toast .close{color:#fff;opacity:.8;text-shadow:none}
 @keyframes toast-in{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.order-toast{animation:none}}
+
+/* ---------- returns ---------- */
+.return-facts{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1rem;margin:0}
+.return-facts dt{color:var(--muted,#5b6b82);font-weight:600}
+.return-facts dd{margin:0}
+.return-quote{margin:1rem 0 0;padding:.75rem 1rem;border-left:3px solid #f07c1b;background:#f8fafc;border-radius:0 8px 8px 0;white-space:pre-line}
+.return-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:.6rem}
+.return-photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;border:1px solid #e1e8f0}
+.return-form{border-top:1px solid #e1e8f0;padding-top:1rem}
+.return-timeline li{padding:.4rem 0;border-bottom:1px solid #f1f5f9}
+.return-timeline li:last-child{border-bottom:0}

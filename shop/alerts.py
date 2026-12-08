@@ -28,6 +28,7 @@ EVENTS = [   # key, label in settings
     ('paid', 'An M-Pesa payment comes in'),
     ('cancelled', 'A customer cancels an order'),
     ('sold_out', 'A product sells out'),
+    ('return', 'A customer asks to return an item'),
 ]
 EVENT_KEYS = [k for k, _ in EVENTS]
 MAX_PHONES = 3
@@ -179,6 +180,7 @@ def order_text(conn, order, headline):
 
 def order_event(order_id, event):
     """Called after an order is placed / paid / cancelled. Never raises."""
+    link_to_return = None
     try:
         settings = get_shop_settings()
         wanted = events_on(settings)
@@ -190,9 +192,18 @@ def order_event(order_id, event):
                 return None                     # M-Pesa orders alert when the money arrives
             sold_out = _sold_out(conn, order_id) if event in ('new_order', 'paid') and 'sold_out' in wanted else []
             headline = {'new_order': 'New order', 'paid': 'M-Pesa paid for order',
-                        'cancelled': 'Customer cancelled order'}[event]
+                        'cancelled': 'Customer cancelled order', 'return': 'Return requested for order'}[event]
             text = order_text(conn, order, headline) if event in wanted else ''
+            if text and event == 'return':
+                from shop.returns import REASON_LABELS, WANTS
+                r = conn.execute('SELECT id, reason, wants FROM return_requests WHERE order_id = ? ORDER BY id DESC',
+                                 (order_id,)).fetchone()
+                if r:
+                    text += f"Reason: {REASON_LABELS.get(r['reason'], r['reason'])}. Wants: {WANTS.get(r['wants'], '').lower()}. "
+                    link_to_return = public_url('admin.admin_return', return_id=r['id'])
         link = public_url('admin.admin_order_details', order_id=order_id)
+        if link_to_return:
+            link = link_to_return
         if text:
             if sold_out:
                 text += f"Now sold out: {', '.join(sold_out)}. "
@@ -215,4 +226,5 @@ def admin_summary(conn):
     if row['last']:
         o = conn.execute('SELECT id, total_amount, contact_name FROM orders WHERE id = ?', (row['last'],)).fetchone()
         newest = {'id': o['id'], 'text': f"#{o['id']} · {_money(o['total_amount'])} · {o['contact_name'] or ''}".strip(' ·')}
-    return {'to_handle': row['n'] or 0, 'last': row['last'] or 0, 'newest': newest}
+    new_returns = conn.execute("SELECT COUNT(*) FROM return_requests WHERE status = 'requested'").fetchone()[0] or 0
+    return {'to_handle': row['n'] or 0, 'last': row['last'] or 0, 'newest': newest, 'returns': new_returns}

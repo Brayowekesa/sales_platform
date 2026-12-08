@@ -1072,3 +1072,20 @@ body.with-navbar{padding-top:62px}
 /* Recently viewed / You may also like strips */
 .product-strip{margin:2rem 0}
 .product-strip .strip-note{font-size:.8rem;font-weight:500;color:var(--muted)}
+
+/* ---------- returns ---------- */
+.return-box .return-status{padding:.75rem 0;border-bottom:1px solid var(--line)}
+.return-box .return-status:first-of-type{padding-top:0}
+.return-box .return-status:last-of-type{border-bottom:0;padding-bottom:0}
+.return-note{background:var(--bg,#f4f7fb);border-radius:8px;padding:.5rem .75rem}
+.return-page{max-width:720px}
+.return-request-form fieldset{min-width:0}
+.return-request-form legend{float:left;width:100%;font-weight:700;margin-bottom:.75rem;padding:0}
+.return-request-form legend + *{clear:both}
+.return-item{display:flex;align-items:center;gap:.75rem;padding:.6rem 0;border-bottom:1px solid var(--line)}
+.return-item:last-child{border-bottom:0}
+.return-item img{width:56px;height:56px;object-fit:cover;border-radius:8px;flex:none}
+.return-item-name{flex:1;min-width:0}
+.return-item.is-done{opacity:.6}
+.return-qty{width:auto;flex:none}
+@media (max-width:575.98px){.btn-block-sm{display:block;width:100%}}
