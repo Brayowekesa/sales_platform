@@ -41,7 +41,7 @@
         <a href="{{ url_for('admin.report_sales_over_time') }}" class="kpi-card">
             <span class="kpi-top"><span class="kpi-label">Sales today</span><span class="kpi-icon is-ok"><i class="fas fa-coins" aria-hidden="true"></i></span></span>
             <span class="kpi-value">{{ today_sales|money }}</span>
-            <span class="kpi-note">all orders except cancelled or refunded</span>
+            <span class="kpi-note">all orders except cancelled or refunded, minus refunds on returns</span>
         </a>
         <a href="{{ url_for('admin.admin_orders', status='Pending') }}" class="kpi-card {{ 'is-alert' if pending_orders_count }}">
             <span class="kpi-top"><span class="kpi-label">Awaiting action</span><span class="kpi-icon is-accent"><i class="fas fa-hourglass-half" aria-hidden="true"></i></span></span>
