@@ -56,6 +56,17 @@ ACTIVITY_NOISE = ('Search performed', 'Logged in', 'Logged in (two-step)', 'Logg
                   'Added to cart', 'Added to wishlist', 'Removed from wishlist', 'Cart updated', 'Cart emptied')
 
 
+def refunds_between(conn, start_utc, end_utc=None):
+    """Refunds paid back on returns between two UTC moments, by the day the refund was recorded.
+
+    A refund comes off sales on the day the money went back (like a till). Orders whose whole status is
+    'Refunded' (or cancelled/failed) are already left out of sales, so their returns aren't counted twice."""
+    cond, vals = not_a_sale_sql('o.status')
+    sql = f"""SELECT r.id, r.updated_at, r.refund_amount FROM return_requests r JOIN orders o ON o.id = r.order_id
+              WHERE r.status = 'refunded' AND r.updated_at >= ? {'AND r.updated_at < ?' if end_utc else ''} AND {cond}"""
+    return conn.execute(sql, (start_utc, *([end_utc] if end_utc else []), *vals)).fetchall()
+
+
 @bp.route('/dashboard')
 @login_required
 @admin_required
@@ -68,6 +79,7 @@ def admin_dashboard():
             f"""SELECT SUM(total_amount) FROM orders WHERE order_date >= ? AND {cond}
                 AND (status = 'Delivered' OR status = 'Paid' OR (payment_method = 'Lipa na M-Pesa' AND transaction_id IS NOT NULL))""",
             (since_30, *vals)).fetchone()[0] or 0
+        total_sales = max(0, total_sales - sum(float(r['refund_amount'] or 0) for r in refunds_between(conn, since_30)))
 
         # Total Users
         total_users_data = conn.execute('SELECT COUNT(id) FROM users').fetchone()
@@ -105,7 +117,7 @@ def admin_dashboard():
                 FROM orders WHERE order_date >= ?""",
             (*NOT_A_SALE, since)).fetchone()
         today_orders = today_row['orders'] or 0
-        today_sales = today_row['sales'] or 0
+        today_sales = max(0, (today_row['sales'] or 0) - sum(float(r['refund_amount'] or 0) for r in refunds_between(conn, since)))
         out_of_stock_count = conn.execute('SELECT COUNT(id) FROM products WHERE stock <= 0').fetchone()[0] or 0
 
 
@@ -321,13 +333,20 @@ def report_sales_over_time():
     labels, data_points = [], []
     total_sales_period = 0
     total_orders_period = 0
+    total_refunds = 0
     try:
         with get_db_connection() as conn:
             cond, vals = not_a_sale_sql()
             rows = conn.execute(
                 f"SELECT order_date, total_amount FROM orders WHERE order_date >= ? AND order_date < ? AND {cond}",
                 (local_day_start_utc(start_date), local_day_start_utc(end_date + timedelta(days=1)), *vals)).fetchall()
+            refunds = refunds_between(conn, local_day_start_utc(start_date), local_day_start_utc(end_date + timedelta(days=1)))
         by_day = {}
+        for row in refunds:                       # money given back on returns comes off that day's sales
+            local = to_local(row['updated_at'])
+            if local:
+                by_day.setdefault(local.date(), [0, 0])[0] -= float(row['refund_amount'] or 0)
+                total_refunds += float(row['refund_amount'] or 0)
         for row in rows:
             local = to_local(row['order_date'])
             if local:
@@ -358,7 +377,8 @@ def report_sales_over_time():
         period_label=f"{start_date:%d %b %Y} – {end_date:%d %b %Y}",
         total_sales_period=total_sales_period,
         total_orders_period=total_orders_period,
-        average_order_value=(total_sales_period / total_orders_period) if total_orders_period > 0 else 0
+        average_order_value=(total_sales_period / total_orders_period) if total_orders_period > 0 else 0,
+        total_refunds=total_refunds,
     )
 
 
@@ -390,6 +410,7 @@ def report_sales_by_product():
     products_sales_data = []
     categories = ['All']  # For category filter dropdown
     variant_sales = {}
+    returned = {}
 
     try:
         with get_db_connection() as conn:
@@ -438,6 +459,25 @@ def report_sales_by_product():
                                         WHERE oi.variant_label IS NOT NULL AND {' AND '.join(conditions)}
                                         GROUP BY oi.product_id, oi.variant_label ORDER BY qty DESC""", tuple(params)).fetchall():
                 variant_sales.setdefault(row['product_id'], []).append(f"{row['variant_label']} × {row['qty']}")
+            # items refunded on returns in this period come off their product's numbers
+            rcond, rvals = not_a_sale_sql('o.status')
+            for row in conn.execute(f'''SELECT oi.product_id, SUM(ri.quantity) AS qty, SUM(ri.quantity * oi.price) AS value
+                                        FROM return_items ri JOIN return_requests r ON r.id = ri.return_id
+                                        JOIN order_items oi ON oi.id = ri.order_item_id JOIN orders o ON o.id = r.order_id
+                                        WHERE r.status = 'refunded' AND r.updated_at >= ? AND r.updated_at < ? AND {rcond}
+                                        GROUP BY oi.product_id''',
+                                    (local_day_start_utc(start_date), local_day_start_utc(end_date + timedelta(days=1)), *rvals)).fetchall():
+                returned[row['product_id']] = (row['qty'] or 0, float(row['value'] or 0))
+            adjusted = []
+            for row in products_sales_data:
+                d = dict(row)
+                qty, value = returned.get(d['product_id'], (0, 0))
+                d['returned_qty'] = qty
+                d['total_quantity_sold'] = max(0, (d['total_quantity_sold'] or 0) - qty)
+                d['total_revenue_generated'] = max(0, float(d['total_revenue_generated'] or 0) - value)
+                adjusted.append(d)
+            key = 'total_quantity_sold' if sort_by == 'quantity' else 'total_revenue_generated'
+            products_sales_data = sorted(adjusted, key=lambda d: -d[key])
 
     except DatabaseError as e:
         current_app.logger.error(f"Database error fetching sales by product report: {e}")
@@ -451,6 +491,7 @@ def report_sales_by_product():
         title='Sales by product',
         sales_data=products_sales_data,
         variant_sales=variant_sales,
+        returned=returned,
         start_date=start_date_str,
         end_date=end_date_str,
         sort_by=sort_by,

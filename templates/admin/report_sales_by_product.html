@@ -57,7 +57,7 @@
                     {% for item in sales_data %}
                     <tr>
                         <td class="col-name"><a href="{{ url_for('admin.admin_edit_product', product_id=item.product_id) }}" class="cell-title">{{ item.product_name }}</a><span class="cell-sub">{{ item.product_category }}</span>{% if variant_sales.get(item.product_id) %}<span class="cell-sub">{{ variant_sales[item.product_id]|join(' · ') }}</span>{% endif %}</td>
-                        <td class="col-num" data-label="Sold">{{ item.total_quantity_sold }}</td>
+                        <td class="col-num" data-label="Sold">{{ item.total_quantity_sold }}{% if item.returned_qty %}<span class="cell-sub" title="Returned and refunded in this period, already taken off">{{ item.returned_qty }} returned</span>{% endif %}</td>
                         <td class="col-money" data-label="Average price">{{ item.average_selling_price|money }}</td>
                         <td class="col-money" data-label="Money taken"><strong>{{ item.total_revenue_generated|money }}</strong></td>
                     </tr>
