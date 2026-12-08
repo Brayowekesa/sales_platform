@@ -544,6 +544,43 @@ def _migration_16_page_views(conn):
     conn.execute('CREATE INDEX IF NOT EXISTS idx_page_views_product ON page_views(product_id, day)')
 
 
+def _migration_17_returns(conn):
+    """Returns requests: the customer picks items, a reason and photos; staff approve, receive and refund."""
+    t = _TYPES[conn.dialect]
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS return_requests (
+        id {t['ID']},
+        order_id INTEGER NOT NULL REFERENCES orders(id),
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        status TEXT NOT NULL DEFAULT 'requested',  -- requested, approved, rejected, received, refunded, replaced
+        reason TEXT NOT NULL,                      -- faulty, damaged, wrong_item, wrong_size, not_as_described, changed_mind
+        details TEXT,
+        wants TEXT NOT NULL DEFAULT 'refund',      -- refund, replace
+        staff_note TEXT,                           -- shown to the customer (pickup/drop-off details, or why it was rejected)
+        refund_amount {t['MONEY']},
+        refund_ref TEXT,                           -- e.g. the M-Pesa code of the refund
+        restocked INTEGER NOT NULL DEFAULT 0,
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP,
+        updated_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS return_items (
+        id {t['ID']},
+        return_id INTEGER NOT NULL REFERENCES return_requests(id) ON DELETE CASCADE,
+        order_item_id INTEGER NOT NULL REFERENCES order_items(id),
+        quantity INTEGER NOT NULL)''')
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS return_photos (
+        id {t['ID']},
+        return_id INTEGER NOT NULL REFERENCES return_requests(id) ON DELETE CASCADE,
+        path TEXT NOT NULL)''')
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS return_events (
+        id {t['ID']},
+        return_id INTEGER NOT NULL REFERENCES return_requests(id) ON DELETE CASCADE,
+        status TEXT NOT NULL,
+        note TEXT,
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_returns_order ON return_requests(order_id)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_returns_status ON return_requests(status)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_return_items_return ON return_items(return_id)')
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -562,6 +599,7 @@ MIGRATIONS = [
     (14, 'abandoned cart reminders', _migration_14_cart_reminders),
     (15, 'invite a friend: invite codes and store credit', _migration_15_invite_friends),
     (16, 'visitor numbers (anonymous page views)', _migration_16_page_views),
+    (17, 'returns requests', _migration_17_returns),
 ]
 
 

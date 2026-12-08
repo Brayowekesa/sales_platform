@@ -1,0 +1,46 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, empty %}
+
+{% block admin_title %}Returns{% endblock %}
+
+{% block admin_content %}
+{% call page_head('Returns', 'Sales', 'Customers ask for returns from their delivered orders. Reply to new ones within 1 working day.') %}
+    <a href="{{ url_for('pages.page_returns') }}" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="fas fa-external-link-alt mr-1" aria-hidden="true"></i> Your returns policy</a>
+{% endcall %}
+
+<div class="filter-bar">
+    <nav class="status-tabs" aria-label="Filter returns">
+        {% for key, label in tabs %}
+        <a href="{{ url_for('admin.admin_returns', status=key) }}" class="status-tab {{ 'active' if tab == key }}" {% if tab == key %}aria-current="page"{% endif %}>{{ label }} <span class="count">{{ tab_counts[key] }}</span></a>
+        {% endfor %}
+    </nav>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        {% if returns %}
+        <div class="table-responsive">
+            <table class="table admin-table table-hover stack-table">
+                <thead><tr><th>Return</th><th>Customer</th><th>Items</th><th>Reason</th><th>Status</th><th class="col-money">Value</th><th class="col-actions"><span class="sr-only">Open</span></th></tr></thead>
+                <tbody>
+                {% for r in returns %}
+                <tr>
+                    <td><a href="{{ url_for('admin.admin_return', return_id=r.id) }}" class="cell-title">#{{ r.id }}</a>
+                        <span class="cell-sub">order #{{ r.order_id }} · {{ r.created_at|localtime }}</span></td>
+                    <td><strong>{{ r.contact_name or r.username }}</strong><span class="cell-sub">{{ r.contact_phone or '' }}</span></td>
+                    <td data-label="Items">{% for i in r['items'] %}{{ i.name }}{% if i.variant_label %} ({{ i.variant_label }}){% endif %} × {{ i.quantity }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+                    <td data-label="Reason">{{ r.reason_label }}<span class="cell-sub">wants {{ r.wants_label|lower }}{% if r.photos %} · <i class="fas fa-camera" aria-hidden="true"></i> {{ r.photos|length }}{% endif %}</span></td>
+                    <td><span class="status-badge {{ r.badge }}">{{ r.label }}</span></td>
+                    <td class="col-money" data-label="Value"><strong>{{ r.value|money }}</strong></td>
+                    <td class="col-actions"><span class="row-actions"><a href="{{ url_for('admin.admin_return', return_id=r.id) }}" class="btn btn-outline-primary" aria-label="Open return #{{ r.id }}">Open</a></span></td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            {% call empty('fa-undo', 'No returns here', 'When a customer asks to return something from a delivered order, it shows up here and you get an alert.') %}{% endcall %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

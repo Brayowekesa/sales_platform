@@ -1,0 +1,143 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head %}
+
+{% block admin_title %}Return #{{ r.id }}{% endblock %}
+
+{% macro action(status, label, btn, icon) -%}
+<button type="button" class="btn {{ btn }} btn-sm return-action" data-status="{{ status }}" data-target="#form-{{ status }}" aria-controls="form-{{ status }}" aria-expanded="false"><i class="fas {{ icon }} mr-1" aria-hidden="true"></i>{{ label }}</button>
+{%- endmacro %}
+
+{% block admin_content %}
+{% call page_head('Return #' ~ r.id, 'Returns', 'For order #' ~ r.order_id ~ ' · asked ' ~ (r.created_at|localtime)) %}
+    <a href="{{ url_for('admin.admin_returns') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> All returns</a>
+    <a href="{{ url_for('admin.admin_order_details', order_id=r.order_id) }}" class="btn btn-outline-primary btn-sm">Open order #{{ r.order_id }}</a>
+{% endcall %}
+
+<div class="row">
+    <div class="col-lg-7">
+        <div class="card">
+            {% call card_head('What the customer says', 'fa-comment-dots') %}<span class="status-badge {{ r.badge }}">{{ r.label }}</span>{% endcall %}
+            <div class="card-body">
+                <dl class="return-facts">
+                    <dt>Reason</dt><dd>{{ r.reason_label }}</dd>
+                    <dt>Wants</dt><dd>{{ r.wants_label }}</dd>
+                    <dt>Customer</dt><dd>{{ r.contact_name or r.username }} · <a href="tel:{{ r.contact_phone }}">{{ r.contact_phone }}</a>{% if others %} <span class="text-muted small">({{ others|length }} other return{{ 's' if others|length != 1 }}: {% for o in others %}<a href="{{ url_for('admin.admin_return', return_id=o.id) }}">#{{ o.id }}</a>{{ ', ' if not loop.last }}{% endfor %})</span>{% endif %}</dd>
+                    <dt>Paid with</dt><dd>{{ r.payment_method or '-' }}</dd>
+                </dl>
+                {% if r.details %}<blockquote class="return-quote">{{ r.details }}</blockquote>{% endif %}
+                <table class="table table-sm mb-0 mt-3">
+                    <thead><tr><th>Item</th><th class="text-right">Qty</th><th class="text-right">Paid</th></tr></thead>
+                    <tbody>
+                    {% for i in r['items'] %}
+                    <tr><td>{{ i.name }}{% if i.variant_label %} <strong>({{ i.variant_label }})</strong>{% endif %}</td><td class="text-right">{{ i.quantity }}</td><td class="text-right">{{ (i.price * i.quantity)|money }}</td></tr>
+                    {% endfor %}
+                    <tr><th colspan="2">Value of returned items</th><th class="text-right">{{ r.value|money }}</th></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card">
+            {% call card_head('Photos from the customer', 'fa-camera') %}<span class="text-muted">{{ r.photos|length }}</span>{% endcall %}
+            <div class="card-body">
+                {% if r.photos %}
+                <div class="return-photos">
+                    {% for pid in r.photos %}<a href="{{ url_for('orders.return_photo', return_id=r.id, photo_id=pid) }}" target="_blank"><img src="{{ url_for('orders.return_photo', return_id=r.id, photo_id=pid) }}" alt="Photo {{ loop.index }} from the customer" loading="lazy"></a>{% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted mb-0">No photos{% if r.reason not in photo_needed %} (not needed for this reason){% endif %}.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card">
+            {% call card_head('What to do', 'fa-tasks') %}{% endcall %}
+            <div class="card-body">
+                {% if not r.next %}
+                    <p class="mb-0"><strong>{{ r.message }}</strong>{% if r.status == 'refunded' %} {{ r.refund_amount|money }}{% if r.refund_ref %} · M-Pesa {{ r.refund_ref }}{% endif %}{% endif %}</p>
+                    {% if r.restocked %}<p class="small text-muted mb-0 mt-2"><i class="fas fa-box mr-1" aria-hidden="true"></i>The items were put back in stock.</p>{% endif %}
+                {% else %}
+                <div class="d-flex flex-wrap mb-3" style="gap:.5rem">
+                    {% if 'approved' in r.next %}{{ action('approved', 'Approve', 'btn-primary', 'fa-check') }}{% endif %}
+                    {% if 'received' in r.next %}{{ action('received', 'Item received', 'btn-primary', 'fa-box-open') }}{% endif %}
+                    {% if 'refunded' in r.next %}{{ action('refunded', 'Refunded', 'btn-success', 'fa-money-bill-wave') }}{% endif %}
+                    {% if 'replaced' in r.next %}{{ action('replaced', 'Replaced', 'btn-outline-success', 'fa-exchange-alt') }}{% endif %}
+                    {% if 'rejected' in r.next %}{{ action('rejected', 'Reject', 'btn-outline-danger', 'fa-times') }}{% endif %}
+                </div>
+
+                {% set post = url_for('admin.admin_return', return_id=r.id) %}
+                <form id="form-approved" method="POST" action="{{ post }}" class="return-form" hidden>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="approved">
+                    <label for="note-approved" class="form-label">How should they send it back?</label>
+                    <textarea id="note-approved" name="note" class="form-control" rows="3" maxlength="1000">{{ 'Our rider will pick it up when delivering in your area - we will call you first.' if r.status == 'requested' }}</textarea>
+                    <small class="form-text text-muted">The customer sees this by email/SMS and on their order page.</small>
+                    <button type="submit" class="btn btn-primary btn-sm mt-2">Approve and tell the customer</button>
+                </form>
+                <form id="form-received" method="POST" action="{{ post }}" class="return-form" hidden>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="received">
+                    <div class="custom-control custom-checkbox mb-2">
+                        <input type="checkbox" class="custom-control-input" id="restock" name="restock" value="1" {{ 'checked' if r.reason in ('changed_mind', 'wrong_size') }}>
+                        <label class="custom-control-label" for="restock">Put the items back in stock (only if they can be sold again)</label>
+                    </div>
+                    <label for="note-received" class="form-label">Note for the customer <span class="text-muted">(optional)</span></label>
+                    <textarea id="note-received" name="note" class="form-control" rows="2" maxlength="1000"></textarea>
+                    <button type="submit" class="btn btn-primary btn-sm mt-2">Mark received</button>
+                </form>
+                <form id="form-refunded" method="POST" action="{{ post }}" class="return-form" hidden>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="refunded">
+                    <div class="form-row">
+                        <div class="col-6"><label for="refund_amount" class="form-label">Amount refunded (KSh)</label>
+                            <input type="number" id="refund_amount" name="refund_amount" class="form-control" min="1" max="{{ r.order_total|int }}" step="1" value="{{ r.value|int }}" required></div>
+                        <div class="col-6"><label for="refund_ref" class="form-label">M-Pesa code <span class="text-muted">(optional)</span></label>
+                            <input type="text" id="refund_ref" name="refund_ref" class="form-control text-uppercase" maxlength="30" placeholder="e.g. SLK4H7X2PQ"></div>
+                    </div>
+                    <small class="form-text text-muted">Send the money first (M-Pesa reversal or B2C/send money), then record it here. Order total was {{ r.order_total|money }}.</small>
+                    <label for="note-refunded" class="form-label mt-2">Note <span class="text-muted">(optional)</span></label>
+                    <textarea id="note-refunded" name="note" class="form-control" rows="2" maxlength="1000"></textarea>
+                    <button type="submit" class="btn btn-success btn-sm mt-2">Record the refund</button>
+                </form>
+                <form id="form-replaced" method="POST" action="{{ post }}" class="return-form" hidden>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="replaced">
+                    <label for="note-replaced" class="form-label">Note for the customer</label>
+                    <textarea id="note-replaced" name="note" class="form-control" rows="2" maxlength="1000" placeholder="e.g. Your new size M will be delivered tomorrow."></textarea>
+                    <button type="submit" class="btn btn-success btn-sm mt-2">Mark replaced</button>
+                </form>
+                <form id="form-rejected" method="POST" action="{{ post }}" class="return-form" hidden>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="rejected">
+                    <label for="note-rejected" class="form-label">Why can't you accept it?</label>
+                    <textarea id="note-rejected" name="note" class="form-control" rows="3" maxlength="1000" required placeholder="e.g. The photos show the item has been used, so we can't take it back."></textarea>
+                    <button type="submit" class="btn btn-danger btn-sm mt-2">Reject and tell the customer</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+        <div class="card">
+            {% call card_head('History', 'fa-history') %}{% endcall %}
+            <div class="card-body">
+                <ol class="return-timeline list-unstyled mb-0">
+                    {% for e in r.events %}
+                    <li><span class="status-badge {{ statuses[e.status][1] }}">{{ statuses[e.status][0] }}</span> <small class="text-muted">{{ e.created_at|localtime }}</small>{% if e.note %}<div class="small">{{ e.note }}</div>{% endif %}</li>
+                    {% endfor %}
+                </ol>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block admin_scripts_extra %}
+<script>
+(function () {
+    var buttons = document.querySelectorAll('.return-action');
+    buttons.forEach(function (b) {
+        b.addEventListener('click', function () {
+            document.querySelectorAll('.return-form').forEach(function (f) { f.hidden = true; });
+            buttons.forEach(function (x) { x.setAttribute('aria-expanded', 'false'); });
+            var f = document.querySelector(b.getAttribute('data-target'));
+            f.hidden = false; b.setAttribute('aria-expanded', 'true');
+            var first = f.querySelector('textarea, input[type=number]'); if (first) first.focus();
+        });
+    });
+})();
+</script>
+{% endblock %}

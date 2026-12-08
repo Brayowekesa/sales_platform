@@ -5,7 +5,7 @@ import hmac
 import re
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user, login_required
-from shop import alerts
+from shop import alerts, returns
 from shop.db import get_db_connection
 from shop.extensions import csrf
 from shop.forms import CheckoutForm
@@ -419,6 +419,8 @@ def order_details(order_id): # Renamed from order_details_user to match your exi
         deal_rows = conn.execute('''SELECT DISTINCT d.* FROM order_items oi JOIN group_deals d ON d.id = oi.deal_id
                                     WHERE oi.order_id = ? AND d.status = 'active' ''', (order_id,)).fetchall()
         open_deal = deal_info(conn, deal_rows[0], current_user.id) if deal_rows else None
+        return_requests = returns.requests_for_order(conn, order_id)
+        return_ok, return_why = returns.can_request(conn, order)
 
     order_dict = dict(order)
     gift_link = None
@@ -430,7 +432,8 @@ def order_details(order_id): # Renamed from order_details_user to match your exi
                            history=history, proofs=proofs, just_placed=request.args.get('placed') == '1',
                            gift_link=gift_link, sms_on=sms_enabled(), open_deal=open_deal,
                            progress=order_progress(order_dict), can_cancel=order_dict['status'] in CANCELLABLE,
-                           cancel_reasons=CANCEL_REASONS, title=f"Order #{order_id}")
+                           cancel_reasons=CANCEL_REASONS, return_requests=return_requests, return_ok=return_ok,
+                           return_why=return_why, title=f"Order #{order_id}")
 
 
 # --- Packing proof (customer side) and the rider's delivery page ---

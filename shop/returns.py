@@ -1,0 +1,205 @@
+"""Returns requests: instead of sorting returns out by phone.
+
+1. On a delivered order (within the return window, default 7 days from delivery) the customer taps
+   "Return an item", picks the items, a reason, refund or replacement, and adds photos.
+2. Staff approve it (with pickup / drop-off details) or reject it (with the reason).
+3. When the item is back, staff mark it received (and can put it back in stock),
+   then refunded (amount + M-Pesa code) or replaced.
+
+The customer gets an email (and SMS, if set up) at every step and can follow it on the order page.
+"""
+from datetime import datetime, timedelta, timezone
+
+from flask import current_app, render_template
+
+from shop.helpers import SITE_NAME, get_shop_settings, public_url
+
+REASONS = [   # code, what the customer sees, photo required
+    ('faulty', "It's faulty or doesn't work", True),
+    ('damaged', 'It arrived damaged', True),
+    ('wrong_item', 'I got the wrong item', True),
+    ('not_as_described', "It's not as shown or described", True),
+    ('wrong_size', "Wrong size or it doesn't fit", False),
+    ('changed_mind', 'I changed my mind', False),
+]
+REASON_LABELS = {code: label for code, label, _ in REASONS}
+PHOTO_NEEDED = {code for code, _, needed in REASONS if needed}
+WANTS = {'refund': 'Refund', 'replace': 'Replacement / exchange'}
+MAX_PHOTOS = 4
+
+STATUS = {   # status: (label, badge class, what the customer is told)
+    'requested': ('Waiting for us', 'is-wait', 'We have your return request and will reply within 1 working day.'),
+    'approved': ('Approved', 'is-work', 'Your return is approved. Please send the item back as described below.'),
+    'rejected': ('Not accepted', 'is-stop', "We can't accept this return. The reason is below."),
+    'received': ('Item received', 'is-move', "We've received the item and are checking it."),
+    'refunded': ('Refunded', 'is-done', "Your refund has been sent."),
+    'replaced': ('Replaced', 'is-done', "Your replacement is on its way."),
+}
+OPEN = ('requested', 'approved', 'received')
+NEXT = {   # what staff can do from each status
+    'requested': ('approved', 'rejected'),
+    'approved': ('received', 'refunded', 'replaced', 'rejected'),
+    'received': ('refunded', 'replaced'),
+}
+
+
+def return_days(settings=None):
+    try:
+        return max(0, int((settings or get_shop_settings()).get('returns_days') or 7))
+    except (TypeError, ValueError):
+        return 7
+
+
+def _parse(ts):
+    if isinstance(ts, datetime):
+        return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
+    try:
+        return datetime.strptime(str(ts)[:19], '%Y-%m-%d %H:%M:%S').replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def delivered_at(conn, order_id):
+    row = conn.execute("SELECT MAX(created_at) FROM order_status_history WHERE order_id = ? AND status = 'Delivered'",
+                       (order_id,)).fetchone()
+    return _parse(row[0]) if row and row[0] else None
+
+
+def returnable_items(conn, order_id):
+    """The order's items with how many can still be returned (not already in a request that wasn't rejected)."""
+    rows = conn.execute('''SELECT oi.id, oi.quantity, oi.price, oi.variant_label, p.name, p.image,
+                                  COALESCE((SELECT SUM(ri.quantity) FROM return_items ri
+                                            JOIN return_requests r ON r.id = ri.return_id
+                                            WHERE ri.order_item_id = oi.id AND r.status != 'rejected'), 0) AS returned
+                           FROM order_items oi JOIN products p ON p.id = oi.product_id
+                           WHERE oi.order_id = ? ORDER BY oi.id''', (order_id,)).fetchall()
+    return [{**dict(r), 'left': max(0, r['quantity'] - r['returned'])} for r in rows]
+
+
+def can_request(conn, order, now=None):
+    """(True, deadline) or (False, why not / None when it's simply not delivered yet)."""
+    if order['status'] != 'Delivered':
+        return False, None
+    if conn.execute(f"SELECT 1 FROM return_requests WHERE order_id = ? AND status IN ({', '.join('?' for _ in OPEN)})",
+                    (order['id'], *OPEN)).fetchone():
+        return False, 'You already have a return in progress for this order.'
+    got = delivered_at(conn, order['id'])
+    deadline = (got or datetime.now(timezone.utc)) + timedelta(days=return_days())
+    if (now or datetime.now(timezone.utc)) > deadline:
+        return False, f'The {return_days()}-day return window for this order has ended. Contact us if something is wrong.'
+    if not any(i['left'] for i in returnable_items(conn, order['id'])):
+        return False, 'Everything in this order has already been returned.'
+    return True, deadline
+
+
+def requests_for_order(conn, order_id):
+    out = []
+    for r in conn.execute('SELECT * FROM return_requests WHERE order_id = ? ORDER BY id DESC', (order_id,)).fetchall():
+        out.append(full(conn, r['id']))
+    return out
+
+
+def full(conn, return_id):
+    r = conn.execute('''SELECT r.*, o.contact_name, o.contact_phone, o.total_amount AS order_total, o.payment_method,
+                               u.username, u.email
+                        FROM return_requests r JOIN orders o ON o.id = r.order_id JOIN users u ON u.id = r.user_id
+                        WHERE r.id = ?''', (return_id,)).fetchone()
+    if not r:
+        return None
+    items = conn.execute('''SELECT ri.quantity, oi.id AS order_item_id, oi.price, oi.variant_label, oi.product_id, oi.variant_id,
+                                   p.name, p.image
+                            FROM return_items ri JOIN order_items oi ON oi.id = ri.order_item_id
+                            JOIN products p ON p.id = oi.product_id WHERE ri.return_id = ? ORDER BY ri.id''', (return_id,)).fetchall()
+    d = dict(r)
+    d['items'] = [dict(i) for i in items]
+    d['value'] = sum(i['price'] * i['quantity'] for i in items)
+    d['photos'] = [p['id'] for p in conn.execute('SELECT id FROM return_photos WHERE return_id = ? ORDER BY id', (return_id,)).fetchall()]
+    d['events'] = conn.execute('SELECT status, note, created_at FROM return_events WHERE return_id = ? ORDER BY id',
+                               (return_id,)).fetchall()
+    d['reason_label'] = REASON_LABELS.get(d['reason'], d['reason'])
+    d['wants_label'] = WANTS.get(d['wants'], d['wants'])
+    d['label'], d['badge'], d['message'] = STATUS.get(d['status'], (d['status'], 'is-none', ''))
+    d['next'] = NEXT.get(d['status'], ())
+    return d
+
+
+def add_event(conn, return_id, status, note=None):
+    conn.execute('INSERT INTO return_events (return_id, status, note) VALUES (?, ?, ?)', (return_id, status, note))
+
+
+def create(conn, order, user_id, picked, reason, wants, details):
+    """picked: {order_item_id: quantity}. Returns the new request's id."""
+    cur = conn.execute('INSERT INTO return_requests (order_id, user_id, reason, wants, details) VALUES (?, ?, ?, ?, ?)',
+                       (order['id'], user_id, reason, wants, details or None))
+    rid = cur.lastrowid
+    conn.executemany('INSERT INTO return_items (return_id, order_item_id, quantity) VALUES (?, ?, ?)',
+                     [(rid, item_id, qty) for item_id, qty in picked.items()])
+    add_event(conn, rid, 'requested', REASON_LABELS.get(reason))
+    return rid
+
+
+def change_status(conn, return_id, new, note=None, refund_amount=None, refund_ref=None, restock=False):
+    """Staff move a return on. Returns an error message, or None when done."""
+    r = full(conn, return_id)
+    if not r:
+        return 'Return not found.'
+    if new not in r['next']:
+        return f"A return that is '{r['label']}' can't be marked '{STATUS[new][0]}'."
+    if new == 'rejected' and not note:
+        return 'Write the reason, so the customer knows why.'
+    fields, values = ['status = ?', 'updated_at = CURRENT_TIMESTAMP'], [new]
+    if note is not None:
+        fields.append('staff_note = ?'); values.append(note)
+    if new == 'refunded':
+        if refund_amount is None or refund_amount <= 0:
+            return 'Enter the amount refunded.'
+        if refund_amount > (r['order_total'] or 0):
+            return f"The refund can't be more than the order total ({r['order_total']:,.0f})."
+        fields += ['refund_amount = ?', 'refund_ref = ?']; values += [refund_amount, refund_ref or None]
+    # only one update wins if two staff press at once
+    cur = conn.execute(f"UPDATE return_requests SET {', '.join(fields)} WHERE id = ? AND status = ?",
+                       (*values, return_id, r['status']))
+    if cur.rowcount == 0:
+        return 'Someone else just updated this return. Please check it again.'
+    if restock and new == 'received' and not r['restocked']:
+        from shop.variants import put_back_stock
+        for i in r['items']:
+            put_back_stock(conn, i['product_id'], i['variant_id'], i['quantity'])
+        conn.execute('UPDATE return_requests SET restocked = 1 WHERE id = ?', (return_id,))
+    event_note = note
+    if new == 'refunded':
+        event_note = f"KSh {refund_amount:,.0f}" + (f' (M-Pesa {refund_ref})' if refund_ref else '') + (f' - {note}' if note else '')
+    add_event(conn, return_id, new, event_note)
+    return None
+
+
+def counts(conn):
+    return {r['status']: r['n'] for r in conn.execute('SELECT status, COUNT(*) AS n FROM return_requests GROUP BY status').fetchall()}
+
+
+# ---------------------------------------------------------------- telling the customer
+def notify_customer(return_id):
+    """Email (and SMS, if set up) the customer about their return. Never raises."""
+    from flask_mail import Message
+    from shop.db import get_db_connection
+    from shop.extensions import mail
+    from shop.notifications import mail_configured, send_sms
+    try:
+        with get_db_connection() as conn:
+            r = full(conn, return_id)
+        if not r:
+            return
+        headline = f"Return for order #{r['order_id']}: {r['label'].lower()}"
+        order_url = public_url('orders.order_details', order_id=r['order_id']) + '#returns'
+        ctx = dict(r=r, headline=headline, order_url=order_url, shop=get_shop_settings())
+        if mail_configured() and r.get('email'):
+            mail.send(Message(f'{headline} - {SITE_NAME}', recipients=[r['email']],
+                              body=render_template('emails/return_update.txt', **ctx),
+                              html=render_template('emails/return_update.html', **ctx),
+                              sender=current_app.config['MAIL_DEFAULT_SENDER']))
+        sms = f"{SITE_NAME}: {headline}. {r['message']}"
+        if r['staff_note'] and r['status'] in ('approved', 'rejected'):
+            sms += f" {r['staff_note']}"
+        send_sms(r['contact_phone'], sms + f' {order_url}')
+    except Exception as e:
+        current_app.logger.error(f'Return notification #{return_id} failed: {e}', exc_info=True)
