@@ -31,6 +31,8 @@ def app(tmp_path):
         'MAIL_USERNAME': 'shop@test', 'MAIL_PASSWORD': 'x', 'MAIL_DEFAULT_SENDER': 'shop@test', 'MAIL_SUPPRESS_SEND': True,
         # online M-Pesa "set up" (the real Safaricom calls are replaced in the tests that use them)
         'MPESA_CONSUMER_KEY': 'test-key', 'MPESA_CONSUMER_SECRET': 'test-secret', 'MPESA_PASSKEY': 'test-passkey',
+        # visitor numbers off (one insert per page slows every test); test_visitor_stats turns them on
+        'VISITOR_STATS': False,
         'MPESA_BUSINESS_SHORT_CODE': '174379', 'MPESA_CALLBACK_URL': 'https://shop.example.co.ke/mpesa_callback',
     })
     seed(app)

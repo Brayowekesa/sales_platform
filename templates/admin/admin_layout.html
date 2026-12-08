@@ -39,6 +39,7 @@
                         <i class="fas fa-chart-line mr-2" aria-hidden="true"></i><span class="nav-text">Reports</span>
                     </a>
                     <ul class="collapse list-unstyled {{ 'show' if request.endpoint.startswith('admin.report_') else '' }}" id="reportsSubmenu">
+                        <li><a href="{{ url_for('admin.report_visitors') }}" class="{{ 'is-current' if request.endpoint == 'admin.report_visitors' }}">Visitors</a></li>
                         <li><a href="{{ url_for('admin.report_sales_over_time') }}" class="{{ 'is-current' if request.endpoint == 'admin.report_sales_over_time' }}">Sales over time</a></li>
                         <li><a href="{{ url_for('admin.report_sales_by_product') }}" class="{{ 'is-current' if request.endpoint == 'admin.report_sales_by_product' }}">Sales by product</a></li>
                         <li><a href="{{ url_for('admin.report_low_stock') }}" class="{{ 'is-current' if request.endpoint == 'admin.report_low_stock' }}">Low stock</a></li>

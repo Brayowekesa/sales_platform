@@ -397,3 +397,12 @@ tr.is-clickable{cursor:pointer}
 .promo-code-tag{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;color:var(--navy,#0b2545)}
 .promo-code-input{text-transform:uppercase;letter-spacing:.04em}
 .promo-code-input::placeholder{text-transform:none;letter-spacing:0}
+
+/* Visitors report: funnel and sources bars */
+.funnel li,.source-list li{display:grid;grid-template-columns:minmax(120px,38%) 1fr auto;align-items:center;gap:.75rem;padding:.45rem 0}
+.funnel-label,.source-name{font-size:.9rem;color:var(--ink,#0b2545);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.funnel-bar{display:block;height:12px;background:#eef3f8;border-radius:6px;overflow:hidden}
+.funnel-bar>span{display:block;height:100%;background:#1d8fd6;border-radius:6px}
+.funnel li:last-child .funnel-bar>span{background:#f97316}
+.funnel-num{font-weight:700;font-variant-numeric:tabular-nums;min-width:4.5rem;text-align:right}
+.funnel-num small{font-weight:500;color:#5b6b82;margin-left:.25rem}

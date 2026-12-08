@@ -362,6 +362,22 @@ def report_sales_over_time():
     )
 
 
+@bp.route('/reports/visitors', methods=['GET'])
+@login_required
+@admin_required
+def report_visitors():
+    """Visits, where people come from, what they look at and how many order (see shop/analytics.py)."""
+    from shop.analytics import visitor_report
+    start_date, end_date = report_range()
+    with get_db_connection() as conn:
+        report = visitor_report(conn, start_date, end_date)
+    return render_template('admin/report_visitors.html', title='Visitors', r=report,
+                           start_date=start_date.isoformat(), end_date=end_date.isoformat(),
+                           days=(end_date - start_date).days + 1,
+                           quick_starts={n: (end_date - timedelta(days=n - 1)).isoformat() for n in (7, 30, 90)},
+                           period_label=f"{start_date:%d %b %Y} – {end_date:%d %b %Y}")
+
+
 @bp.route('/reports/sales-by-product', methods=['GET'])
 @login_required
 @admin_required

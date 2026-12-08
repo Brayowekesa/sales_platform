@@ -528,6 +528,22 @@ def _migration_15_invite_friends(conn):
     conn.execute('CREATE INDEX IF NOT EXISTS idx_credits_user ON credits(user_id)')
 
 
+def _migration_16_page_views(conn):
+    """Visitor numbers: one row per page view, with no personal data (see shop/analytics.py)."""
+    t = _TYPES[conn.dialect]
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS page_views (
+        id {t['ID']},
+        day TEXT NOT NULL,                         -- Nairobi date, 'YYYY-MM-DD'
+        visitor TEXT NOT NULL,                     -- anonymous, changes every day (not reversible to an IP)
+        kind TEXT NOT NULL,                        -- 'home', 'category', 'product', 'search', 'cart', 'checkout', 'deals', 'page'
+        product_id INTEGER,
+        source TEXT,                               -- where they came from (Instagram, Google...), when known
+        device TEXT,                               -- 'phone' or 'computer'
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_page_views_day ON page_views(day, kind)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_page_views_product ON page_views(product_id, day)')
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -545,6 +561,7 @@ MIGRATIONS = [
     (13, 'promo codes', _migration_13_promo_codes),
     (14, 'abandoned cart reminders', _migration_14_cart_reminders),
     (15, 'invite a friend: invite codes and store credit', _migration_15_invite_friends),
+    (16, 'visitor numbers (anonymous page views)', _migration_16_page_views),
 ]
 
 
