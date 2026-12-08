@@ -77,6 +77,41 @@
             </div>
 
             <div class="col-lg-8">
+                {# ---------- Saved addresses: one tap fills the details below ---------- #}
+                {% if saved_addresses %}
+                <section class="checkout-step saved-addresses" id="saved-addresses">
+                    <div class="d-flex align-items-baseline justify-content-between">
+                        <h2 class="checkout-step-title">Deliver to</h2>
+                        <a class="small" href="{{ url_for('account.addresses') }}">Manage</a>
+                    </div>
+                    <div class="saved-address-list" role="radiogroup" aria-label="Saved addresses">
+                        {% for a in saved_addresses %}
+                        <label class="option-card saved-address-card" for="saved-{{ a.id }}">
+                            <input type="radio" id="saved-{{ a.id }}" name="saved_address_id" value="{{ a.id }}"
+                                   data-label="{{ a.label }}" data-name="{{ a.contact_name }}" data-phone="{{ a.contact_phone }}"
+                                   data-zone="{{ a.delivery_zone_id if a.zone_active and a.zone_kind == 'delivery' else '' }}"
+                                   data-address="{{ a.address }}" data-landmark="{{ a.landmark or '' }}"
+                                   data-location="{{ '%.6f,%.6f'|format(a.lat, a.lng) if a.lat is not none and a.lng is not none else '' }}"
+                                   data-gift="{{ 1 if a.is_gift else 0 }}"
+                                   {% if chosen_address_id == a.id|string %}checked{% endif %}>
+                            <span class="option-icon {{ 'is-pickup' if a.is_gift }}"><i class="fas {{ 'fa-gift' if a.is_gift else ('fa-briefcase' if a.label == 'Office' else 'fa-home') }}" aria-hidden="true"></i></span>
+                            <span class="option-text">
+                                <strong>{{ a.label }}{% if a.is_default %} <span class="badge badge-light saved-default">Default</span>{% endif %}</strong>
+                                <small>{{ a.contact_name }} · {{ a.contact_phone }}</small>
+                                <small class="saved-address-line">{{ a.address }}{% if a.zone_name %} · {{ a.zone_name }}{% endif %}</small>
+                                {% if not (a.zone_active and a.zone_kind == 'delivery') %}<small class="text-danger">Choose a delivery area below - this one is not available now.</small>{% endif %}
+                            </span>
+                        </label>
+                        {% endfor %}
+                        <label class="option-card saved-address-card" for="saved-new">
+                            <input type="radio" id="saved-new" name="saved_address_id" value="" {% if not chosen_address_id %}checked{% endif %}>
+                            <span class="option-icon"><i class="fas fa-plus" aria-hidden="true"></i></span>
+                            <span class="option-text"><strong>A new address</strong><small>Type it below</small></span>
+                        </label>
+                    </div>
+                </section>
+                {% endif %}
+
                 {# ---------- 1. Contact ---------- #}
                 <section class="checkout-step">
                     <h2 class="checkout-step-title"><span class="step-no">1</span> Your details</h2>
@@ -157,6 +192,23 @@
                         <div class="location-row">
                             <button type="button" class="btn btn-location btn-sm" id="use-location"><i class="fas fa-map-marker-alt mr-1"></i> Use my current location</button>
                             <span id="location-status" class="small text-muted">{% if form.location.data %}<i class="fas fa-check-circle text-success"></i> Location added{% else %}Optional - only if you're at the delivery place now{% endif %}</span>
+                        </div>
+                        {# Save it for next time (saved after the order is placed) #}
+                        <div class="save-address-box" id="save-address-box">
+                            <div class="custom-control custom-checkbox">
+                                {{ form.save_address(class="custom-control-input", id="save_address") }}
+                                <label class="custom-control-label" for="save_address">Save this address as</label>
+                            </div>
+                            {{ form.save_label(class="form-control form-control-sm save-label-input" + (" is-invalid" if form.save_label.errors else ""), id="save_label", maxlength="30", list="address-labels", placeholder="Home", autocomplete="off") }}
+                            <datalist id="address-labels">
+                                {% for l in label_suggestions + gift_label_suggestions %}<option value="{{ l }}">{% endfor %}
+                            </datalist>
+                            <div class="save-label-chips">
+                                {% for l in label_suggestions %}<button type="button" class="btn btn-sm btn-outline-secondary js-label" data-label="{{ l }}">{{ l }}</button>{% endfor %}
+                                {% for l in gift_label_suggestions %}<button type="button" class="btn btn-sm btn-outline-secondary js-label gift-only" data-label="{{ l }}" hidden>{{ l }}</button>{% endfor %}
+                            </div>
+                            {% if not can_save_more %}<small class="form-text text-muted">You have 10 saved addresses - saving under a new name needs one deleted first (an existing name is updated).</small>{% endif %}
+                            {{ field_errors(form.save_label) }}
                         </div>
                     </div>
                 </section>
@@ -263,6 +315,40 @@
     }
     box.addEventListener('change', update);
     update();
+})();
+
+// Saved addresses: picking one fills the form (the server checks the address is the customer's own)
+(function () {
+    var picks = document.querySelectorAll('input[name="saved_address_id"]');
+    if (!picks.length) return;
+    var gift = document.getElementById('is_gift');
+    function set(id, value) { var el = document.getElementById(id); if (el) el.value = value; }
+    function fill(r) {
+        var d = r.dataset;
+        if (!r.value) {                                      // "A new address": clear the address fields only
+            set('shipping_address', ''); set('landmark', ''); set('location', ''); set('save_label', '');
+            return;
+        }
+        if (gift && gift.checked !== (d.gift === '1')) { gift.checked = d.gift === '1'; gift.dispatchEvent(new Event('change')); }
+        if (d.gift === '1') { set('recipient_name', d.name); set('recipient_phone', d.phone); }
+        else { set('contact_name', d.name); set('contact_phone', d.phone); }
+        set('shipping_address', d.address); set('landmark', d.landmark); set('location', d.location); set('save_label', d.label);
+        var status = document.getElementById('location-status');
+        if (status && d.location) status.innerHTML = '<i class="fas fa-check-circle text-success"></i> Location saved with this address';
+        var zone = d.zone && document.getElementById('zone-' + d.zone);
+        if (zone) { zone.checked = true; zone.dispatchEvent(new Event('change')); }
+    }
+    picks.forEach(function (r) { r.addEventListener('change', function () { if (r.checked) fill(r); }); });
+})();
+
+// "Save this address as": the Home / Office chips fill the name and tick the box
+(function () {
+    var box = document.getElementById('save_address'), input = document.getElementById('save_label');
+    if (!box || !input) return;
+    document.querySelectorAll('.js-label').forEach(function (b) {
+        b.addEventListener('click', function () { input.value = b.dataset.label; box.checked = true; });
+    });
+    input.addEventListener('input', function () { if (input.value.trim()) box.checked = true; });
 })();
 
 // "Use my current location": stores the phone's GPS position so the rider can open it in Google Maps
