@@ -255,6 +255,10 @@ SHOP_SETTING_FIELDS = [
     ('referral_reward', 'Invite reward (KSh)', 'A friend who joins with an invite link gets this much credit, and so does the person who invited them once the friend\'s first order is delivered. 0 turns invites off. Default 200.'),
     ('referral_min_order', 'Minimum order to use credit (KSh)', 'Credit can be used on orders whose items add up to at least this. Default 1000.'),
     ('cart_reminder_code', 'Promo code in the reminder', 'Optional, e.g. KARIBU10 - mentioned in the reminder to win them back. Only shown while the code is active.'),
+    ('alert_phones', 'Staff phones for order alerts', 'Up to 3 numbers, separated by commas, e.g. 0712 345 678, 0733 000 111. They get an SMS (and WhatsApp, if set up) for each alert.'),
+    ('alert_email', 'Email for order alerts', 'Optional. Gets every alert by email too.'),
+    ('alert_events', 'Send an alert when', ''),
+    ('alert_quiet', 'Quiet hours (no SMS / WhatsApp)', 'Optional, e.g. 22-7 for 10pm to 7am. Alerts still show on admin pages and by email.'),
 ]
 
 

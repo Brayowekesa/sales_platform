@@ -106,6 +106,31 @@ order updates by SMS, gift receivers get their texts, and wishlist alerts go by 
 
 Phone numbers like `0712 345 678` are changed to `+254712345678` before sending.
 
+### Order alerts for staff (optional)
+
+Staff phones, an alert email, which events send an alert and quiet hours are set in
+**Admin → Shop settings → Order alerts to your phone**, with a **Send a test alert** button.
+
+- **Admin pages:** any open admin page shows new orders with a badge, the count in the tab title
+  and a pop-up. Click the bell at the top to also play a sound and show a notification when the tab
+  is in the background. This needs no setup.
+- **SMS:** uses the Africa's Talking settings above.
+- **Email:** uses the email settings above.
+- **WhatsApp:** uses the WhatsApp Business Cloud API from Meta.
+
+| Name | Required? | What it does | Example |
+|---|---|---|---|
+| `WHATSAPP_TOKEN` | For WhatsApp | A permanent access token (Meta Business → System users → generate token with `whatsapp_business_messaging`). | (secret) |
+| `WHATSAPP_PHONE_ID` | For WhatsApp | The *Phone number ID* (not the phone number) from WhatsApp → API setup. | `1234567890` |
+| `WHATSAPP_TEMPLATE` | No | Name of your approved message template. Default `order_alert`. | `order_alert` |
+| `WHATSAPP_TEMPLATE_LANG` | No | The template's language code. Default `en`. | `en` |
+
+WhatsApp only lets a business start a chat with an **approved template**. In WhatsApp Manager,
+create a *Utility* template named `order_alert` whose body is just `{{1}}`. If Meta asks for more
+words, use `Shop alert: {{1}}`. The shop puts the whole alert text into `{{1}}`. Approval usually
+takes minutes. Each staff phone must be a real WhatsApp number. Meta charges per business-started
+chat; utility messages are cheap. SMS alone is enough if you'd rather skip WhatsApp.
+
 ### M-Pesa (Daraja)
 
 **No till yet? That's fine.** "Lipa na M-Pesa" only appears at checkout once all the Daraja details

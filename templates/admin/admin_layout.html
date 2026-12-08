@@ -28,7 +28,7 @@
             <ul class="list-unstyled components">
                 <li class="{{ 'active' if request.endpoint == 'admin.admin_dashboard' else '' }}"><a href="{{ url_for('admin.admin_dashboard') }}" title="Dashboard"><i class="fas fa-tachometer-alt mr-2" aria-hidden="true"></i><span class="nav-text">Dashboard</span></a></li>
                 <li class="{{ 'active' if request.endpoint.startswith('admin.admin_product') else '' }}"><a href="{{ url_for('admin.admin_products') }}" title="Products"><i class="fas fa-box-open mr-2" aria-hidden="true"></i><span class="nav-text">Products</span></a></li>
-                <li class="{{ 'active' if request.endpoint.startswith('admin.admin_order') else '' }}"><a href="{{ url_for('admin.admin_orders') }}" title="Orders"><i class="fas fa-file-invoice mr-2" aria-hidden="true"></i><span class="nav-text">Orders</span></a></li>
+                <li class="{{ 'active' if request.endpoint.startswith('admin.admin_order') else '' }}"><a href="{{ url_for('admin.admin_orders') }}" title="Orders"><i class="fas fa-file-invoice mr-2" aria-hidden="true"></i><span class="nav-text">Orders</span><span class="nav-badge" id="ordersBadge" hidden></span></a></li>
                 <li class="{{ 'active' if request.endpoint.startswith('admin.admin_member') else '' }}"><a href="{{ url_for('admin.admin_members') }}" title="Members"><i class="fas fa-users-cog mr-2" aria-hidden="true"></i><span class="nav-text">Members</span></a></li>
                 <li class="{{ 'active' if request.endpoint in ['admin.admin_delivery', 'admin.admin_edit_delivery'] else '' }}"><a href="{{ url_for('admin.admin_delivery') }}" title="Delivery"><i class="fas fa-truck mr-2" aria-hidden="true"></i><span class="nav-text">Delivery</span></a></li>
                 <li class="{{ 'active' if request.endpoint == 'admin.admin_deals' else '' }}"><a href="{{ url_for('admin.admin_deals') }}" title="Pamoja deals"><i class="fas fa-users mr-2" aria-hidden="true"></i><span class="nav-text">Pamoja deals</span></a></li>
@@ -58,6 +58,7 @@
             <header class="admin-topbar">
                 <button type="button" id="sidebarCollapse" class="btn btn-toggle" title="Show or hide the menu labels" aria-label="Toggle menu"><i class="fas fa-bars" aria-hidden="true"></i></button>
                 <span class="page-title"><span class="brand-dot" aria-hidden="true"></span>{% block page_title %}{{ title or 'Admin' }}{% endblock %}</span>
+                {% if current_user.is_authenticated and current_user.is_admin %}<button type="button" id="orderSound" class="btn btn-outline-secondary btn-sm topbar-bell" data-summary-url="{{ url_for('admin.admin_alerts_summary') }}" aria-pressed="false" aria-label="Sound for new orders" title="Sound for new orders"><i class="fas fa-bell-slash" aria-hidden="true"></i></button>{% endif %}
                 <a href="{{ url_for('store.index') }}" class="btn btn-outline-secondary btn-sm topbar-live" target="_blank" title="Open the shop in a new tab"><i class="fas fa-store" aria-hidden="true"></i><span class="d-none d-md-inline"> Live site</span></a>
                 {% if current_user.is_authenticated and current_user.is_admin %}
                 <div class="dropdown admin-user">
@@ -89,6 +90,7 @@
     <script src="{{ url_for('static', filename='vendor/jquery-3.7.1/jquery.min.js') }}"></script>
     <script src="{{ url_for('static', filename='vendor/bootstrap-4.6.2/js/bootstrap.bundle.min.js') }}"></script>
     <script src="{{ url_for('static', filename='js/main.js') }}"></script> 
+    {% if current_user.is_authenticated and current_user.is_admin %}<script src="{{ url_for('static', filename='js/admin_alerts.js') }}"></script>{% endif %}
     {% block admin_scripts_extra %}{% endblock %}
 <script>
 // Installed app: the window already starts with the shop name, so don't repeat it at the end

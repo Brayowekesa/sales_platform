@@ -11,7 +11,7 @@
     <textarea id="set-{{ key }}" name="{{ key }}" class="form-control" rows="2" maxlength="300" placeholder="{{ defaults.get(key, '') }}">{{ request.form.get(key, saved.get(key, '')) }}</textarea>
     {% else %}
     <input id="set-{{ key }}" name="{{ key }}" class="form-control" maxlength="300"
-           {% if key == 'email' %}type="email"{% elif key in ('map_url','facebook','instagram','tiktok') %}type="url"{% elif key in ('returns_days', 'cart_reminder_hours', 'referral_reward', 'referral_min_order') %}type="number" min="0"{% elif key in ('phone', 'whatsapp') %}type="tel" inputmode="tel"{% else %}type="text"{% endif %}
+           {% if key in ('email', 'alert_email') %}type="email"{% elif key in ('map_url','facebook','instagram','tiktok') %}type="url"{% elif key in ('returns_days', 'cart_reminder_hours', 'referral_reward', 'referral_min_order') %}type="number" min="0"{% elif key in ('phone', 'whatsapp') %}type="tel" inputmode="tel"{% elif key == 'alert_phones' %}type="text" inputmode="tel" autocomplete="off"{% else %}type="text"{% endif %}
            value="{{ request.form.get(key, saved.get(key, '')) }}" placeholder="{{ defaults.get(key, '') }}">
     {% endif %}
     <small class="form-text text-muted">{{ help }}</small>
@@ -86,6 +86,35 @@
             </div>
         </div>
     </div>
+    <div class="card" id="order-alerts" style="max-width:900px">
+        {% call card_head('Order alerts to your phone', 'fa-bell') %}
+            {% for on, name in [(alert_channels.sms, 'SMS'), (alert_channels.whatsapp, 'WhatsApp'), (alert_channels.email, 'Email')] %}<span class="status-badge {{ 'is-done' if on else 'is-none' }} ml-1">{{ name }} {{ 'on' if on else 'off' }}</span>{% endfor %}
+        {% endcall %}
+        <div class="card-body">
+            <p class="text-muted small mb-3">See new orders straight away, without checking the admin area. Any open admin page also plays a sound and shows the new order (turn the sound on with the <i class="fas fa-bell" aria-hidden="true"></i> button at the top).</p>
+            <div class="form-row">
+                <div class="col-md-7">{{ field('alert_phones') }}</div>
+                <div class="col-md-5">{{ field('alert_email') }}</div>
+            </div>
+            <fieldset class="form-group">
+                <legend class="form-label" style="font-size:inherit">Send an alert when</legend>
+                {% set posted = request.form.getlist('alert_event') if request.method == 'POST' else None %}
+                {% for key, label in alert_events %}
+                <div class="custom-control custom-checkbox">
+                    <input type="checkbox" class="custom-control-input" id="alert-{{ key }}" name="alert_event" value="{{ key }}" {{ 'checked' if (key in posted if posted is not none else key in alerts_on) }}>
+                    <label class="custom-control-label" for="alert-{{ key }}">{{ label }}</label>
+                </div>
+                {% endfor %}
+                <small class="form-text text-muted">M-Pesa orders alert when the money arrives, so you don't get one for payments that never happen.</small>
+            </fieldset>
+            <div style="max-width:320px">{{ field('alert_quiet') }}</div>
+            {% if not alert_channels.sms_ready and not alert_channels.whatsapp_ready %}
+            <div class="alert alert-warning small mb-2"><i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i> SMS and WhatsApp aren't set up on the server yet, so phones get nothing for now. SMS uses your Africa's Talking account (AT_USERNAME and AT_API_KEY in .env); WhatsApp needs a WhatsApp Business account (see docs/OPERATIONS.md).</div>
+            {% endif %}
+            <button type="submit" form="test-alert-form" class="btn btn-outline-primary btn-sm"><i class="fas fa-paper-plane mr-1" aria-hidden="true"></i> Send a test alert</button>
+            <small class="text-muted ml-2">Save first if you changed the phones or email.</small>
+        </div>
+    </div>
     <div class="card" id="invites" style="max-width:900px">
         {% call card_head('Invite a friend', 'fa-gift') %}<span class="text-muted">{{ invite_stats.joined }} joined · {{ invite_stats.rewarded }} rewarded · {{ invite_stats.given|money }} given · {{ invite_stats.used|money }} spent</span>{% endcall %}
         <div class="card-body">
@@ -107,10 +136,11 @@
             </div>
         </div>
     </div>
-    {% for key, label, help in fields if key not in ['phone', 'whatsapp', 'email', 'tagline', 'returns_days', 'address', 'hours', 'map_url', 'facebook', 'instagram', 'tiktok', 'cart_reminder_hours', 'cart_reminder_code', 'referral_reward', 'referral_min_order'] %}{{ field(key) }}{% endfor %}
+    {% for key, label, help in fields if key not in ['phone', 'whatsapp', 'email', 'tagline', 'returns_days', 'address', 'hours', 'map_url', 'facebook', 'instagram', 'tiktok', 'cart_reminder_hours', 'cart_reminder_code', 'referral_reward', 'referral_min_order', 'alert_phones', 'alert_email', 'alert_events', 'alert_quiet'] %}{{ field(key) }}{% endfor %}
     <div class="save-bar">
         {{ form.submit(class="btn btn-primary", value="Save settings") }}
         <span class="text-muted small">Changes show on the shop straight away.</span>
     </div>
 </form>
+<form id="test-alert-form" method="POST" action="{{ url_for('admin.admin_test_alert') }}" class="d-none"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form>
 {% endblock %}
