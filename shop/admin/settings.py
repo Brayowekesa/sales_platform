@@ -1,11 +1,11 @@
 """Admin: shop settings and delivery options."""
 import re
-from flask import flash, redirect, render_template, request, url_for
+from flask import flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from shop.db import get_db_connection
 from shop.forms import DeliveryZoneForm, ShopSettingsForm
-from shop.helpers import SHOP_SETTING_DEFAULTS, SHOP_SETTING_FIELDS
-from shop import referrals, reminders
+from shop.helpers import SHOP_SETTING_DEFAULTS, SHOP_SETTING_FIELDS, SITE_NAME, get_shop_settings
+from shop import alerts, referrals, reminders
 from shop.notifications import mail_configured, sms_enabled
 from shop.payments import mpesa_enabled
 from shop.security import admin_required, log_activity
@@ -38,6 +38,18 @@ def admin_settings():
                 with get_db_connection() as conn:
                     if not conn.execute('SELECT 1 FROM promo_codes WHERE code = ?', (value,)).fetchone():
                         errors.append(f'There is no promo code {value}. Create it in Promo codes first, or leave the box empty.')
+            if key == 'alert_phones' and value:
+                numbers = [n.strip() for n in re.split(r'[,;/\n]+', value) if n.strip()]
+                if len(numbers) > alerts.MAX_PHONES or not all(alerts.valid_phone(n) for n in numbers):
+                    errors.append(f'Staff phones: enter up to {alerts.MAX_PHONES} phone numbers separated by commas, e.g. 0712 345 678.')
+                value = ', '.join(numbers)
+            if key == 'alert_email' and value and not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', value):
+                errors.append('Email for order alerts: enter a valid email address.')
+            if key == 'alert_events':
+                picked = [k for k in alerts.EVENT_KEYS if k in request.form.getlist('alert_event')]
+                value = ','.join(picked) or 'none'
+            if key == 'alert_quiet' and value and not alerts.parse_quiet(value):
+                errors.append('Quiet hours: write two hours from 0 to 23, e.g. 22-7 (10pm to 7am), or leave it empty.')
             cleaned[key] = value
         if errors:
             for e in errors:
@@ -56,7 +68,38 @@ def admin_settings():
         invite_stats = referrals.shop_stats(conn)
     return render_template('admin/settings.html', form=form, fields=SHOP_SETTING_FIELDS, saved=saved,
                            defaults=SHOP_SETTING_DEFAULTS, mpesa_on=mpesa_enabled(), title='Shop settings',
-                           reminder_stats=reminder_stats, can_remind=mail_configured() or sms_enabled(), invite_stats=invite_stats)
+                           reminder_stats=reminder_stats, can_remind=mail_configured() or sms_enabled(), invite_stats=invite_stats,
+                           alert_events=alerts.EVENTS, alerts_on=alerts.events_on(saved), alert_channels=alerts.channels())
+
+
+@bp.route('/settings/test-alert', methods=['POST'])
+@login_required
+@admin_required
+def admin_test_alert():
+    settings = get_shop_settings()
+    sent = alerts.deliver(f'Test alert - {SITE_NAME}', f'{SITE_NAME}: this is a test order alert. '
+                          f'If you got it, new orders will reach you here too.', settings, force=True)
+    done = [f"{n} {name}" for name, n in (('SMS', sent['sms']), ('WhatsApp', sent['whatsapp']), ('email', sent['email'])) if n]
+    log_activity('Admin sent a test order alert', user_id=current_user.id, details=', '.join(done) or 'nothing sent')
+    if done:
+        flash(f"Test alert sent: {', '.join(done)}. Check your phone/inbox.", 'success')
+    else:
+        flash('Nothing was sent: add a staff phone or alert email below and save, and make sure SMS, WhatsApp or email '
+              'is set up on the server. The sound on admin pages works without any of these.', 'warning')
+    return redirect(url_for('admin.admin_settings') + '#order-alerts')
+
+
+@bp.route('/alerts/summary')
+@login_required
+@admin_required
+def admin_alerts_summary():
+    """Polled by admin pages every 30 seconds: plays a sound and shows a badge for new orders."""
+    with get_db_connection() as conn:
+        data = alerts.admin_summary(conn)
+    data['orders_url'] = url_for('admin.admin_orders')
+    resp = jsonify(data)
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
 
 
 def _zone_values(form):

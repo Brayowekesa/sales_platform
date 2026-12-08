@@ -5,6 +5,7 @@ import hmac
 import re
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user, login_required
+from shop import alerts
 from shop.db import get_db_connection
 from shop.extensions import csrf
 from shop.forms import CheckoutForm
@@ -243,6 +244,7 @@ def checkout():
             log_activity("Order placed", user_id=current_user.id, details=f"Order ID: {order_id}, Total: {total_amount}, Payment: {payment_method}"
                          + (f", Code: {promo['code']} (-{discount})" if promo else ''))
             notify_order_event(order_id, 'placed')
+            alerts.order_event(order_id, 'new_order')
             return redirect(url_for('orders.order_details', order_id=order_id, placed=1))
 
         except CheckoutError as ce: # Problem the customer can fix (stock, phone number, M-Pesa refused)
@@ -334,6 +336,7 @@ def mpesa_callback():
                 record_order_status(conn, order['id'], 'Paid', f"M-Pesa receipt {meta.get('MpesaReceiptNumber') or ''}".strip())
                 conn.commit()
                 notify_order_event(order['id'], 'status')
+                alerts.order_event(order['id'], 'paid')
                 log_activity("M-Pesa payment successful", user_id=order['user_id'], details=f"Order ID: {order['id']}, Receipt: {meta.get('MpesaReceiptNumber')}, Amount: {paid_amount}")
                 # TODO: Send order confirmation email to user
             else:
@@ -557,6 +560,7 @@ def cancel_order(order_id):
         conn.commit()
     log_activity('Customer cancelled order', user_id=current_user.id, details=f'Order ID: {order_id}, reason: {reason}')
     notify_order_event(order_id, 'status')
+    alerts.order_event(order_id, 'cancelled')
     flash('Your order has been cancelled. Nothing more to pay.', 'success')
     return redirect(url_for('orders.order_details', order_id=order_id))
 
