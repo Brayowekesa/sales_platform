@@ -278,7 +278,8 @@ except restoring a backup.
 | `db_YYYY-MM-DD_HHMM.dump` | The whole PostgreSQL database (`pg_dump`, custom format): customers, orders, products, settings, logs. |
 | `uploads_YYYY-MM-DD_HHMM.tar.gz` | `static/uploads` (product and promotion photos, plus resized copies) **and** `private_uploads` (packing-proof photos/videos). |
 
-Backups older than 14 days are deleted. Backups contain customer data: keep them private.
+Each run also checks the files can be read back (`pg_restore --list`, `gzip -t`). Backups older
+than 14 days (`BACKUP_KEEP_DAYS`) are deleted. Backups contain customer data: keep them private.
 
 ### Nightly backups
 
@@ -287,6 +288,19 @@ Add to `crontab -e`:
 ```
 15 2 * * * cd /opt/shop && sh deploy/backup.sh >> backups/backup.log 2>&1
 ```
+
+**How you find out:**
+
+- **Admin dashboard:** shows a banner when the last backup failed, when there has been no good backup
+  for 36 hours, or when backups are only kept on the server. When all is well it shows one line:
+  "Last backup ... · copied off the server".
+- **Text/WhatsApp/email:** a failed backup is sent to the staff phones and email in
+  **Admin > Shop settings > Order alerts** (quiet hours apply to texts; the email always goes).
+- **When the backup does not run at all** (cron stopped, server off), the shop can't tell you. Use a
+  free "dead man's switch": make a check at [healthchecks.io](https://healthchecks.io) (period 1 day,
+  grace 2 hours, add your email/SMS/WhatsApp/Telegram there) and put its ping URL in `.env`:
+  `BACKUP_PING_URL=https://hc-ping.com/...`. The script pings it after every good backup and
+  reports failures to it, so healthchecks.io warns you if a night is missed.
 
 ### Ending Pamoja deals on time
 
@@ -313,33 +327,43 @@ Set `PUBLIC_URL` (e.g. `https://esa-shop.co.ke`) so the links in reminders point
 `backup.sh` sets `umask 077`, so the `backups/` folder (mode 700) and every file in it can only be
 read by the user who runs the script.
 
-**Keep an encrypted copy off the server.** If the server is lost, backups on it are lost too. The
-files hold customer names, phone numbers and addresses, so **encrypt them before they leave the
-server** - cloud storage accounts get hacked or shared by mistake.
+### Copy off the server (encrypted)
 
-With [age](https://age-encryption.org) (`sudo apt install age`): make a key pair once **on your own
-computer** (not the server), keep `shop-backup.key` safe offline (password manager / USB stick),
-and copy only the public key (`age1...`) to the server:
+If the server is lost, backups on it are lost too, so `backup.sh` can **encrypt** each backup and copy
+it to cloud storage every night. The files hold customer names, phone numbers and addresses, so they
+are encrypted **before** they leave the server: cloud accounts get hacked or shared by mistake.
 
-```bash
-age-keygen -o shop-backup.key            # on your computer; prints "Public key: age1..."
-```
+One-time setup:
 
-Then, on the server, encrypt and upload each night (e.g. with [rclone](https://rclone.org)):
+1. **Make a key pair on your own computer** (not the server) with [age](https://age-encryption.org):
+   ```bash
+   age-keygen -o shop-backup.key            # prints "Public key: age1..."
+   ```
+   Keep `shop-backup.key` safe **offline** (password manager, USB stick). Without it the backups
+   can't be opened. Never put it on the server or in the same cloud account as the backups.
+2. **On the server**, install the tools: `sudo apt install age rclone`.
+3. **Set up cloud storage** with `rclone config` (as the user that runs cron). Backblaze B2 (10 GB
+   free), Google Drive, Dropbox or any S3-compatible storage all work. Call the remote e.g. `offsite`
+   and test it with `rclone lsd offsite:`. For S3/B2, give the key permission to write and delete
+   in that one bucket only.
+4. **Add to `.env`:**
+   ```
+   BACKUP_AGE_RECIPIENT=age1...            # the PUBLIC key from step 1
+   BACKUP_RCLONE_REMOTE=offsite:shop-backups
+   BACKUP_REMOTE_KEEP_DAYS=60              # optional, how long copies are kept off the server
+   ```
+5. Run `sh deploy/backup.sh` once and check the last line of the output says "encrypted copy sent".
+   The dashboard then shows "copied off the server".
 
-```bash
-for f in backups/db_*.dump backups/uploads_*.tar.gz; do
-  [ -e "$f.age" ] || age -r age1YOURPUBLICKEY... -o "$f.age" "$f"
-done
-rclone copy backups/ offsite:shop-backups --include '*.age'
-```
+Each night the script encrypts the new files (`.age`), uploads them (plus any from earlier nights
+that did not get there), checks the upload, and deletes copies older than 60 days from the cloud.
+If any step fails, you are told (see above). If only one of the two settings is filled in, the backup
+is reported as failed, so a half-finished setup doesn't go unnoticed.
 
-To restore, download the `.age` file and decrypt it on a machine that has the key:
-`age -d -i shop-backup.key -o db_2026-01-31_0215.dump db_2026-01-31_0215.dump.age`.
-
-With gpg instead: `gpg --encrypt --recipient you@example.com backups/db_2026-01-31_0215.dump`
-(public key imported on the server, private key only on your computer); decrypt with `gpg -d`.
-Never keep the decryption key on the same server or in the same cloud account as the backups.
+**To restore from the cloud:** download the files with `rclone copy offsite:shop-backups/db_2026-01-31_0215.dump.age .`
+(or from the storage website), then decrypt them on a machine that has the key:
+`age -d -i shop-backup.key -o db_2026-01-31_0215.dump db_2026-01-31_0215.dump.age`, copy the
+result into `backups/` on the server and use `restore.sh` below.
 
 ### Restore
 
@@ -396,8 +420,33 @@ Then check a few products and orders in the admin panel.
 
 - **Health check:** `GET /healthz` returns `{"status": "ok"}` (HTTP 200) when the shop and its
   database respond, and `{"status": "error"}` (HTTP 503) when the database does not. Docker uses it
-  every 30 seconds (`docker compose ps` shows "healthy"). Point a free uptime checker (UptimeRobot,
-  Better Stack) at `https://YOUR_DOMAIN/healthz`.
+  every 30 seconds (`docker compose ps` shows "healthy").
+- **Uptime alerts from outside (do this before launch).** Only a checker on another computer can
+  tell you the whole server is off. Free with [UptimeRobot](https://uptimerobot.com):
+  1. Sign up, then **Add New Monitor** > type **HTTP(s)**.
+  2. URL `https://YOUR_DOMAIN/healthz`, interval 5 minutes.
+  3. Under alert contacts, add your email and the UptimeRobot phone app (push notifications);
+     SMS and voice calls need a paid plan.
+  4. Optional: also add a **Keyword** monitor on `https://YOUR_DOMAIN/` for the word `ESA`, to catch
+     a page that loads but is broken.
+  It also warns you when the HTTPS certificate is about to expire.
+- **Server checks every 5 minutes** with `deploy/watchdog.sh`. Add to `crontab -e`:
+  ```
+  */5 * * * * cd /opt/shop && sh deploy/watchdog.sh >> backups/watchdog.log 2>&1
+  ```
+  It checks that the `db`, `web` and `caddy` containers are running and healthy, that the shop
+  answers on `https://DOMAIN/healthz`, that at least 10% of the disk is free
+  (`WATCHDOG_DISK_MIN_PERCENT`), and that there is a backup from the last 36 hours
+  (`WATCHDOG_BACKUP_HOURS`). Problems are sent to the staff phones and email in
+  **Admin > Shop settings > Order alerts**: once when they start, every 6 hours while they last, and
+  "everything is working again" when they are fixed. To test it: `docker compose stop caddy`, run
+  `sh deploy/watchdog.sh`, then `docker compose start caddy` and run it again.
+  When the `web` container itself is down it can't send texts, so also make a second
+  [healthchecks.io](https://healthchecks.io) check (period 5 minutes, grace 10 minutes) and set
+  `WATCHDOG_PING_URL=https://hc-ping.com/...` in `.env`: healthchecks.io then warns you about any
+  problem the watchdog finds, and when the watchdog stops reporting at all.
+- **Send a message to staff by hand** (e.g. from your own scripts):
+  `docker compose exec -T web flask --app app send-alert "Subject" "Text"`.
 - **Errors:** set `SENTRY_DSN` to get crash reports by email from [sentry.io](https://sentry.io).
   Otherwise check `docker compose logs web` regularly.
 - **Logs:** errors go to `docker compose logs web`; requests are logged by Caddy

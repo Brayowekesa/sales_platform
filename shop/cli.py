@@ -79,6 +79,31 @@ def send_cart_reminders_command():
     click.echo(f'Sent {send_cart_reminders()} cart reminder(s).')
 
 
+@click.command('backup-report')
+@click.argument('result', type=click.Choice(['ok', 'fail']))
+@click.argument('message', default='')
+@click.option('--offsite', is_flag=True, help='The backup was also copied off the server.')
+@with_appcontext
+def backup_report_command(result, message, offsite):
+    """Record how a backup went (used by deploy/backup.sh). A failure is sent to staff."""
+    from shop.backups import record
+    record(result == 'ok', message, offsite)
+    click.echo(f'Backup result recorded: {result}.')
+
+
+@click.command('send-alert')
+@click.argument('subject')
+@click.argument('text')
+@with_appcontext
+def send_alert_command(subject, text):
+    """Send a message to staff on the order-alert channels (used by deploy/watchdog.sh)."""
+    from shop.alerts import deliver
+    sent = deliver(subject, text, wait=True)
+    click.echo('Sent: ' + ', '.join(f'{k} {v}' for k, v in sent.items()))
+    if not any(sent.values()):
+        raise click.ClickException('Nothing was sent: set alert phones or an alert email in Admin > Shop settings.')
+
+
 # Parents before children, so foreign keys are satisfied while copying
 # (order_items and carts point at group_deals through deal_id and at product_variants through
 # variant_id, so deals and variants come first)
