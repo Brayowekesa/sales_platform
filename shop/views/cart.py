@@ -4,6 +4,7 @@ from flask_login import current_user, login_required
 from shop.db import IntegrityError, get_db_connection
 from shop.deals import apply_deal_prices
 from shop.forms import UpdateCartForm
+from shop.i18n import t
 from shop.recommend import also_like, recently_viewed
 from shop.security import log_activity, same_site_referrer
 from shop.variants import resolve_choice, variant_label
@@ -143,7 +144,7 @@ def add_to_cart(product_id):
                 conn.commit()
         log_activity("Added to cart", user_id=current_user.id,
                      details=f"Product ID: {product_id}, Quantity: {quantity}" + (f", Variant: {variant['label']}" if variant else ''))
-        message = f"{variant['label']} added to cart!" if variant else 'Item added to cart!'
+        message = t('{label} added to cart!', label=variant['label']) if variant else t('Item added to cart!')
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             return jsonify({'success': True, 'message': message, 'count': new_count})
         flash(message, 'success')
@@ -190,13 +191,13 @@ def update_cart_item(line_id):
                     return redirect(url_for('cart.view_cart'))
                 name = f"{line['name']} ({line['variant_label']})" if line['variant_label'] else line['name']
                 if line['problem']:
-                    flash(f"{line['name']}: please choose a size/colour that is on sale. Cart not updated.", 'warning')
+                    flash(t('{name}: please choose a size/colour that is on sale. Cart not updated.', name=line['name']), 'warning')
                     return redirect(url_for('cart.view_cart'))
                 if line['stock'] <= 0:
-                    flash(f"{name} is currently out of stock. Cart not updated.", 'warning')
+                    flash(t('{name} is currently out of stock. Cart not updated.', name=name), 'warning')
                     return redirect(url_for('cart.view_cart'))
                 if line['stock'] < new_quantity:
-                    flash(f"Not enough stock for {name}. Only {line['stock']} available. Cart not updated.", 'warning')
+                    flash(t('Not enough stock for {name}. Only {n} available. Cart not updated.', name=name, n=line['stock']), 'warning')
                     return redirect(url_for('cart.view_cart'))
 
                 conn.execute('UPDATE carts SET quantity = ? WHERE id = ? AND user_id = ?',

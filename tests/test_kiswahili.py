@@ -104,3 +104,16 @@ def test_sign_in_pages_in_kiswahili_with_language_switch(client):
     client.get('/lang/en')
     login = client.get('/login').data.decode()
     assert 'Log in to your account' in login and '<strong lang="en">English</strong>' in login and '/lang/sw?next=/login' in login
+
+
+def test_cart_and_checkout_in_kiswahili(login):
+    jane = login('jane', 'janepass')
+    jane.get('/lang/sw')
+    jane.post('/cart/add/1', data={'quantity': 1})
+    cart = jane.get('/cart').data.decode()
+    assert 'Kikapu chako' in cart and 'Endelea kulipa' in cart and 'Jumla ndogo' in cart
+    assert 'Proceed to checkout' not in cart
+    checkout = jane.get('/checkout').data.decode()
+    assert 'Muhtasari wa oda' in checkout and 'Weka oda' in checkout and 'Lipa ukipokea' in checkout
+    assert 'Jina kamili' in checkout and 'Ungependa kupata oda yako vipi?' in checkout
+    assert 'Place order' not in checkout

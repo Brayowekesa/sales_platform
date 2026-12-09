@@ -1,9 +1,7 @@
 {
   "_note": "Sign-in, register, password reset, email check, account pages (security, two-step login, invites, saved addresses), cart reminders, error pages and the help pages (contact, delivery, returns, honest prices). Also the flash messages from shop/views/auth.py, account.py and addresses.py. Keys are the English text exactly as in the templates and code; values are Kiswahili. Privacy and Terms stay in English for now (legal drafts).",
-
   "Back to shop": "Rudi dukani",
   "{shop} - back to the shop": "{shop} - rudi dukani",
-
   "Log in": "Ingia",
   "Log in to your account": "Ingia kwenye akaunti yako",
   "Username or email": "Jina la mtumiaji au barua pepe",
@@ -21,7 +19,6 @@
   "We'll send a 6-digit code to check it.": "Tutakutumia msimbo wa tarakimu 6 kuithibitisha.",
   "At least 8 characters.": "Angalau herufi 8.",
   "Already have an account?": "Tayari una akaunti?",
-
   "Reset Password": "Badilisha nenosiri",
   "Reset your password": "Badilisha nenosiri lako",
   "Enter your email address and we'll send you a link to reset your password.": "Weka barua pepe yako na tutakutumia kiungo cha kubadilisha nenosiri lako.",
@@ -30,7 +27,6 @@
   "Remember your password?": "Unakumbuka nenosiri lako?",
   "Set New Password": "Weka nenosiri jipya",
   "Set a new password": "Weka nenosiri jipya",
-
   "Verify your email": "Thibitisha barua pepe yako",
   "Verify Email": "Thibitisha barua pepe",
   "Enter the 6-digit code we sent to your email.": "Weka msimbo wa tarakimu 6 tuliokutumia kwa barua pepe.",
@@ -42,7 +38,6 @@
   "or": "au",
   "WhatsApp us": "Tuandikie WhatsApp",
   "Already verified?": "Umeshathibitisha?",
-
   "Cart reminders": "Vikumbusho vya kikapu",
   "Cart reminders are off": "Vikumbusho vya kikapu vimezimwa",
   "We won't remind you about items left in your cart. You'll still get updates about your orders.": "Hatutakukumbusha kuhusu bidhaa zilizobaki kwenye kikapu chako. Bado utapata habari kuhusu oda zako.",
@@ -51,7 +46,6 @@
   "We send at most one reminder a week when you leave items in your cart. Order updates are not affected.": "Tunatuma kikumbusho kimoja tu kwa wiki ukiacha bidhaa kwenye kikapu. Habari za oda haziathiriki.",
   "Stop cart reminders": "Zima vikumbusho vya kikapu",
   "Back to the shop": "Rudi dukani",
-
   "Saved addresses": "Anwani zilizohifadhiwa",
   "Add an address": "Ongeza anwani",
   "Edit address": "Badilisha anwani",
@@ -60,7 +54,7 @@
   "Tick": "Weka tiki kwenye",
   "Save this address": "Hifadhi anwani hii",
   "when you place an order, or add one now.": "unapoagiza, au ongeza moja sasa.",
-  "Default": "Ya kwanza",
+  "Default": "Ya kawaida",
   "Gift": "Zawadi",
   "Its delivery area is no longer available - edit it to choose another.": "Eneo lake la kupelekea halipatikani tena - ibadilishe uchague jingine.",
   "Map pin saved": "Alama ya ramani imehifadhiwa",
@@ -69,14 +63,13 @@
   "Delete": "Futa",
   "You have {n} saved addresses, the most you can keep. Delete one to add another.": "Una anwani {n} zilizohifadhiwa, idadi ya juu kabisa. Futa moja ili uongeze nyingine.",
   "Delete the address \"{label}\"?": "Futa anwani \"{label}\"?",
-
   "Name this address": "Ipe anwani hii jina",
   "e.g. Home": "k.m. Nyumbani",
   "Who receives the order": "Atakayepokea oda",
   "Their phone number": "Nambari yake ya simu",
   "The rider calls this number.": "Mpelekaji atapiga nambari hii.",
   "Delivery area": "Eneo la kupelekea",
-  "Delivery address": "Anwani ya kupelekea",
+  "Delivery address": "Anwani ya kuletewa",
   "Street, building, house no., town": "Barabara, jengo, nambari ya nyumba, mji",
   "Landmark / directions": "Alama ya karibu / maelekezo",
   "(helps the rider find it)": "(humsaidia mpelekaji kuipata)",
@@ -91,7 +84,6 @@
   "Map pin added": "Alama ya ramani imeongezwa",
   "Couldn't get your location - the address and landmark are enough.": "Hatukuweza kupata mahali ulipo - anwani na alama ya karibu zinatosha.",
   "Choose a delivery area": "Chagua eneo la kupelekea",
-
   "Invite friends": "Alika marafiki",
   "Invites are paused right now. You can still use any credit you have at checkout.": "Mialiko imesimamishwa kwa sasa. Bado unaweza kutumia salio lako wakati wa kulipia.",
   "Give {amount}, get {amount}": "Toa {amount}, pata {amount}",
@@ -117,14 +109,12 @@
   "Credit is used automatically at checkout on orders of {amount} or more, for up to half of the items' cost.": "Salio hutumika lenyewe wakati wa kulipia kwenye oda za {amount} au zaidi, hadi nusu ya bei ya bidhaa.",
   "Credit history": "Historia ya salio",
   "Welcome gift from your friend's invite": "Zawadi ya karibu kutoka kwa mwaliko wa rafiki yako",
-
   "Enter your code": "Weka msimbo wako",
   "Two-step login": "Kuingia kwa hatua mbili",
   "Open your authenticator app and enter the 6-digit code for {shop}.": "Fungua programu yako ya uthibitishaji na uweke msimbo wa tarakimu 6 wa {shop}.",
   "Continue": "Endelea",
   "Lost your phone? Enter one of your recovery codes instead (e.g.": "Umepoteza simu yako? Weka mojawapo ya misimbo yako ya dharura badala yake (k.m.",
   "Back to login": "Rudi kuingia",
-
   "Save your recovery codes": "Hifadhi misimbo yako ya dharura",
   "If you lose your phone, these codes are the only way into your account. Each works once.": "Ukipoteza simu yako, misimbo hii ndiyo njia pekee ya kuingia kwenye akaunti yako. Kila mmoja hufanya kazi mara moja.",
   "This is the only time they are shown.": "Huu ndio wakati pekee inaonyeshwa.",
@@ -132,7 +122,6 @@
   "Print": "Chapisha",
   "I've saved them": "Nimeihifadhi",
   "Recovery codes copied": "Misimbo ya dharura imenakiliwa",
-
   "Account security": "Usalama wa akaunti",
   "On": "Imewashwa",
   "Off · recommended": "Imezimwa · inapendekezwa",
@@ -152,7 +141,6 @@
   "Lost your phone, or logged in on someone else's computer? Log out everywhere - you'll need your password (and code) to log in again.": "Umepoteza simu, au uliingia kwenye kompyuta ya mtu mwingine? Toka kila mahali - utahitaji nenosiri lako (na msimbo) kuingia tena.",
   "Log out on all devices, including this one?": "Toka kwenye vifaa vyote, pamoja na hiki?",
   "Log out of all devices": "Toka kwenye vifaa vyote",
-
   "Install an authenticator app": "Weka programu ya uthibitishaji",
   "on your phone if you don't have one:": "kwenye simu yako kama huna:",
   "Google Authenticator, Microsoft Authenticator or Authy (free).": "Google Authenticator, Microsoft Authenticator au Authy (bure).",
@@ -163,7 +151,6 @@
   "Enter the 6-digit code": "Weka msimbo wa tarakimu 6",
   "the app now shows for {shop}:": "ambao programu inaonyesha sasa kwa {shop}:",
   "Turn on": "Washa",
-
   "Page Not Found": "Ukurasa haukupatikana",
   "Error {code}": "Hitilafu {code}",
   "We couldn't find that page": "Hatukupata ukurasa huo",
@@ -182,11 +169,9 @@
   "Our technical team has been notified. Please try again later.": "Timu yetu ya kiufundi imearifiwa. Tafadhali jaribu tena baadaye.",
   "Go to Homepage": "Nenda mwanzo",
   "Refresh Page": "Pakia upya",
-
   "Help pages": "Kurasa za msaada",
   "Privacy policy": "Sera ya faragha",
   "Terms of service": "Masharti ya huduma",
-
   "How to reach {shop}: phone, WhatsApp, email, shop address and opening hours.": "Jinsi ya kuwasiliana na {shop}: simu, WhatsApp, barua pepe, anwani ya duka na saa za kazi.",
   "How to reach {shop}: phone, WhatsApp, email and opening hours.": "Jinsi ya kuwasiliana na {shop}: simu, WhatsApp, barua pepe na saa za kazi.",
   "We're happy to help with orders, delivery and product questions.": "Tunafurahi kukusaidia kuhusu oda, usafirishaji na maswali kuhusu bidhaa.",
@@ -208,7 +193,6 @@
   "My orders": "Oda zangu",
   "You'll find it in your confirmation email and under": "Utaipata kwenye barua pepe ya uthibitisho na chini ya",
   "after logging in.": "baada ya kuingia.",
-
   "Delivery across Kenya and pickup from {shop}: areas, fees and delivery times. You see the exact fee before you pay.": "Tunapeleka kote Kenya na unaweza kuchukua kutoka {shop}: maeneo, ada na muda wa kufika. Unaona ada kamili kabla ya kulipa.",
   "Choose delivery to your door or pick up from us. You'll see the exact fee at checkout before you pay.": "Chagua tukuletee mlangoni au uchukue kwetu. Utaona ada kamili wakati wa kulipia, kabla ya kulipa.",
   "Free": "Bure",
@@ -222,8 +206,7 @@
   "when you order, or choose": "unapoagiza, au chagua",
   "and pay the rider (cash or M-Pesa) when your order arrives. Please check your items before paying.": "na umlipe mpelekaji (pesa taslimu au M-Pesa) oda yako ikifika. Tafadhali kagua bidhaa zako kabla ya kulipa.",
   "Something wrong with your delivery? See our": "Kuna tatizo na mzigo wako? Angalia",
-  "returns policy": "sera yetu ya kurudisha bidhaa",
-
+  "returns policy": "sera ya kurudisha bidhaa",
   "Returns and refunds at {shop}: return within {days} days, how to send an item back and when you get your money.": "Kurudisha bidhaa na kurejeshewa pesa {shop}: rudisha ndani ya siku {days}, jinsi ya kurudisha bidhaa na lini utapata pesa zako.",
   "Not happy with something you bought? You can return most items within": "Hujaridhika na ulichonunua? Unaweza kurudisha bidhaa nyingi ndani ya",
   "{days} days": "siku {days}",
@@ -250,7 +233,6 @@
   "Once we've checked the item, we refund you to": "Tukishakagua bidhaa, tunakurudishia pesa kwa",
   "(usually within 3 working days) or replace it.": "(kwa kawaida ndani ya siku 3 za kazi) au tunaibadilisha.",
   "If you changed your mind, the delivery fee isn't refunded and you may need to cover the return trip.": "Ukibadilisha nia, ada ya usafirishaji hairudishwi na huenda ukalipia safari ya kuirudisha.",
-
   "Every discount at {shop} is real: we only show a \"was\" price after the item really sold at it, and sales can't run forever.": "Kila punguzo {shop} ni la kweli: tunaonyesha bei ya \"awali\" tu kama bidhaa iliuzwa kweli kwa bei hiyo, na ofa haziwezi kudumu milele.",
   "Every discount you see on {shop} is real. Our shop checks it automatically.": "Kila punguzo unaloona {shop} ni la kweli. Duka letu hulikagua lenyewe.",
   "The old price was real.": "Bei ya awali ilikuwa ya kweli.",
@@ -262,12 +244,10 @@
   "Wait for a better price.": "Subiri bei bora.",
   "Add an item to your wishlist and we'll tell you when its price drops or it's back in stock.": "Ongeza bidhaa kwenye orodha yako ya matamanio nasi tutakuambia bei yake ikishuka au ikirudi dukani.",
   "Many sites show inflated \"was\" prices to make discounts look bigger. We don't, and you can check.": "Tovuti nyingi huonyesha bei za \"awali\" zilizopandishwa ili punguzo lionekane kubwa. Sisi hatufanyi hivyo, na unaweza kukagua.",
-
   "Register": "Jisajili",
   "Login": "Ingia",
   "Please log in to access this page.": "Tafadhali ingia ili kufungua ukurasa huu.",
   "That page was open for a while, so for your safety please try again.": "Ukurasa huo ulikaa wazi kwa muda, kwa hivyo kwa usalama wako tafadhali jaribu tena.",
-
   "Too many sign-ups from your network. Please try again later.": "Usajili mwingi mno kutoka kwa mtandao wako. Tafadhali jaribu tena baadaye.",
   "This app is configured for approved email addresses only. Please use the registered administrator email.": "Programu hii inakubali barua pepe zilizoidhinishwa tu. Tafadhali tumia barua pepe ya msimamizi iliyosajiliwa.",
   "This username is already taken. Please choose another.": "Jina hili la mtumiaji limeshachukuliwa. Tafadhali chagua jingine.",
@@ -301,7 +281,6 @@
   "That reset link is invalid or has expired.": "Kiungo hicho cha kubadilisha nenosiri si sahihi au kimeisha muda.",
   "That reset link has already been used. Please request a new one.": "Kiungo hicho cha kubadilisha nenosiri kimeshatumika. Tafadhali omba kingine.",
   "Your password has been updated! You are now able to log in.": "Nenosiri lako limebadilishwa! Sasa unaweza kuingia.",
-
   "Please log in again.": "Tafadhali ingia tena.",
   "Too many wrong codes. Please wait 15 minutes and log in again.": "Misimbo mingi isiyo sahihi. Tafadhali subiri dakika 15 kisha uingie tena.",
   "That code is not right. Check your authenticator app and try again.": "Msimbo huo si sahihi. Kagua programu yako ya uthibitishaji ujaribu tena.",
@@ -310,13 +289,11 @@
   "Password or code is not right - two-step login is still on.": "Nenosiri au msimbo si sahihi - kuingia kwa hatua mbili bado kumewashwa.",
   "You have been logged out on all devices. Log in again on this one.": "Umetolewa kwenye vifaa vyote. Ingia tena kwenye hiki.",
   "Your password is not right - your recovery codes were not changed.": "Nenosiri lako si sahihi - misimbo yako ya dharura haijabadilishwa.",
-
   "You can save up to {n} addresses. Delete one you no longer use first.": "Unaweza kuhifadhi hadi anwani {n}. Kwanza futa moja usiyoitumia tena.",
   "Address {label} saved.": "Anwani {label} imehifadhiwa.",
   "Address updated.": "Anwani imebadilishwa.",
   "Address deleted.": "Anwani imefutwa.",
   "Checkout will pick this address first.": "Wakati wa kulipia, anwani hii itachaguliwa kwanza.",
-
   "This field is required.": "Sehemu hii ni lazima ijazwe.",
   "Invalid email address.": "Barua pepe si sahihi.",
   "Use at least 8 characters.": "Tumia angalau herufi 8.",

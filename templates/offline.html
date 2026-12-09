@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ LANG }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>You're offline - {{ SITE_NAME }}</title>
+<title>{{ t('You\'re offline') }} - {{ SITE_NAME }}</title>
 <meta name="theme-color" content="#0b2545">
 {# Self-contained (no network needed): the theme's colours are copied in - navy text on orange, like every buy button #}
 <style>
@@ -24,10 +24,10 @@
 <body>
   <main class="box">
     <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/><path d="M3 3l18 18"/></svg></span>
-    <h1>You're offline</h1>
-    <p>We can't reach {{ SITE_NAME }} right now. Check your data bundles or Wi-Fi, then try again.</p>
-    <button type="button" onclick="location.reload()">Try again</button>
-    <p class="saved">Don't worry: your cart is saved.</p>
+    <h1>{{ t('You\'re offline') }}</h1>
+    <p>{{ t('We can\'t reach {shop} right now. Check your data bundles or Wi-Fi, then try again.', shop=SITE_NAME) }}</p>
+    <button type="button" onclick="location.reload()">{{ t('Try again') }}</button>
+    <p class="saved">{{ t('Don\'t worry: your cart is saved.') }}</p>
   </main>
 </body>
 </html>
