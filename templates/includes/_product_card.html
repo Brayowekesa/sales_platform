@@ -9,43 +9,43 @@
         <a href="{{ url_for('store.product_details', product_id=P.id) }}" class="product-card-image" tabindex="-1" aria-hidden="true">
             <img src="{{ product_img(P.image, 'card') }}" alt="" loading="lazy">
         </a>
-        {% if on_sale %}<span class="product-card-badge" title="Checked discount: it really sold at the old price">-{{ pct }}%</span>{% endif %}
-        {% if not in_stock %}<span class="product-card-soldout">Sold out</span>{% endif %}
+        {% if on_sale %}<span class="product-card-badge" title="{{ t('Checked discount: it really sold at the old price') }}">-{{ pct }}%</span>{% endif %}
+        {% if not in_stock %}<span class="product-card-soldout">{{ t('Sold out') }}</span>{% endif %}
         <form action="{{ url_for('cart.remove_from_wishlist' if in_wishlist else 'cart.add_to_wishlist', product_id=P.id) }}" method="POST" class="product-card-wish">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="wish-btn {% if in_wishlist %}is-wished{% endif %}"
-                    title="{{ 'Remove from wishlist' if in_wishlist else 'Save to wishlist' }}"
-                    aria-label="{{ 'Remove ' ~ P.name ~ ' from wishlist' if in_wishlist else 'Save ' ~ P.name ~ ' to wishlist' }}">
+                    title="{{ t('Remove from wishlist') if in_wishlist else t('Save to wishlist') }}"
+                    aria-label="{{ t('Remove {name} from wishlist', name=P.name) if in_wishlist else t('Save {name} to wishlist', name=P.name) }}">
                 <i class="{{ 'fas' if in_wishlist else 'far' }} fa-heart"></i>
             </button>
         </form>
     </div>
     <div class="product-card-body">
-        {% if P.category %}<span class="product-card-category">{{ P.category }}</span>{% endif %}
+        {% if P.category %}<span class="product-card-category">{{ t(P.category) }}</span>{% endif %}
         <h3 class="product-card-title"><a href="{{ url_for('store.product_details', product_id=P.id) }}">{{ P.name }}</a></h3>
         <div class="product-card-price">
             <span class="price-now {% if on_sale %}is-sale{% endif %}">{{ P.price|money }}</span>
             {% if on_sale %}<span class="price-was">{{ P.original_price|money }}</span>{% endif %}
         </div>
-        {% if in_stock and P.stock <= 5 %}<span class="product-card-stock">Only {{ P.stock }} left</span>{% endif %}
+        {% if in_stock and P.stock <= 5 %}<span class="product-card-stock">{{ t('Only {n} left', n=P.stock) }}</span>{% endif %}
     </div>
     <div class="product-card-actions">
         {% if in_stock and P.has_variants %}
         {# sizes/colours: chosen on the product page #}
-        <a href="{{ url_for('store.product_details', product_id=P.id) }}" class="btn btn-cart btn-block" aria-label="Choose options for {{ P.name }}"><i class="fas fa-sliders-h mr-1" aria-hidden="true"></i> Choose options</a>
+        <a href="{{ url_for('store.product_details', product_id=P.id) }}" class="btn btn-cart btn-block" aria-label="{{ t('Choose options for {name}', name=P.name) }}"><i class="fas fa-sliders-h mr-1" aria-hidden="true"></i> {{ t('Choose options') }}</a>
         {% elif in_stock %}
         <form action="{{ url_for('cart.add_to_cart', product_id=P.id) }}" method="POST" class="add-to-cart-form-js">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="quantity" value="1">
             {% if move_from_wishlist %}<input type="hidden" name="from_wishlist" value="1">{% endif %}
-            <button type="submit" class="btn btn-cart btn-block"><i class="fas fa-cart-plus mr-1"></i> {{ 'Move to cart' if move_from_wishlist else 'Add to cart' }}</button>
+            <button type="submit" class="btn btn-cart btn-block"><i class="fas fa-cart-plus mr-1"></i> {{ t('Move to cart') if move_from_wishlist else t('Add to cart') }}</button>
         </form>
         {% elif in_wishlist %}
-        <p class="card-notify"><i class="fas fa-bell" aria-hidden="true"></i> We'll tell you when it's back</p>
+        <p class="card-notify"><i class="fas fa-bell" aria-hidden="true"></i> {{ t('We will tell you when it is back') }}</p>
         {% else %}
         <form action="{{ url_for('cart.add_to_wishlist', product_id=P.id) }}" method="POST">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn btn-soldout btn-block" aria-label="Tell me when {{ P.name }} is back"><i class="far fa-bell mr-1" aria-hidden="true"></i> Notify me</button>
+            <button type="submit" class="btn btn-soldout btn-block" aria-label="{{ t('Tell me when {name} is back', name=P.name) }}"><i class="far fa-bell mr-1" aria-hidden="true"></i> {{ t('Notify me') }}</button>
         </form>
         {% endif %}
     </div>

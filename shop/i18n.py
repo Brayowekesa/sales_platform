@@ -92,6 +92,8 @@ def set_language(code):
 
 def init_app(app):
     app.extensions['i18n'] = load_catalogs()
+    # Globals too, so macros imported without context ({% from ... import ... %}) can translate
+    app.jinja_env.globals.update(t=t, tn=tn)
 
     @app.before_request
     def _set_language():

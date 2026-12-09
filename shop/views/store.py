@@ -8,6 +8,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from shop.db import DatabaseError, IntegrityError, get_db_connection
 from shop.forms import ReviewForm
+from shop.i18n import t
 from shop.helpers import active_delivery_zones, product_photos
 from shop.security import log_activity
 from shop.variants import load_variants, options_of
@@ -322,7 +323,7 @@ def add_review(product_id):
         # Collect form errors if any and flash them
         for field, errors in form.errors.items():
             for error in errors:
-                flash(f"Error in {getattr(form, field).label.text}: {error}", 'danger')
+                flash(t('Error in {field}: {error}', field=t(getattr(form, field).label.text), error=t(error)), 'danger')
     return redirect(url_for('store.product_details', product_id=product_id))
 
 

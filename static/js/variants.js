@@ -17,6 +17,12 @@
         var qty = form.querySelector('input[name="quantity"]');
         var qtyMax = qty ? parseInt(qty.getAttribute('max'), 10) || null : null;
 
+        // words come from the page, so they follow the language chosen (English / Kiswahili)
+        function say(key, english, values) {
+            var text = picker.getAttribute('data-t-' + key) || english;
+            Object.keys(values || {}).forEach(function (k) { text = text.split('{' + k + '}').join(values[k]); });
+            return text;
+        }
         function chosen(name) {
             var el = picker.querySelector('input[name="' + name + '"]:checked');
             return el ? el.value : null;
@@ -54,7 +60,7 @@
                 if (label) { label.classList.toggle('is-soldout', here <= 0); }
             });
             picker.querySelectorAll('[data-chosen]').forEach(function (el) {
-                el.textContent = chosen(el.getAttribute('data-chosen')) || 'choose one';
+                el.textContent = chosen(el.getAttribute('data-chosen')) || say('choose', 'choose one');
                 el.classList.toggle('is-set', !!chosen(el.getAttribute('data-chosen')));
             });
             var v = current();
@@ -64,13 +70,13 @@
                 hint.textContent = picker.classList.contains('needs-choice') ? prompt : '';
                 if (picker.classList.contains('needs-choice')) { hint.classList.add('is-error'); }
             } else if (v.stock <= 0) {
-                hint.textContent = v.label + ' is sold out - please choose another.';
+                hint.textContent = say('soldout', '{label} is sold out - please choose another.', {label: v.label});
                 hint.classList.add('is-error');
             } else if (v.stock <= 5) {
-                hint.textContent = 'Only ' + v.stock + ' left in ' + v.label;
+                hint.textContent = say('left', 'Only {n} left in {label}', {n: v.stock, label: v.label});
                 hint.classList.add('is-low');
             } else {
-                hint.textContent = v.label + ' is in stock';
+                hint.textContent = say('instock', '{label} is in stock', {label: v.label});
                 hint.classList.add('is-ok');
             }
             if (v && v.stock > 0) { picker.classList.remove('needs-choice'); }

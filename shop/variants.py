@@ -9,6 +9,8 @@ one place) so listings, "sold out", low-stock badges, back-in-stock alerts and t
 Variants removed by staff that appear in past orders are kept with is_active = 0, so old orders still
 read right (order_items also keeps a text copy, variant_label).
 """
+from shop.i18n import t
+
 MAX_OPTION_LENGTH = 30
 MAX_VARIANTS = 100
 MAX_STOCK = 1_000_000
@@ -96,7 +98,7 @@ def resolve_choice(conn, product_id, form):
         if chosen is None:
             return None, 'That combination is not available. Please choose again.'
     if chosen['stock'] <= 0:
-        return None, f"Sorry, {chosen['label']} is sold out. Please choose another."
+        return None, t('Sorry, {label} is sold out. Please choose another.', label=chosen['label'])
     return chosen, None
 
 

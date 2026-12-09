@@ -3,11 +3,11 @@
 {% if products %}
 <section class="horizontal-scroll-section product-strip" aria-labelledby="{{ key }}-title">
     <div class="section-title-bar section-title-row">
-        <h2 id="{{ key }}-title">{{ title }}{% if note %} <small class="strip-note">{{ note }}</small>{% endif %}</h2>
+        <h2 id="{{ key }}-title">{{ t(title) }}{% if note %} <small class="strip-note">{{ t(note) }}</small>{% endif %}</h2>
         {% if products|length > 4 %}
         <span class="scroll-btns d-none d-md-flex">
-            <button type="button" class="scroll-btn" data-scroll="-1" aria-label="Scroll {{ title|lower }} left"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
-            <button type="button" class="scroll-btn" data-scroll="1" aria-label="Scroll {{ title|lower }} right"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+            <button type="button" class="scroll-btn" data-scroll="-1" aria-label="{{ t('Scroll left') }}"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+            <button type="button" class="scroll-btn" data-scroll="1" aria-label="{{ t('Scroll right') }}"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
         </span>
         {% endif %}
     </div>

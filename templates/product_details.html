@@ -5,9 +5,9 @@
 {# "Name - KSh 4,999 | ESA E-Shop", the name shortened so the whole title stays near 60 characters (Google cuts longer ones) #}
 {% block title %}{% set tail = ' - ' ~ (product.price|money) ~ ' | ' ~ SITE_NAME %}{{ product.name|truncate([20, 60 - tail|length]|max, True, '…', 0) }}{{ tail }}{% endblock %}
 
-{% block meta_description %}{{ product.price|money }}{% if honest_discount(product) %} (was {{ product.original_price|money }}){% endif %} - {{ (product.description or product.category or '')|striptags|truncate(150) }}{% endblock %}
+{% block meta_description %}{{ product.price|money }}{% if honest_discount(product) %} ({{ t('was {price}', price=product.original_price|money) }}){% endif %} - {{ (product.description or product.category or '')|striptags|truncate(150) }}{% endblock %}
 {% block og_type %}product{% endblock %}
-{% block wa_text %}Hi! I'm interested in {{ product.name }} ({{ product.price|money }}). {{ url_for('store.product_details', product_id=product.id, _external=True) }}{% endblock %}
+{% block wa_text %}{{ t('Hi! I am interested in {name} ({price}).', name=product.name, price=product.price|money) }} {{ url_for('store.product_details', product_id=product.id, _external=True) }}{% endblock %}
 {% block og_title %}{{ product.name }} - {{ product.price|money }}{% endblock %}
 {% block og_image %}{{ og_image_url(photos[0]) }}{% endblock %}
 {% block og_extra %}
@@ -35,7 +35,7 @@
                 {% if photos|length > 1 %}
                 <div class="gallery-thumbs" role="list">
                     {% for p in photos %}
-                    <button type="button" class="gallery-thumb {{ 'is-active' if loop.first }}" data-src="{{ product_img(p, 'large') }}" aria-label="Show photo {{ loop.index }} of {{ loop.length }}" role="listitem">
+                    <button type="button" class="gallery-thumb {{ 'is-active' if loop.first }}" data-src="{{ product_img(p, 'large') }}" aria-label="{{ t('Show photo {i} of {n}', i=loop.index, n=loop.length) }}" role="listitem">
                         <img src="{{ product_img(p, 'thumb') }}" alt="" loading="lazy">
                     </button>
                     {% endfor %}
@@ -44,12 +44,12 @@
             </div>
         </div>
         <div class="col-md-6">
-            <a class="product-category-link" href="{{ url_for('store.index', category=product.category) }}">{{ product.category }}</a>
+            <a class="product-category-link" href="{{ url_for('store.index', category=product.category) }}">{{ t(product.category) }}</a>
             <h1 class="product-title">{{ product.name }}</h1>
             {% if rating_avg %}
-            <a href="#reviews" class="rating-summary" aria-label="Rated {{ rating_avg }} out of 5 from {{ reviews|length }} review{{ '' if reviews|length == 1 else 's' }}">
+            <a href="#reviews" class="rating-summary" aria-label="{{ t('Rated {rating} out of 5', rating=rating_avg) }} · {{ tn(reviews|length, '{n} review', '{n} reviews') }}">
                 <span class="rating-stars" aria-hidden="true">{% for i in range(5) %}<i class="{{ 'fas' if i < rating_avg|round(0, 'floor') else 'far' }} fa-star"></i>{% endfor %}</span>
-                {{ '%.1f'|format(rating_avg) }} · {{ reviews|length }} review{{ '' if reviews|length == 1 else 's' }}
+                {{ '%.1f'|format(rating_avg) }} · {{ tn(reviews|length, '{n} review', '{n} reviews') }}
             </a>
             {% endif %}
 
@@ -60,12 +60,12 @@
                     <span class="badge badge-danger">-{{ pct }}%</span>
                 {% endif %}
             </div>
-            {% if pct %}<a href="{{ url_for('pages.page_honest_prices') }}" class="honest-tag"><i class="fas fa-check-circle" aria-hidden="true"></i> Checked discount: it really sold at {{ product.original_price|money }}</a>{% endif %}
+            {% if pct %}<a href="{{ url_for('pages.page_honest_prices') }}" class="honest-tag"><i class="fas fa-check-circle" aria-hidden="true"></i> {{ t('Checked discount: it really sold at {price}', price=product.original_price|money) }}</a>{% endif %}
             {% if chart %}
             <details class="price-history">
-                <summary><i class="fas fa-chart-line mr-1" aria-hidden="true"></i> Price history{% if chart.is_lowest %} <span class="badge badge-success ml-1">Lowest in 90 days</span>{% endif %}</summary>
+                <summary><i class="fas fa-chart-line mr-1" aria-hidden="true"></i> {{ t('Price history') }}{% if chart.is_lowest %} <span class="badge badge-success ml-1">{{ t('Lowest in 90 days') }}</span>{% endif %}</summary>
                 <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" preserveAspectRatio="none" class="price-chart" role="img"
-                     aria-label="Price over the last 90 days: lowest {{ chart.lowest|money }}, highest {{ chart.highest|money }}, now {{ chart.current|money }}">
+                     aria-label="{{ t('Price over the last 90 days: lowest {low}, highest {high}, now {now}', low=chart.lowest|money, high=chart.highest|money, now=chart.current|money) }}">
                     <line x1="0" x2="{{ chart.width }}" y1="{{ chart.lo_y }}" y2="{{ chart.lo_y }}" class="price-chart-guide"/>
                     <line x1="0" x2="{{ chart.width }}" y1="{{ chart.hi_y }}" y2="{{ chart.hi_y }}" class="price-chart-guide"/>
                     <polyline points="{{ chart.points }}" class="price-chart-line" vector-effect="non-scaling-stroke"/>
@@ -73,27 +73,27 @@
                 </svg>
                 <div class="price-chart-legend">
                     <span>{{ chart.start|localtime('%d %b') }}</span>
-                    <span>Lowest {{ chart.lowest|money }} · Highest {{ chart.highest|money }}</span>
-                    <span>Today</span>
+                    <span>{{ t('Lowest {low} · Highest {high}', low=chart.lowest|money, high=chart.highest|money) }}</span>
+                    <span>{{ t('Today') }}</span>
                 </div>
             </details>
             {% endif %}
 
             {# One stock message, one threshold (5, like the cards and the dashboard) #}
             {% if not in_stock %}
-                <p class="stock-line is-out"><span class="stock-pill"><i class="fas fa-ban" aria-hidden="true"></i> Sold out</span></p>
+                <p class="stock-line is-out"><span class="stock-pill"><i class="fas fa-ban" aria-hidden="true"></i> {{ t('Sold out') }}</span></p>
             {% elif product.stock <= 5 %}
-                <p class="stock-line is-low"><i class="fas fa-fire" aria-hidden="true"></i> Only {{ product.stock }} left</p>
+                <p class="stock-line is-low"><i class="fas fa-fire" aria-hidden="true"></i> {{ t('Only {n} left', n=product.stock) }}</p>
             {% else %}
-                <p class="stock-line is-ok"><i class="fas fa-check" aria-hidden="true"></i> In stock</p>
+                <p class="stock-line is-ok"><i class="fas fa-check" aria-hidden="true"></i> {{ t('In stock') }}</p>
             {% endif %}
 
             {% if deal and deal.is_open and in_stock %}
             <a class="deal-box" href="{{ url_for('deals.deal_page', deal_id=deal.id) }}">
                 <span class="deal-box-icon"><i class="fas fa-users" aria-hidden="true"></i></span>
-                <span class="deal-box-text"><strong>Join a Pamoja deal: pay as little as {{ deal.best_price|money }}</strong>
-                    <small>{{ deal.buyers }} joined · the price drops as more people buy · ends {{ deal.ends_at|localtime('%d %b, %H:%M') }}</small></span>
-                <span class="deal-box-go">Join <i class="fas fa-chevron-right" aria-hidden="true"></i></span>
+                <span class="deal-box-text"><strong>{{ t('Join a Pamoja deal: pay as little as {price}', price=deal.best_price|money) }}</strong>
+                    <small>{{ t('{n} joined', n=deal.buyers) }} · {{ t('the price drops as more people buy') }} · {{ t('ends {when}', when=deal.ends_at|localtime('%d %b, %H:%M')) }}</small></span>
+                <span class="deal-box-go">{{ t('Join') }} <i class="fas fa-chevron-right" aria-hidden="true"></i></span>
             </a>
             {% endif %}
 
@@ -103,58 +103,58 @@
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                     {% if variants %}{{ variant_picker(variants, options, 'pv') }}{% endif %}
                     <div class="buy-qty">
-                        <label for="quantity_{{ product.id }}">Quantity</label>
+                        <label for="quantity_{{ product.id }}">{{ t('Quantity') }}</label>
                         <input type="number" name="quantity" id="quantity_{{ product.id }}" value="1" min="1" max="{{ product.stock }}" class="form-control" inputmode="numeric">
                     </div>
                     <button type="submit" class="btn btn-cart btn-lg buy-btn add-to-cart-btn" data-product-id="{{ product.id }}">
-                        <i class="fas fa-cart-plus mr-1" aria-hidden="true"></i> Add to cart
+                        <i class="fas fa-cart-plus mr-1" aria-hidden="true"></i> {{ t('Add to cart') }}
                     </button>
                 </form>
                 {% elif in_wishlist %}
-                <div class="notify-on"><i class="fas fa-bell" aria-hidden="true"></i><span><strong>We'll tell you when it's back.</strong> You'll get an email as soon as it's in stock again.</span></div>
+                <div class="notify-on"><i class="fas fa-bell" aria-hidden="true"></i><span><strong>{{ t('We will tell you when it is back.') }}</strong> {{ t('You will get an email as soon as it is in stock again.') }}</span></div>
                 {% else %}
                 <form action="{{ url_for('cart.add_to_wishlist', product_id=product.id) }}" method="POST">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                    <button type="submit" class="btn btn-primary btn-lg btn-block"><i class="far fa-bell mr-1" aria-hidden="true"></i> Tell me when it's back</button>
+                    <button type="submit" class="btn btn-primary btn-lg btn-block"><i class="far fa-bell mr-1" aria-hidden="true"></i> {{ t('Tell me when it is back') }}</button>
                 </form>
-                <p class="small text-muted mt-2 mb-0">We'll email you once, as soon as it's in stock. It's also saved to your wishlist.</p>
+                <p class="small text-muted mt-2 mb-0">{{ t('We will email you once, as soon as it is in stock. It is also saved to your wishlist.') }}</p>
                 {% endif %}
 
                 <div class="buy-secondary">
                     {% if in_wishlist %}
                     <form action="{{ url_for('cart.remove_from_wishlist', product_id=product.id) }}" method="POST">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                        <button type="submit" class="btn btn-outline-secondary"><i class="fas fa-heart text-danger" aria-hidden="true"></i> Saved to wishlist</button>
+                        <button type="submit" class="btn btn-outline-secondary"><i class="fas fa-heart text-danger" aria-hidden="true"></i> {{ t('Saved to wishlist') }}</button>
                     </form>
                     {% elif in_stock %}
-                    <form action="{{ url_for('cart.add_to_wishlist', product_id=product.id) }}" method="POST" title="Saved items: we'll email you if the price drops">
+                    <form action="{{ url_for('cart.add_to_wishlist', product_id=product.id) }}" method="POST" title="{{ t('Saved items: we will email you if the price drops') }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                        <button type="submit" class="btn btn-outline-secondary"><i class="far fa-heart" aria-hidden="true"></i> Save · tell me if the price drops</button>
+                        <button type="submit" class="btn btn-outline-secondary"><i class="far fa-heart" aria-hidden="true"></i> {{ t('Save · tell me if the price drops') }}</button>
                     </form>
                     {% endif %}
                     {% if SHOP.whatsapp_link %}
                     <a class="btn btn-whatsapp" target="_blank" rel="noopener"
-                       href="{{ SHOP.whatsapp_link }}?text={{ ('Hi! Is this available? ' ~ product.name ~ ' - ' ~ (product.price|money) ~ ' ' ~ url_for('store.product_details', product_id=product.id, _external=True))|urlencode }}">
-                        <i class="fab fa-whatsapp" aria-hidden="true"></i> Ask on WhatsApp</a>
+                       href="{{ SHOP.whatsapp_link }}?text={{ (t('Hi! Is this available?') ~ ' ' ~ product.name ~ ' - ' ~ (product.price|money) ~ ' ' ~ url_for('store.product_details', product_id=product.id, _external=True))|urlencode }}">
+                        <i class="fab fa-whatsapp" aria-hidden="true"></i> {{ t('Ask on WhatsApp') }}</a>
                     {% endif %}
                 </div>
-                {% if in_wishlist and in_stock %}<small class="text-muted d-block mt-2"><i class="far fa-bell" aria-hidden="true"></i> We'll tell you if the price drops.</small>{% endif %}
+                {% if in_wishlist and in_stock %}<small class="text-muted d-block mt-2"><i class="far fa-bell" aria-hidden="true"></i> {{ t('We will tell you if the price drops.') }}</small>{% endif %}
 
                 <ul class="buy-perks">
                     {% if delivery_hint and delivery_hint.cheapest %}
-                    <li><i class="fas fa-truck" aria-hidden="true"></i><span><strong>Delivery from {{ delivery_hint.cheapest.fee|money if delivery_hint.cheapest.fee else 'free' }}</strong>{% if delivery_hint.cheapest.eta %} · {{ delivery_hint.cheapest.eta|lower }} in {{ delivery_hint.cheapest.name }}{% endif %}{% if delivery_hint.pickup %} · or pick up free{% endif %}. <a href="{{ url_for('pages.page_delivery') }}">All areas</a></span></li>
+                    <li><i class="fas fa-truck" aria-hidden="true"></i><span><strong>{{ t('Delivery from {fee}', fee=delivery_hint.cheapest.fee|money) if delivery_hint.cheapest.fee else t('Free delivery') }}</strong>{% if delivery_hint.cheapest.eta %} · {{ t('{eta} in {area}', eta=t(delivery_hint.cheapest.eta)|lower, area=delivery_hint.cheapest.name) }}{% endif %}{% if delivery_hint.pickup %} · {{ t('or pick up free') }}{% endif %}. <a href="{{ url_for('pages.page_delivery') }}">{{ t('All areas') }}</a></span></li>
                     {% endif %}
-                    <li><i class="fas fa-mobile-alt" aria-hidden="true"></i><span><strong>Pay with M-Pesa or cash on delivery</strong></span></li>
-                    <li><i class="fas fa-key" aria-hidden="true"></i><span><strong>Delivery confirmed with your PIN</strong> · {{ SHOP.returns_days }}-day <a href="{{ url_for('pages.page_returns') }}">returns</a></span></li>
+                    <li><i class="fas fa-mobile-alt" aria-hidden="true"></i><span><strong>{{ t('Pay with M-Pesa or cash on delivery') }}</strong></span></li>
+                    <li><i class="fas fa-key" aria-hidden="true"></i><span><strong>{{ t('Delivery confirmed with your PIN') }}</strong> · <a href="{{ url_for('pages.page_returns') }}">{{ t('{n}-day returns', n=SHOP.returns_days) }}</a></span></li>
                 </ul>
             </div>
 
             {% if product.description %}
             <section class="product-desc" aria-labelledby="desc-title">
-                <h2 id="desc-title" class="section-h2">Description</h2>
+                <h2 id="desc-title" class="section-h2">{{ t('Description') }}</h2>
                 {% if product.description|length > 320 %}
                 <details class="desc-more">
-                    <summary><span class="desc-short">{{ product.description|truncate(300) }}</span><span class="desc-toggle">Read more</span></summary>
+                    <summary><span class="desc-short">{{ product.description|truncate(300) }}</span><span class="desc-toggle">{{ t('Read more') }}</span></summary>
                     <p class="desc-full">{{ product.description }}</p>
                 </details>
                 {% else %}
@@ -167,39 +167,39 @@
 
     {# Phones: price + Add to cart stay in reach while scrolling. Submits the same form as above (form= attribute). #}
     {% if in_stock %}
-    <div class="buy-bar d-md-none" role="region" aria-label="Buy {{ product.name }}">
+    <div class="buy-bar d-md-none" role="region" aria-label="{{ t('Buy {name}', name=product.name) }}">
         <div class="buy-bar-price">
             <span class="buy-bar-now">{{ product.price|money }}</span>
             {% if pct %}<span class="buy-bar-was">{{ product.original_price|money }}</span>{% endif %}
             {% if variants %}<span class="buy-bar-variant" data-variant-label></span>{% endif %}
         </div>
         <button type="submit" form="add-to-cart-form" class="btn btn-cart buy-bar-btn">
-            <i class="fas fa-cart-plus mr-1" aria-hidden="true"></i> {% if variants %}{% set choose = 'Choose ' ~ (['size' if options.sizes, 'colour' if options.colours]|select|join(' & ')) %}<span data-variant-action data-ready="Add to cart" data-choose="{{ choose }}">{{ choose }}</span>{% else %}Add to cart{% endif %}
+            <i class="fas fa-cart-plus mr-1" aria-hidden="true"></i> {% if variants %}{% set choose = t('Choose size & colour') if options.sizes and options.colours else (t('Choose size') if options.sizes else t('Choose colour')) %}<span data-variant-action data-ready="{{ t('Add to cart') }}" data-choose="{{ choose }}">{{ choose }}</span>{% else %}{{ t('Add to cart') }}{% endif %}
         </button>
     </div>
     {% endif %}
 
-    {{ product_strip('You may also like', also_like, 'also') }}
+    {{ product_strip(t('You may also like'), also_like, 'also') }}
 
     {# Reviews #}
     <div class="row reviews-section" id="reviews">
         <div class="col-md-{% if can_review %}7{% else %}12{% endif %}">
-            <h2 class="section-h2">Reviews ({{ reviews|length if reviews else 0 }})</h2>
+            <h2 class="section-h2">{{ t('Reviews ({n})', n=reviews|length if reviews else 0) }}</h2>
             {% if reviews %}
                 {% for review in reviews %}
                     <div class="review-card">
-                        <div class="review-stars" aria-label="{{ review.rating }} out of 5 stars">
+                        <div class="review-stars" aria-label="{{ t('{n} out of 5 stars', n=review.rating) }}">
                             {% for i in range(review.rating) %}<i class="fas fa-star" aria-hidden="true"></i>{% endfor %}{% for i in range(5 - review.rating) %}<i class="far fa-star is-empty" aria-hidden="true"></i>{% endfor %}
                         </div>
                         {% if review.comment %}<p class="mb-2">{{ review.comment }}</p>{% endif %}
-                        <p class="review-meta">{% if review.verified %}<span class="text-success font-weight-bold"><i class="fas fa-check-circle" aria-hidden="true"></i> Verified buyer</span> · {% endif %}{{ review.username }} · {{ review.created_at|localtime('%d %b %Y') or 'N/A' }}</p>
+                        <p class="review-meta">{% if review.verified %}<span class="text-success font-weight-bold"><i class="fas fa-check-circle" aria-hidden="true"></i> {{ t('Verified buyer') }}</span> · {% endif %}{{ review.username }} · {{ review.created_at|localtime('%d %b %Y') or t('N/A') }}</p>
                     </div>
                 {% endfor %}
             {% else %}
-                <p>No reviews yet for this product.{% if can_review %} Be the first to review!{% endif %}</p>
+                <p>{{ t('No reviews yet for this product.') }}{% if can_review %} {{ t('Be the first to review!') }}{% endif %}</p>
             {% endif %}
             {% if not can_review %}
-                <p class="small text-muted"><i class="fas fa-shield-alt mr-1" aria-hidden="true"></i> Only customers who bought and received this product can review it, so every review is real.</p>
+                <p class="small text-muted"><i class="fas fa-shield-alt mr-1" aria-hidden="true"></i> {{ t('Only customers who bought and received this product can review it, so every review is real.') }}</p>
             {% endif %}
         </div>
 
@@ -207,37 +207,37 @@
         {% if can_review %}
         <div class="col-md-5">
             <details class="review-form-box" {% if not my_review %}open{% endif %}>
-                <summary class="section-h3">{{ 'Edit your review' if my_review else 'Write your review' }}</summary>
+                <summary class="section-h3">{{ t('Edit your review') if my_review else t('Write your review') }}</summary>
             <form method="POST" action="{{ url_for('store.add_review', product_id=product.id) }}">
                 {{ review_form.hidden_tag() }}
                 {% set chosen = (review_form.rating.data or (my_review.rating if my_review else ''))|string %}
                 <fieldset class="form-group">
-                    <legend class="form-label">Rating</legend>
-                    <div class="star-rating" role="radiogroup" aria-label="Rating">
+                    <legend class="form-label">{{ t('Rating') }}</legend>
+                    <div class="star-rating" role="radiogroup" aria-label="{{ t('Rating') }}">
                         {% for n in [5,4,3,2,1] %}
                         <input type="radio" id="star{{ n }}" name="rating" value="{{ n }}" required {% if chosen == n|string %}checked{% endif %}>
-                        <label for="star{{ n }}" title="{{ n }} star{{ 's' if n > 1 }}"><i class="fas fa-star" aria-hidden="true"></i><span class="sr-only">{{ n }} star{{ 's' if n > 1 }}</span></label>
+                        <label for="star{{ n }}" title="{{ tn(n, '{n} star', '{n} stars') }}"><i class="fas fa-star" aria-hidden="true"></i><span class="sr-only">{{ tn(n, '{n} star', '{n} stars') }}</span></label>
                         {% endfor %}
                     </div>
                     {% if review_form.rating.errors %}
-                        <div class="invalid-feedback d-block">{% for error in review_form.rating.errors %}<span>{{ error }}</span>{% endfor %}</div>
+                        <div class="invalid-feedback d-block">{% for error in review_form.rating.errors %}<span>{{ t(error) }}</span>{% endfor %}</div>
                     {% endif %}
                 </fieldset>
                 <div class="form-group">
-                    {{ review_form.comment.label(class="form-label") }}
-                    {{ review_form.comment(class="form-control" + (" is-invalid" if review_form.comment.errors else ""), rows="4", placeholder="How is it? Would you recommend it?") }}
+                    {{ review_form.comment.label(text=t(review_form.comment.label.text), class="form-label") }}
+                    {{ review_form.comment(class="form-control" + (" is-invalid" if review_form.comment.errors else ""), rows="4", placeholder=t('How is it? Would you recommend it?')) }}
                     {% if review_form.comment.errors %}
-                        <div class="invalid-feedback d-block">{% for error in review_form.comment.errors %}<span>{{ error }}</span>{% endfor %}</div>
+                        <div class="invalid-feedback d-block">{% for error in review_form.comment.errors %}<span>{{ t(error) }}</span>{% endfor %}</div>
                     {% endif %}
                 </div>
-                {{ review_form.submit(class="btn btn-primary", value=('Save review' if my_review else 'Submit review')) }}
+                {{ review_form.submit(class="btn btn-primary", value=(t('Save review') if my_review else t('Submit review'))) }}
             </form>
             </details>
         </div>
         {% endif %}
     </div>
 </div>
-<div class="container">{{ product_strip('Recently viewed', recently_viewed, 'recent') }}</div>
+<div class="container">{{ product_strip(t('Recently viewed'), recently_viewed, 'recent') }}</div>
 {% endblock %}
 
 {% block scripts_extra %}

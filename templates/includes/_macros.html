@@ -23,17 +23,17 @@
 
 {# The customer's word for an internal status (same words as the order tracker); other text is shown as it is #}
 {% macro status_word(status, pickup=False) -%}
-{{ {'Pending': 'Order placed', 'Pending Payment': 'Waiting for payment', 'Processing': 'Confirmed',
+{{ t({'Pending': 'Order placed', 'Pending Payment': 'Waiting for payment', 'Processing': 'Confirmed',
     'Paid': 'Paid · confirmed', 'Shipped': 'Ready for pickup' if pickup else 'On the way',
-    'Delivered': 'Collected' if pickup else 'Delivered', 'Payment Failed': 'Payment failed'}.get(status, status or 'Unknown') }}
+    'Delivered': 'Collected' if pickup else 'Delivered', 'Payment Failed': 'Payment failed'}.get(status, status or 'Unknown')) }}
 {%- endmacro %}
 
 {# Friendly empty state: icon, title, one line of text and (optionally) actions passed with call #}
 {% macro empty_state(icon, title, text='') -%}
 <div class="empty-state">
     <span class="empty-state-icon"><i class="fas {{ icon }}" aria-hidden="true"></i></span>
-    <h2>{{ title }}</h2>
-    {% if text %}<p>{{ text }}</p>{% endif %}
+    <h2>{{ t(title) }}</h2>
+    {% if text %}<p>{{ t(text) }}</p>{% endif %}
     {% if caller is defined %}<div class="empty-state-actions">{{ caller() }}</div>{% endif %}
 </div>
 {%- endmacro %}

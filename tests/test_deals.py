@@ -47,7 +47,7 @@ def test_everyone_pays_the_lowest_price_reached(app, login, db, deal):
     assert 'Join · KSh 1,800'.encode() in beth.get(f'/deals/{deal}').data           # 2nd buyer price
     join_and_order(beth, db, deal, qty=2)
     page = app.test_client().get(f'/deals/{deal}').data.decode()
-    assert '2</strong> people have joined' in page and '1 more</strong> to unlock KSh 1,600' in page
+    assert '2 people have joined.' in page and '1 more to unlock KSh 1,600.' in page
     # orders are held while the deal runs
     oid = db().execute("SELECT o.id FROM orders o JOIN users u ON u.id=o.user_id WHERE u.username='amos'").fetchone()[0]
     admin = login('admin', 'adminpass')

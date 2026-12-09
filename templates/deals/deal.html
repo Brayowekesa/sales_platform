@@ -1,75 +1,75 @@
 {% extends "layout.html" %}
 {% from 'includes/_variant_picker.html' import variant_picker %}
-{% block title %}{{ title|truncate([20, 57 - SITE_NAME|length]|max, True, '…', 0) }} | {{ SITE_NAME }}{% endblock %}
-{% block meta_description %}Buy together and pay less: {{ deal.product_name }} drops to {{ deal.best_price|money }} when {{ deal.tiers[-1].buyers }} people join.{% endblock %}
-{% block og_title %}Pamoja deal: {{ deal.product_name }} from {{ deal.best_price|money }}{% endblock %}
+{% block title %}{{ (deal.title or t('Pamoja deal: {name}', name=deal.product_name))|truncate([20, 57 - SITE_NAME|length]|max, True, '…', 0) }} | {{ SITE_NAME }}{% endblock %}
+{% block meta_description %}{{ t('Buy together and pay less: {name} drops to {price} when {n} people join.', name=deal.product_name, price=deal.best_price|money, n=deal.tiers[-1].buyers) }}{% endblock %}
+{% block og_title %}{{ t('Pamoja deal: {name} from {price}', name=deal.product_name, price=deal.best_price|money) }}{% endblock %}
 {% block og_image %}{{ og_image_url(deal.product_image) }}{% endblock %}
 {% block meta_robots %}{{ '' if deal.is_open else 'noindex, follow' }}{% endblock %}
 {% block structured_data %}{% if deal.is_open %}
     <script type="application/ld+json">{{ deal_jsonld(deal)|tojson }}</script>
 {% endif %}{% endblock %}
-{% block wa_text %}Hi {{ SITE_NAME }}, I have a question about the Pamoja deal for {{ deal.product_name }}.{% endblock %}
+{% block wa_text %}{{ t('Hi {shop}, I have a question about the Pamoja deal for {name}.', shop=SITE_NAME, name=deal.product_name) }}{% endblock %}
 {% set share_url = url_for('deals.deal_page', deal_id=deal.id, _external=True) %}
-{% set share_text = 'Join me on this Pamoja deal at ' ~ SITE_NAME ~ ': ' ~ deal.product_name ~ ' - the more of us buy, the cheaper it gets (down to ' ~ (deal.best_price|money) ~ '). ' ~ share_url %}
+{% set share_text = t('Join me on this Pamoja deal at {shop}: {name} - the more of us buy, the cheaper it gets (down to {price}).', shop=SITE_NAME, name=deal.product_name, price=deal.best_price|money) ~ ' ' ~ share_url %}
 {% block content %}
 <div class="container deal-page my-4 my-md-5">
-    <a href="{{ url_for('deals.deal_list') }}" class="small text-muted d-inline-block mb-3"><i class="fas fa-arrow-left mr-1"></i> All Pamoja deals</a>
+    <a href="{{ url_for('deals.deal_list') }}" class="small text-muted d-inline-block mb-3"><i class="fas fa-arrow-left mr-1"></i> {{ t('All Pamoja deals') }}</a>
     <div class="row">
         <div class="col-md-5 mb-4">
             <div class="deal-photo"><img src="{{ product_img(deal.product_image, 'large') }}" alt="{{ deal.product_name }}"></div>
         </div>
         <div class="col-md-7">
-            <span class="deal-kicker"><i class="fas fa-users"></i> Pamoja deal · buy together, pay less</span>
+            <span class="deal-kicker"><i class="fas fa-users"></i> {{ t('Pamoja deal · buy together, pay less') }}</span>
             <h1 class="deal-title">{{ deal.title or deal.product_name }}</h1>
             {% if deal.title %}<p class="text-muted mb-2">{{ deal.product_name }}</p>{% endif %}
 
             <div class="deal-price-row">
                 <span class="deal-price-now">{{ deal.current_price|money }}</span>
-                {% if deal.normal_price > deal.current_price %}<span class="deal-price-normal">Normal price {{ deal.normal_price|money }}</span>{% endif %}
+                {% if deal.normal_price > deal.current_price %}<span class="deal-price-normal">{{ t('Normal price {price}', price=deal.normal_price|money) }}</span>{% endif %}
             </div>
 
             {% include 'deals/_ladder.html' %}
 
             {% if deal.is_open %}
-                <div class="deal-countdown" data-ends="{{ deal.ends_at_iso }}">
-                    <i class="far fa-clock"></i> Ends in <strong class="deal-countdown-value">{{ (deal.seconds_left // 86400) }}d {{ (deal.seconds_left % 86400) // 3600 }}h</strong>
+                <div class="deal-countdown" data-ends="{{ deal.ends_at_iso }}" data-now="{{ t('now') }}">
+                    <i class="far fa-clock"></i> {{ t('Ends in') }} <strong class="deal-countdown-value">{{ (deal.seconds_left // 86400) }}d {{ (deal.seconds_left % 86400) // 3600 }}h</strong>
                     <span class="text-muted">({{ deal.ends_at|localtime }})</span>
                 </div>
                 {% if deal.stock > 0 %}
                 <form method="POST" action="{{ url_for('deals.join_deal', deal_id=deal.id) }}" class="deal-join{{ ' has-variants' if variants }}" id="deal-join-form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     {% if variants %}{{ variant_picker(variants, options, 'dv') }}{% endif %}
-                    <label for="deal-qty" class="sr-only">Quantity</label>
+                    <label for="deal-qty" class="sr-only">{{ t('Quantity') }}</label>
                     <select id="deal-qty" name="quantity" class="form-control">
                         {% for n in range(1, [deal.max_per_buyer, deal.stock]|min + 1) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
                     </select>
-                    <button class="btn btn-cart btn-lg flex-fill deal-join-btn"><i class="fas fa-users mr-1" aria-hidden="true"></i> {{ 'Add more' if deal.joined else 'Join' }} · {{ deal.join_price|money }}</button>
+                    <button class="btn btn-cart btn-lg flex-fill deal-join-btn"><i class="fas fa-users mr-1" aria-hidden="true"></i> {{ t('Add more') if deal.joined else t('Join') }} · {{ deal.join_price|money }}</button>
                 </form>
-                <p class="small text-muted mt-2 mb-0"><i class="fas fa-shield-alt mr-1"></i> You'll never pay more than {{ deal.join_price|money }}. If more people join, everyone pays the lower price - even those who joined first.
-                    We send the orders when the deal ends. Max {{ deal.max_per_buyer }} per person.</p>
+                <p class="small text-muted mt-2 mb-0"><i class="fas fa-shield-alt mr-1"></i> {{ t('You will never pay more than {price}. If more people join, everyone pays the lower price - even those who joined first.', price=deal.join_price|money) }}
+                    {{ t('We send the orders when the deal ends. Max {n} per person.', n=deal.max_per_buyer) }}</p>
                 {% else %}
-                <p class="text-danger font-weight-bold">Sold out.</p>
+                <p class="text-danger font-weight-bold">{{ t('Sold out.') }}</p>
                 {% endif %}
             {% else %}
-                <div class="deal-ended"><i class="fas fa-flag-checkered"></i> This deal has ended{% if deal.final_buyers %} with {{ deal.final_buyers }} buyers at {{ deal.current_price|money }} each{% endif %}.
-                    <a href="{{ url_for('store.product_details', product_id=deal.product_id) }}">See the product</a></div>
+                <div class="deal-ended"><i class="fas fa-flag-checkered"></i> {% if deal.final_buyers %}{{ t('This deal has ended with {n} buyers at {price} each.', n=deal.final_buyers, price=deal.current_price|money) }}{% else %}{{ t('This deal has ended.') }}{% endif %}
+                    <a href="{{ url_for('store.product_details', product_id=deal.product_id) }}">{{ t('See the product') }}</a></div>
             {% endif %}
 
             {% if deal.is_open and deal.stock > 0 %}
             {# Phones: the join button stays in reach while reading the price steps #}
-            <div class="buy-bar d-md-none" role="region" aria-label="Join this deal">
+            <div class="buy-bar d-md-none" role="region" aria-label="{{ t('Join this deal') }}">
                 <div class="buy-bar-price">
-                    <span class="buy-bar-label">{{ deal.buyers }} joined</span>
+                    <span class="buy-bar-label">{{ t('{n} joined', n=deal.buyers) }}</span>
                     <span class="buy-bar-now">{{ deal.join_price|money }}</span>
                 </div>
-                <button type="submit" form="deal-join-form" class="btn btn-cart buy-bar-btn"><i class="fas fa-users mr-1" aria-hidden="true"></i> {{ 'Add more' if deal.joined else 'Join deal' }}</button>
+                <button type="submit" form="deal-join-form" class="btn btn-cart buy-bar-btn"><i class="fas fa-users mr-1" aria-hidden="true"></i> {{ t('Add more') if deal.joined else t('Join deal') }}</button>
             </div>
             {% endif %}
 
             <div class="deal-share">
-                <span class="deal-share-label">Bring your chama, workmates or estate group:</span>
-                <a class="btn btn-whatsapp" target="_blank" rel="noopener" href="https://wa.me/?text={{ share_text|urlencode }}"><i class="fab fa-whatsapp mr-1"></i> Share on WhatsApp</a>
-                <button type="button" class="btn btn-outline-secondary" id="copy-deal-link" data-link="{{ share_url }}"><i class="fas fa-link mr-1"></i> Copy link</button>
+                <span class="deal-share-label">{{ t('Bring your chama, workmates or estate group:') }}</span>
+                <a class="btn btn-whatsapp" target="_blank" rel="noopener" href="https://wa.me/?text={{ share_text|urlencode }}"><i class="fab fa-whatsapp mr-1"></i> {{ t('Share on WhatsApp') }}</a>
+                <button type="button" class="btn btn-outline-secondary" id="copy-deal-link" data-link="{{ share_url }}" data-copied="{{ t('Link copied') }}" data-ask="{{ t('Copy this link:') }}"><i class="fas fa-link mr-1"></i> {{ t('Copy link') }}</button>
             </div>
         </div>
     </div>
@@ -84,7 +84,7 @@
         var end = new Date(box.dataset.ends).getTime(), out = box.querySelector('.deal-countdown-value');
         var tick = function () {
             var s = Math.max(0, Math.floor((end - Date.now()) / 1000));
-            if (s === 0) { out.textContent = 'now'; return; }
+            if (s === 0) { out.textContent = box.dataset.now; return; }
             var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
             out.textContent = (d ? d + 'd ' : '') + h + 'h ' + m + 'm ' + (d ? '' : sec + 's');
         };
@@ -93,8 +93,9 @@
     var copy = document.getElementById('copy-deal-link');
     if (copy) copy.addEventListener('click', function () {
         (navigator.clipboard ? navigator.clipboard.writeText(copy.dataset.link) : Promise.reject()).then(function () {
-            copy.innerHTML = '<i class="fas fa-check mr-1"></i> Link copied';
-        }, function () { window.prompt('Copy this link:', copy.dataset.link); });
+            copy.innerHTML = '<i class="fas fa-check mr-1"></i> ';
+            copy.appendChild(document.createTextNode(copy.dataset.copied));
+        }, function () { window.prompt(copy.dataset.ask, copy.dataset.link); });
     });
 })();
 </script>

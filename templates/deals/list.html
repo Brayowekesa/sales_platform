@@ -1,12 +1,12 @@
 {% extends "layout.html" %}
-{% block title %}Pamoja deals: buy together, pay less | {{ SITE_NAME }}{% endblock %}
-{% block meta_description %}Buy together, pay less: the more people join, the lower the price for everyone.{% endblock %}
+{% block title %}{{ t('Pamoja deals: buy together, pay less') }} | {{ SITE_NAME }}{% endblock %}
+{% block meta_description %}{{ t('Buy together, pay less: the more people join, the lower the price for everyone.') }}{% endblock %}
 {% block content %}
 <div class="container page-shell">
     <div class="deal-list-head">
-        <span class="deal-kicker"><i class="fas fa-users" aria-hidden="true"></i> Pamoja deals</span>
-        <h1>Buy together, pay less</h1>
-        <p class="text-muted">The more people join a deal, the lower the price - and <strong>everyone</strong> pays the lowest price reached, even those who joined first. Share with your chama, workmates or family group.</p>
+        <span class="deal-kicker"><i class="fas fa-users" aria-hidden="true"></i> {{ t('Pamoja deals') }}</span>
+        <h1>{{ t('Buy together, pay less') }}</h1>
+        <p class="text-muted">{{ t('The more people join a deal, the lower the price - and everyone pays the lowest price reached, even those who joined first. Share with your chama, workmates or family group.') }}</p>
     </div>
     {% if deals %}
     <div class="deal-grid">
@@ -15,13 +15,13 @@
             <img src="{{ product_img(deal.product_image, 'card') }}" alt="" loading="lazy">
             <div class="deal-card-body">
                 <strong class="deal-card-title">{{ deal.title or deal.product_name }}</strong>
-                <div class="deal-card-price"><span>{{ deal.current_price|money }}</span> <small>now · down to {{ deal.best_price|money }}</small></div>
+                <div class="deal-card-price"><span>{{ deal.current_price|money }}</span> <small>{{ t('now · down to {price}', price=deal.best_price|money) }}</small></div>
                 <div class="deal-progress" aria-hidden="true"><span style="width: {{ deal.progress }}%"></span></div>
                 <div class="deal-card-meta">
-                    <span class="deal-meta-chip"><i class="fas fa-user-friends" aria-hidden="true"></i> {{ deal.buyers }} joined{% if deal.next_tier %} · {{ deal.next_tier.needed }} more → {{ deal.next_tier.price|money }}{% endif %}</span>
-                    <span class="deal-meta-chip"><i class="far fa-clock" aria-hidden="true"></i> Ends {{ deal.ends_at|localtime('%d %b, %H:%M') }}</span>
+                    <span class="deal-meta-chip"><i class="fas fa-user-friends" aria-hidden="true"></i> {{ t('{n} joined', n=deal.buyers) }}{% if deal.next_tier %} · {{ t('{n} more for {price}', n=deal.next_tier.needed, price=deal.next_tier.price|money) }}{% endif %}</span>
+                    <span class="deal-meta-chip"><i class="far fa-clock" aria-hidden="true"></i> {{ t('Ends {when}', when=deal.ends_at|localtime('%d %b, %H:%M')) }}</span>
                 </div>
-                <span class="deal-card-cta">Join from {{ deal.join_price|money }} <i class="fas fa-chevron-right" aria-hidden="true"></i></span>
+                <span class="deal-card-cta">{{ t('Join from {price}', price=deal.join_price|money) }} <i class="fas fa-chevron-right" aria-hidden="true"></i></span>
             </div>
         </a>
         {% endfor %}
@@ -29,9 +29,9 @@
     {% else %}
     <div class="empty-state">
         <span class="empty-state-icon"><i class="fas fa-users" aria-hidden="true"></i></span>
-        <h2>No Pamoja deals right now</h2>
-        <p>New deals start often - check back soon, or browse everything in the shop.</p>
-        <a href="{{ url_for('store.index') }}" class="btn btn-primary">Browse all products</a>
+        <h2>{{ t('No Pamoja deals right now') }}</h2>
+        <p>{{ t('New deals start often - check back soon, or browse everything in the shop.') }}</p>
+        <a href="{{ url_for('store.index') }}" class="btn btn-primary">{{ t('Browse all products') }}</a>
     </div>
     {% endif %}
 </div>

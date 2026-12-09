@@ -3,11 +3,11 @@
 {% from 'includes/_product_strip.html' import product_strip with context %}
 
 {% set is_category = current_category and current_category != 'All' %}
-{% block title %}{% if is_category %}{{ current_category }}{% if current_page > 1 %} - page {{ current_page }}{% endif %} | {{ SITE_NAME }}{% else %}{{ SITE_NAME }} | Online shopping in Kenya{% if current_page > 1 %} - page {{ current_page }}{% endif %}{% endif %}{% endblock %}
-{% block meta_description %}{% if is_category %}Shop {{ current_category }} at {{ SITE_NAME }}: {{ total_products }} product{{ '' if total_products == 1 else 's' }}, honest prices, delivery across Kenya. Pay with M-Pesa or cash.{% else %}{{ SHOP.tagline }} Pay with M-Pesa or cash.{% endif %}{% endblock %}
+{% block title %}{% if is_category %}{{ t(current_category) }}{% if current_page > 1 %} - {{ t('page {n}', n=current_page) }}{% endif %} | {{ SITE_NAME }}{% else %}{{ SITE_NAME }} | {{ t('Online shopping in Kenya') }}{% if current_page > 1 %} - {{ t('page {n}', n=current_page) }}{% endif %}{% endif %}{% endblock %}
+{% block meta_description %}{% if is_category %}{{ t('Shop {category} at {shop}: {count}, honest prices, delivery across Kenya. Pay with M-Pesa or cash.', category=t(current_category), shop=SITE_NAME, count=tn(total_products, '{n} product', '{n} products')) }}{% else %}{{ SHOP.tagline }} {{ t('Pay with M-Pesa or cash.') }}{% endif %}{% endblock %}
 {# an empty category (or a made-up ?category=, or a page past the end) is not worth a search result #}
 {% block meta_robots %}{{ 'noindex, follow' if not products and (is_category or current_page > 1) else '' }}{% endblock %}
-{% block og_title %}{% if is_category %}{{ current_category }} - {{ SITE_NAME }}{% else %}{{ SITE_NAME }}{% endif %}{% endblock %}
+{% block og_title %}{% if is_category %}{{ t(current_category) }} - {{ SITE_NAME }}{% else %}{{ SITE_NAME }}{% endif %}{% endblock %}
 {% block structured_data %}{% if not is_category and current_page == 1 %}
     <script type="application/ld+json">{{ shop_jsonld(SHOP)|tojson }}</script>
 {% endif %}{% endblock %}
@@ -21,45 +21,45 @@
     <!-- Top section: Categories and Banner side by side -->
     <div class="d-flex align-items-start mb-4 top-section-flex-wrapper">
         <aside id="index-page-sidebar">
-            <h3>Categories</h3>
+            <h3>{{ t('Categories') }}</h3>
             <div class="list-group list-group-flush">
-                <a href="{{ url_for('store.index', category='All') }}" class="list-group-item list-group-item-action {% if current_category == 'All' or not current_category %}active{% endif %}"><i class="fas fa-th-large" aria-hidden="true"></i>All Categories</a>
+                <a href="{{ url_for('store.index', category='All') }}" class="list-group-item list-group-item-action {% if current_category == 'All' or not current_category %}active{% endif %}"><i class="fas fa-th-large" aria-hidden="true"></i>{{ t('All Categories') }}</a>
                 {% for cat_nav in categories_for_navbar %}
-                    <a href="{{ url_for('store.index', category=cat_nav) }}" class="list-group-item list-group-item-action {% if current_category == cat_nav %}active{% endif %}">{{ cat_icon(cat_nav) }}{{ cat_nav }}</a>
+                    <a href="{{ url_for('store.index', category=cat_nav) }}" class="list-group-item list-group-item-action {% if current_category == cat_nav %}active{% endif %}">{{ cat_icon(cat_nav) }}{{ t(cat_nav) }}</a>
                 {% else %}
-                    <a href="{{ url_for('store.index', category='Electronics') }}" class="list-group-item list-group-item-action">Electronics</a>
-                    <a href="{{ url_for('store.index', category='Home Appliance') }}" class="list-group-item list-group-item-action">Home Appliance</a>
-                    <a href="{{ url_for('store.index', category='Fashion') }}" class="list-group-item list-group-item-action">Fashion</a>
+                    <a href="{{ url_for('store.index', category='Electronics') }}" class="list-group-item list-group-item-action">{{ t('Electronics') }}</a>
+                    <a href="{{ url_for('store.index', category='Home Appliance') }}" class="list-group-item list-group-item-action">{{ t('Home Appliance') }}</a>
+                    <a href="{{ url_for('store.index', category='Fashion') }}" class="list-group-item list-group-item-action">{{ t('Fashion') }}</a>
                 {% endfor %}
             </div>
         </aside>
 
         <div class="banner-section-wrapper">
-            <nav class="category-chips d-lg-none" aria-label="Categories">
-                <a href="{{ url_for('store.index', category='All') }}" class="chip {% if current_category == 'All' or not current_category %}active{% endif %}" {% if current_category == 'All' or not current_category %}aria-current="page"{% endif %}><i class="fas fa-th-large" aria-hidden="true"></i>All</a>
+            <nav class="category-chips d-lg-none" aria-label="{{ t('Categories') }}">
+                <a href="{{ url_for('store.index', category='All') }}" class="chip {% if current_category == 'All' or not current_category %}active{% endif %}" {% if current_category == 'All' or not current_category %}aria-current="page"{% endif %}><i class="fas fa-th-large" aria-hidden="true"></i>{{ t('All') }}</a>
                 {% for cat_nav in categories_for_navbar %}
-                    <a href="{{ url_for('store.index', category=cat_nav) }}" class="chip {% if current_category == cat_nav %}active{% endif %}" {% if current_category == cat_nav %}aria-current="page"{% endif %}>{{ cat_icon(cat_nav) }}{{ cat_nav }}</a>
+                    <a href="{{ url_for('store.index', category=cat_nav) }}" class="chip {% if current_category == cat_nav %}active{% endif %}" {% if current_category == cat_nav %}aria-current="page"{% endif %}>{{ cat_icon(cat_nav) }}{{ t(cat_nav) }}</a>
                 {% endfor %}
             </nav>
             {% set filtering = current_category and current_category != 'All' %}
             {% if filtering %}
             <div class="category-header">
                 <div>
-                    <span class="category-kicker">Category</span>
-                    <h1>{{ current_category }}</h1>
-                    <p>{{ total_products }} product{{ '' if total_products == 1 else 's' }}</p>
+                    <span class="category-kicker">{{ t('Category') }}</span>
+                    <h1>{{ t(current_category) }}</h1>
+                    <p>{{ tn(total_products, '{n} product', '{n} products') }}</p>
                 </div>
-                <a href="{{ url_for('store.index') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-times mr-1"></i>Clear filter</a>
+                <a href="{{ url_for('store.index') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-times mr-1"></i>{{ t('Clear filter') }}</a>
             </div>
             {% elif promotions %}
-            <section class="promo-strip" aria-roledescription="carousel" aria-label="Current offers" data-count="{{ promotions|length }}">
+            <section class="promo-strip" aria-roledescription="carousel" aria-label="{{ t('Current offers') }}" data-count="{{ promotions|length }}">
                 <div class="promo-viewport">
                     <div class="promo-track">
                         {% for promo in promotions %}
                         {% set has_img = promo.image_path and product_img(promo.image_path) != product_img(None) %}
                         {# Promotions aren't linked to a product, so a "was" price / -% badge can't be checked
                            against the honest-price rules (shop/pricing.py): only the promo price is shown. #}
-                        <a class="promo-tile" href="{{ promo.target_url|safe_link }}" aria-roledescription="slide" aria-label="{{ loop.index }} of {{ loop.length }}: {{ promo.title }}">
+                        <a class="promo-tile" href="{{ promo.target_url|safe_link }}" aria-roledescription="slide" aria-label="{{ t('{i} of {n}', i=loop.index, n=loop.length) }}: {{ promo.title }}">
                             <div class="promo-media {% if not has_img %}is-plain{% endif %}">
                                 {% if has_img %}
                                     <img src="{{ product_img(promo.image_path, 'promo') }}" alt="{{ promo.alt_text or promo.title }}" loading="{{ 'eager' if loop.index <= 3 else 'lazy' }}">
@@ -77,23 +77,23 @@
                                 {% elif promo.discount_text %}
                                     <p class="promo-sub">{{ promo.discount_text }}</p>
                                 {% endif %}
-                                <span class="promo-cta"><span class="promo-cta-btn">Shop now <i class="fas fa-arrow-right" aria-hidden="true"></i></span></span>
+                                <span class="promo-cta"><span class="promo-cta-btn">{{ t('Shop now') }} <i class="fas fa-arrow-right" aria-hidden="true"></i></span></span>
                             </div>
                         </a>
                         {% endfor %}
                     </div>
                 </div>
                 {% if promotions|length > 1 %}
-                <button type="button" class="promo-nav promo-prev" aria-label="Previous offer"><i class="fas fa-chevron-left"></i></button>
-                <button type="button" class="promo-nav promo-next" aria-label="Next offer"><i class="fas fa-chevron-right"></i></button>
-                <div class="promo-dots" role="tablist" aria-label="Choose offer"></div>
+                <button type="button" class="promo-nav promo-prev" aria-label="{{ t('Previous offer') }}"><i class="fas fa-chevron-left"></i></button>
+                <button type="button" class="promo-nav promo-next" aria-label="{{ t('Next offer') }}"><i class="fas fa-chevron-right"></i></button>
+                <div class="promo-dots" role="tablist" aria-label="{{ t('Choose offer') }}"></div>
                 {% endif %}
             </section>
             {% else %}
             <div class="home-hero">
-                <h1>Shop smarter at {{ SITE_NAME }}</h1>
-                <p>Electronics, fashion, home appliances and more, delivered to your door. Pay with M-Pesa or cash on delivery.</p>
-                <a href="#all-products" class="btn btn-light">Browse products</a>
+                <h1>{{ t('Shop smarter at {shop}', shop=SITE_NAME) }}</h1>
+                <p>{{ t('Electronics, fashion, home appliances and more, delivered to your door. Pay with M-Pesa or cash on delivery.') }}</p>
+                <a href="#all-products" class="btn btn-light">{{ t('Browse products') }}</a>
             </div>
             {% endif %}
         </div>
@@ -102,23 +102,23 @@
     {% if not filtering %}
     <!-- Why shop with us -->
     <section class="why-strip" aria-labelledby="why-title">
-        <h2 id="why-title" class="sr-only">Why shop with us</h2>
+        <h2 id="why-title" class="sr-only">{{ t('Why shop with us') }}</h2>
         <ul class="why-list">
             <li class="why-item">
                 <span class="why-icon"><i class="fas fa-key" aria-hidden="true"></i></span>
-                <span><strong>Delivery PIN</strong><small>Only you can confirm delivery, with your 4-digit PIN</small></span>
+                <span><strong>{{ t('Delivery PIN') }}</strong><small>{{ t('Only you can confirm delivery, with your 4-digit PIN') }}</small></span>
             </li>
             <li class="why-item">
                 <span class="why-icon"><i class="fas fa-camera" aria-hidden="true"></i></span>
-                <span><strong>Packing proof</strong><small>See a photo of your item before we send it</small></span>
+                <span><strong>{{ t('Packing proof') }}</strong><small>{{ t('See a photo of your item before we send it') }}</small></span>
             </li>
             <li class="why-item">
                 <span class="why-icon is-ok"><i class="fas fa-check-circle" aria-hidden="true"></i></span>
-                <span><strong><a href="{{ url_for('pages.page_honest_prices') }}">Honest prices</a></strong><small>Every discount is checked against real price history</small></span>
+                <span><strong><a href="{{ url_for('pages.page_honest_prices') }}">{{ t('Honest prices') }}</a></strong><small>{{ t('Every discount is checked against real price history') }}</small></span>
             </li>
             <li class="why-item">
                 <span class="why-icon is-mpesa"><i class="fas fa-mobile-alt" aria-hidden="true"></i></span>
-                <span><strong>M-Pesa or cash</strong><small>Pay with M-Pesa or cash on delivery</small></span>
+                <span><strong>{{ t('M-Pesa or cash') }}</strong><small>{{ t('Pay with M-Pesa or cash on delivery') }}</small></span>
             </li>
         </ul>
     </section>
@@ -128,20 +128,20 @@
     {% if home_deals and not filtering %}
     <section class="home-deals" aria-labelledby="deals-title">
         <div class="section-title-bar section-title-row">
-            <h2 id="deals-title">Pamoja deals</h2>
-            <a href="{{ url_for('deals.deal_list') }}" class="section-link">See all <i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+            <h2 id="deals-title">{{ t('Pamoja deals') }}</h2>
+            <a href="{{ url_for('deals.deal_list') }}" class="section-link">{{ t('See all') }} <i class="fas fa-chevron-right" aria-hidden="true"></i></a>
         </div>
-        <p class="section-sub">Buy together with friends and everyone pays less.</p>
+        <p class="section-sub">{{ t('Buy together with friends and everyone pays less.') }}</p>
         <div class="deal-grid">
             {% for deal in home_deals %}
             <a class="deal-card" href="{{ url_for('deals.deal_page', deal_id=deal.id) }}">
                 <img src="{{ product_img(deal.product_image, 'card') }}" alt="" loading="lazy">
                 <div class="deal-card-body">
                     <strong class="deal-card-title">{{ deal.title or deal.product_name }}</strong>
-                    <div class="deal-card-price"><span>{{ deal.current_price|money }}</span> <small>now · down to {{ deal.best_price|money }}</small></div>
+                    <div class="deal-card-price"><span>{{ deal.current_price|money }}</span> <small>{{ t('now · down to {price}', price=deal.best_price|money) }}</small></div>
                     <div class="deal-progress" aria-hidden="true"><span style="width: {{ deal.progress }}%"></span></div>
-                    <small class="text-muted">{{ deal.buyers }} joined{% if deal.next_tier %} · {{ deal.next_tier.needed }} more for {{ deal.next_tier.price|money }}{% endif %}</small>
-                    <span class="deal-card-cta">Join now <i class="fas fa-chevron-right" aria-hidden="true"></i></span>
+                    <small class="text-muted">{{ t('{n} joined', n=deal.buyers) }}{% if deal.next_tier %} · {{ t('{n} more for {price}', n=deal.next_tier.needed, price=deal.next_tier.price|money) }}{% endif %}</small>
+                    <span class="deal-card-cta">{{ t('Join now') }} <i class="fas fa-chevron-right" aria-hidden="true"></i></span>
                 </div>
             </a>
             {% endfor %}
@@ -156,10 +156,10 @@
     {% if featured_products and not filtering and total_products > per_page %}
     <section class="horizontal-scroll-section" aria-labelledby="featured-title">
         <div class="section-title-bar section-title-row">
-            <h2 id="featured-title">Featured products</h2>
+            <h2 id="featured-title">{{ t('Featured products') }}</h2>
             <span class="scroll-btns d-none d-md-flex">
-                <button type="button" class="scroll-btn" data-scroll="-1" aria-label="Scroll featured products left"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
-                <button type="button" class="scroll-btn" data-scroll="1" aria-label="Scroll featured products right"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+                <button type="button" class="scroll-btn" data-scroll="-1" aria-label="{{ t('Scroll left') }}"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+                <button type="button" class="scroll-btn" data-scroll="1" aria-label="{{ t('Scroll right') }}"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
             </span>
         </div>
         <div class="horizontal-scroll-wrapper" id="featured-strip">
@@ -176,18 +176,18 @@
     <!-- All Products Grid -->
     <section class="all-products-section" id="all-products" aria-labelledby="all-title">
         <div class="section-title-bar section-title-row">
-            <h2 id="all-title">{% if current_category and current_category != 'All' %}{{ current_category }}{% else %}All products{% endif %}</h2>
+            <h2 id="all-title">{% if current_category and current_category != 'All' %}{{ t(current_category) }}{% else %}{{ t('All products') }}{% endif %}</h2>
             {% if products %}
             <form method="GET" action="{{ url_for('store.index') }}" class="sort-form">
                 {% if current_category and current_category != 'All' %}<input type="hidden" name="category" value="{{ current_category }}">{% endif %}
-                <span class="sort-count">{{ total_products }} product{{ '' if total_products == 1 else 's' }}</span>
-                <label for="sort" class="sr-only">Sort products</label>
+                <span class="sort-count">{{ tn(total_products, '{n} product', '{n} products') }}</span>
+                <label for="sort" class="sr-only">{{ t('Sort products') }}</label>
                 <select name="sort" id="sort" class="form-control form-control-sm js-autosubmit">
-                    <option value="newest" {% if current_sort == 'newest' %}selected{% endif %}>Newest first</option>
-                    <option value="price_low" {% if current_sort == 'price_low' %}selected{% endif %}>Price: low to high</option>
-                    <option value="price_high" {% if current_sort == 'price_high' %}selected{% endif %}>Price: high to low</option>
+                    <option value="newest" {% if current_sort == 'newest' %}selected{% endif %}>{{ t('Newest first') }}</option>
+                    <option value="price_low" {% if current_sort == 'price_low' %}selected{% endif %}>{{ t('Price: low to high') }}</option>
+                    <option value="price_high" {% if current_sort == 'price_high' %}selected{% endif %}>{{ t('Price: high to low') }}</option>
                 </select>
-                <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Sort</button></noscript>
+                <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">{{ t('Sort') }}</button></noscript>
             </form>
             {% endif %}
         </div>
@@ -209,9 +209,9 @@
             {% else %}
             <div class="empty-state">
                 <span class="empty-state-icon"><i class="fas fa-box-open" aria-hidden="true"></i></span>
-                <h2>Nothing here yet</h2>
-                <p>There are no products in this category right now. New stock arrives often.</p>
-                <a href="{{ url_for('store.index') }}" class="btn btn-primary">Browse all products</a>
+                <h2>{{ t('Nothing here yet') }}</h2>
+                <p>{{ t('There are no products in this category right now. New stock arrives often.') }}</p>
+                <a href="{{ url_for('store.index') }}" class="btn btn-primary">{{ t('Browse all products') }}</a>
             </div>
             {% endif %}
         </div>

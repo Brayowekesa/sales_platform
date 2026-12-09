@@ -7,11 +7,11 @@ Expects from the calling template's context:
 - query_params: (dict) additional query parameters to include in the links (e.g., {'category': 'Books'})
 #}
 {% if total_pages and total_pages > 1 %}
-<nav aria-label="Page navigation" class="mt-4">
+<nav aria-label="{{ t('Pages') }}" class="mt-4">
     <ul class="pagination justify-content-center">
         {# Previous Page Link #}
         <li class="page-item {% if current_page == 1 %}disabled{% endif %}">
-            <a class="page-link" href="{{ url_for(endpoint, page=current_page-1, **query_params) if current_page > 1 else '#' }}" aria-label="Previous">
+            <a class="page-link" href="{{ url_for(endpoint, page=current_page-1, **query_params) if current_page > 1 else '#' }}" aria-label="{{ t('Previous') }}">
                 <span aria-hidden="true">«</span>
             </a>
         </li>
@@ -45,7 +45,7 @@ Expects from the calling template's context:
 
         {# Next Page Link #}
         <li class="page-item {% if current_page == total_pages %}disabled{% endif %}">
-            <a class="page-link" href="{{ url_for(endpoint, page=current_page+1, **query_params) if current_page < total_pages else '#' }}" aria-label="Next">
+            <a class="page-link" href="{{ url_for(endpoint, page=current_page+1, **query_params) if current_page < total_pages else '#' }}" aria-label="{{ t('Next') }}">
                 <span aria-hidden="true">»</span>
             </a>
         </li>

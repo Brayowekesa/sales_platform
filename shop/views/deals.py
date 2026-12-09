@@ -3,6 +3,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user, login_required
 
 from shop.db import get_db_connection
+from shop.i18n import t
 from shop.deals import close_due_deals, deal_info, open_deals, utc_now_str
 from shop.variants import load_variants, options_of, resolve_choice
 
@@ -67,7 +68,7 @@ def join_deal(deal_id):
                                  AND COALESCE(variant_id, 0) <> ?''', (current_user.id, deal_id, variant_id or 0)).fetchone()[0]
         allowed = deal['max_per_buyer'] - int(others or 0)
         if allowed < 1:
-            flash(f"This deal allows {deal['max_per_buyer']} per person, and they're already in your cart.", 'info')
+            flash(t('This deal allows {n} per person, and they are already in your cart.', n=deal['max_per_buyer']), 'info')
             return redirect(url_for('cart.view_cart'))
         quantity = max(1, min(quantity, allowed, variant['stock'] if variant else deal['stock']))
         existing = conn.execute('SELECT id FROM carts WHERE user_id = ? AND product_id = ? AND COALESCE(variant_id, 0) = ?',

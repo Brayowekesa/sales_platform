@@ -1,17 +1,17 @@
 {% extends "layout.html" %}
 {% from 'includes/_macros.html' import cat_icon %}
 
-{% block title %}{% if query %}Results for "{{ query }}"{% else %}Search{% endif %} - {{ SITE_NAME }}{% endblock %}
+{% block title %}{% if query %}{{ t('Results for "{query}"', query=query) }}{% else %}{{ t('Search') }}{% endif %} - {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
 <div class="container page-shell search-page">
     <div class="page-head">
         {% if query %}
-        <h1 class="page-heading">Results for "{{ query }}"</h1>
-        <p class="page-sub">{% if results %}{{ total_results }} product{{ '' if total_results == 1 else 's' }} found{% else %}Nothing matched your search{% endif %}</p>
+        <h1 class="page-heading">{{ t('Results for "{query}"', query=query) }}</h1>
+        <p class="page-sub">{% if results %}{{ tn(total_results, '{n} product found', '{n} products found') }}{% else %}{{ t('Nothing matched your search') }}{% endif %}</p>
         {% else %}
-        <h1 class="page-heading">Search</h1>
-        <p class="page-sub">Find phones, kitchen items, clothes, school supplies and more.</p>
+        <h1 class="page-heading">{{ t('Search') }}</h1>
+        <p class="page-sub">{{ t('Find phones, kitchen items, clothes, school supplies and more.') }}</p>
         {% endif %}
     </div>
 
@@ -31,21 +31,21 @@
         <div class="search-empty">
             {% if query %}
             <span class="empty-state-icon"><i class="fas fa-search" aria-hidden="true"></i></span>
-            <h2>No products match "{{ query }}"</h2>
-            <p>Check the spelling, try a shorter word (for example "kettle" instead of "electric kettle"), or browse a category.</p>
+            <h2>{{ t('No products match "{query}"', query=query) }}</h2>
+            <p>{{ t('Check the spelling, try a shorter word (for example "kettle" instead of "electric kettle"), or browse a category.') }}</p>
             {% endif %}
             <form class="search-big" action="{{ url_for('store.search') }}" method="GET" role="search">
-                <label for="search-page-input" class="sr-only">Search products</label>
-                <input type="search" id="search-page-input" name="query" class="form-control" value="{{ query }}" placeholder="What are you looking for?" {% if not query %}autofocus{% endif %}>
-                <button type="submit" class="btn btn-primary"><i class="fas fa-search mr-1" aria-hidden="true"></i> Search</button>
+                <label for="search-page-input" class="sr-only">{{ t('Search products') }}</label>
+                <input type="search" id="search-page-input" name="query" class="form-control" value="{{ query }}" placeholder="{{ t('What are you looking for?') }}" {% if not query %}autofocus{% endif %}>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-search mr-1" aria-hidden="true"></i> {{ t('Search') }}</button>
             </form>
-            <p class="search-empty-label">Or browse a category</p>
-            <nav class="category-chips is-wrapping" aria-label="Categories">
+            <p class="search-empty-label">{{ t('Or browse a category') }}</p>
+            <nav class="category-chips is-wrapping" aria-label="{{ t('Categories') }}">
                 {% for cat in categories_for_navbar %}
-                <a href="{{ url_for('store.index', category=cat) }}" class="chip">{{ cat_icon(cat) }}{{ cat }}</a>
+                <a href="{{ url_for('store.index', category=cat) }}" class="chip">{{ cat_icon(cat) }}{{ t(cat) }}</a>
                 {% endfor %}
             </nav>
-            <a href="{{ url_for('store.index') }}" class="btn btn-outline-secondary mt-2">Browse all products</a>
+            <a href="{{ url_for('store.index') }}" class="btn btn-outline-secondary mt-2">{{ t('Browse all products') }}</a>
         </div>
     {% endif %}
 </div>
