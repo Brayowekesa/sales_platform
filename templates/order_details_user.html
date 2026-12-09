@@ -1,8 +1,8 @@
 {% extends "layout.html" %}
 {% from 'includes/_macros.html' import status_badge, status_word %}
 
-{% block title %}Order #{{ order.id }} - {{ SITE_NAME }}{% endblock %}
-{% block wa_text %}Hi, I have a question about my order #{{ order.id }}.{% endblock %}
+{% block title %}{{ t('Order #{id}', id=order.id) }} - {{ SITE_NAME }}{% endblock %}
+{% block wa_text %}{{ t('Hi, I have a question about my order #{id}.', id=order.id) }}{% endblock %}
 
 {% block content %}
 <div class="container order-page my-4 my-md-5">
@@ -11,20 +11,20 @@
     <div class="order-thanks">
         <i class="fas fa-check-circle"></i>
         <div>
-            <h1>Thank you, your order is placed!</h1>
+            <h1>{{ t('Thank you, your order is placed!') }}</h1>
             {% if order.status == 'Pending Payment' %}
-                <p>Check your phone and enter your M-Pesa PIN to pay <strong>{{ order.total_amount|money }}</strong>. This page updates once the payment comes through.</p>
+                <p>{{ t('Check your phone and enter your M-Pesa PIN to pay') }} <strong>{{ order.total_amount|money }}</strong>. {{ t('This page updates once the payment comes through.') }}</p>
             {% elif order.is_gift %}
-                {% if sms_on %}<p>We'll text <strong>{{ order.contact_name }}</strong> ({{ order.contact_phone }}) that a parcel from you is coming, and keep them updated. No prices are shown to them{% if order.payment_method == 'Cash on Delivery' %}, except the amount to pay on delivery{% endif %}.</p>
-                {% else %}<p>We'll call <strong>{{ order.contact_name }}</strong> ({{ order.contact_phone }}) to deliver it. Send them their tracking link with the WhatsApp button below - it shows no prices{% if order.payment_method == 'Cash on Delivery' %}, except the amount to pay on delivery{% endif %}.</p>{% endif %}
+                {% if sms_on %}<p>{{ t('We\'ll text') }} <strong>{{ order.contact_name }}</strong> ({{ order.contact_phone }}) {{ t('that a parcel from you is coming, and keep them updated.') }} {{ t('No prices are shown to them, except the amount to pay on delivery.') if order.payment_method == 'Cash on Delivery' else t('No prices are shown to them.') }}</p>
+                {% else %}<p>{{ t('We\'ll call') }} <strong>{{ order.contact_name }}</strong> ({{ order.contact_phone }}) {{ t('to deliver it.') }} {{ t('Send them their tracking link with the WhatsApp button below - it shows no prices, except the amount to pay on delivery.') if order.payment_method == 'Cash on Delivery' else t('Send them their tracking link with the WhatsApp button below - it shows no prices.') }}</p>{% endif %}
             {% elif order.delivery_method == 'pickup' %}
-                <p>We'll call <strong>{{ order.contact_phone }}</strong> when it's ready to collect. Pay when you pick it up.</p>
+                <p>{{ t('We\'ll call') }} <strong>{{ order.contact_phone }}</strong> {{ t('when it\'s ready to collect. Pay when you pick it up.') }}</p>
             {% else %}
-                <p>We'll call <strong>{{ order.contact_phone }}</strong> to arrange delivery.{% if order.payment_method == 'Cash on Delivery' %} Pay when it arrives.{% endif %}</p>
+                <p>{{ t('We\'ll call') }} <strong>{{ order.contact_phone }}</strong> {{ t('to arrange delivery.') }}{% if order.payment_method == 'Cash on Delivery' %} {{ t('Pay when it arrives.') }}{% endif %}</p>
             {% endif %}
             <div class="order-thanks-actions">
-                <a href="{{ url_for('store.index') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-shopping-bag mr-1" aria-hidden="true"></i> Continue shopping</a>
-                <a href="https://wa.me/?text={{ ('I just ordered from ' ~ SITE_NAME ~ ' - ' ~ url_for('store.index', _external=True))|urlencode }}" target="_blank" rel="noopener" class="btn btn-whatsapp btn-sm"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> Tell a friend</a>
+                <a href="{{ url_for('store.index') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-shopping-bag mr-1" aria-hidden="true"></i> {{ t('Continue shopping') }}</a>
+                <a href="https://wa.me/?text={{ (t('I just ordered from {shop}', shop=SITE_NAME) ~ ' - ' ~ url_for('store.index', _external=True))|urlencode }}" target="_blank" rel="noopener" class="btn btn-whatsapp btn-sm"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> {{ t('Tell a friend') }}</a>
             </div>
         </div>
     </div>
@@ -32,59 +32,59 @@
 
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <div>
-            <h2 class="mb-0">Order #{{ order.id }}</h2>
-            <small class="text-muted">Placed {{ order.order_date_formatted }}</small>
+            <h2 class="mb-0">{{ t('Order #{id}', id=order.id) }}</h2>
+            <small class="text-muted">{{ t('Placed {date}', date=order.order_date_formatted) }}</small>
         </div>
         <div class="order-actions">
-            <a href="{{ url_for('orders.receipt', order_id=order.id) }}" class="btn btn-outline-secondary btn-sm order-receipt-link"><i class="fas fa-receipt mr-1" aria-hidden="true"></i> {{ 'Receipt' if order.status in ['Paid', 'Delivered'] else 'Order summary' }}</a>
+            <a href="{{ url_for('orders.receipt', order_id=order.id) }}" class="btn btn-outline-secondary btn-sm order-receipt-link"><i class="fas fa-receipt mr-1" aria-hidden="true"></i> {{ t('Receipt') if order.status in ['Paid', 'Delivered'] else t('Order summary') }}</a>
             <form method="POST" action="{{ url_for('orders.buy_again', order_id=order.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="btn btn-outline-primary btn-sm"><i class="fas fa-redo mr-1" aria-hidden="true"></i> Buy again</button>
+                <button class="btn btn-outline-primary btn-sm"><i class="fas fa-redo mr-1" aria-hidden="true"></i> {{ t('Buy again') }}</button>
             </form>
-            <a href="{{ url_for('orders.order_history') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left mr-1"></i> All orders</a>
+            <a href="{{ url_for('orders.order_history') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left mr-1"></i> {{ t('All orders') }}</a>
         </div>
     </div>
 
     {% if can_cancel %}
     <details class="cancel-box mb-3">
-        <summary><i class="fas fa-times-circle mr-1" aria-hidden="true"></i> Need to cancel this order?</summary>
+        <summary><i class="fas fa-times-circle mr-1" aria-hidden="true"></i> {{ t('Need to cancel this order?') }}</summary>
         <form method="POST" action="{{ url_for('orders.cancel_order', order_id=order.id) }}" class="cancel-form"
-              onsubmit="return confirm('Cancel order #{{ order.id }}? This can\'t be undone.');">
+              onsubmit="return confirm({{ t('Cancel order #{id}? This can\'t be undone.', id=order.id)|tojson|forceescape }});">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <p class="small text-muted mb-2">You can cancel until we send it. {% if order.payment_method == 'Cash on Delivery' %}Nothing has been paid, so there's nothing to refund.{% endif %}</p>
-            <label for="cancel-reason" class="form-label small">Why are you cancelling? <span class="text-muted">(helps us improve)</span></label>
+            <p class="small text-muted mb-2">{{ t('You can cancel until we send it.') }} {% if order.payment_method == 'Cash on Delivery' %}{{ t('Nothing has been paid, so there\'s nothing to refund.') }}{% endif %}</p>
+            <label for="cancel-reason" class="form-label small">{{ t('Why are you cancelling?') }} <span class="text-muted">({{ t('helps us improve') }})</span></label>
             <select name="reason" id="cancel-reason" class="form-control form-control-sm mb-2">
-                {% for key, label in cancel_reasons.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+                {% for key, label in cancel_reasons.items() %}<option value="{{ key }}">{{ t(label) }}</option>{% endfor %}
             </select>
-            <input type="text" name="note" class="form-control form-control-sm mb-2" maxlength="200" placeholder="Anything else? (optional)" aria-label="Anything else (optional)">
-            <button class="btn btn-outline-danger btn-sm">Cancel order</button>
+            <input type="text" name="note" class="form-control form-control-sm mb-2" maxlength="200" placeholder="{{ t('Anything else? (optional)') }}" aria-label="{{ t('Anything else (optional)') }}">
+            <button class="btn btn-outline-danger btn-sm">{{ t('Cancel order') }}</button>
         </form>
     </details>
     {% elif order.status in ('Paid', 'Shipped') %}
-    <p class="small text-muted mb-3"><i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Need to change or cancel this order? It's {{ 'paid' if order.status == 'Paid' else 'on its way' }}, so please <a href="{{ url_for('pages.page_contact') }}">contact us</a> and we'll help.</p>
+    <p class="small text-muted mb-3"><i class="fas fa-info-circle mr-1" aria-hidden="true"></i> {{ t('Need to change or cancel this order? It\'s paid, so please') if order.status == 'Paid' else t('Need to change or cancel this order? It\'s on its way, so please') }} <a href="{{ url_for('pages.page_contact') }}">{{ t('contact us') }}</a> {{ t('and we\'ll help.') }}</p>
     {% endif %}
 
     {# ---------- Returns ---------- #}
     {% if return_requests or return_ok or (order.status == 'Delivered' and return_why) %}
     <section id="returns" class="order-card return-box mb-3" aria-labelledby="returns-title">
-        <h3 id="returns-title" class="h6 mb-2"><i class="fas fa-undo mr-1" aria-hidden="true"></i> Returns</h3>
+        <h3 id="returns-title" class="h6 mb-2"><i class="fas fa-undo mr-1" aria-hidden="true"></i> {{ t('Returns') }}</h3>
         {% for r in return_requests %}
         <div class="return-status">
             <div class="d-flex flex-wrap align-items-center justify-content-between" style="gap:.5rem">
-                <strong>Return #{{ r.id }}: {% for i in r['items'] %}{{ i.name }}{% if i.variant_label %} ({{ i.variant_label }}){% endif %} × {{ i.quantity }}{{ ', ' if not loop.last }}{% endfor %}</strong>
-                <span class="status-badge {{ r.badge }}">{{ r.label }}</span>
+                <strong>{{ t('Return #{id}:', id=r.id) }} {% for i in r['items'] %}{{ i.name }}{% if i.variant_label %} ({{ i.variant_label }}){% endif %} × {{ i.quantity }}{{ ', ' if not loop.last }}{% endfor %}</strong>
+                <span class="status-badge {{ r.badge }}">{{ t(r.label) }}</span>
             </div>
-            <p class="mb-1 mt-1">{{ r.message }}{% if r.status == 'refunded' %} <strong>{{ r.refund_amount|money }}</strong>{% if r.refund_ref %} (M-Pesa {{ r.refund_ref }}){% endif %}.{% endif %}</p>
-            {% if r.staff_note %}<p class="return-note mb-1"><strong>From us:</strong> {{ r.staff_note }}</p>{% endif %}
-            <small class="text-muted">{{ r.reason_label }} · you asked for: {{ r.wants_label|lower }} · sent {{ r.created_at|localtime }}</small>
+            <p class="mb-1 mt-1">{{ t(r.message) }}{% if r.status == 'refunded' %} <strong>{{ r.refund_amount|money }}</strong>{% if r.refund_ref %} (M-Pesa {{ r.refund_ref }}){% endif %}.{% endif %}</p>
+            {% if r.staff_note %}<p class="return-note mb-1"><strong>{{ t('From us:') }}</strong> {{ r.staff_note }}</p>{% endif %}
+            <small class="text-muted">{{ t(r.reason_label) }} · {{ t('you asked for: {what}', what=t(r.wants_label)|lower) }} · {{ t('sent {date}', date=r.created_at|localtime) }}</small>
         </div>
         {% endfor %}
         {% if return_ok %}
-        <p class="mb-2 {{ 'mt-3' if return_requests }}">Something wrong, or not what you expected? You can ask to return items until <strong>{{ return_why|localtime }}</strong>.</p>
-        <a href="{{ url_for('orders.request_return', order_id=order.id) }}" class="btn btn-outline-primary btn-sm"><i class="fas fa-undo mr-1" aria-hidden="true"></i> Return an item</a>
-        <a href="{{ url_for('pages.page_returns') }}" class="btn btn-link btn-sm">Returns policy</a>
+        <p class="mb-2 {{ 'mt-3' if return_requests }}">{{ t('Something wrong, or not what you expected? You can ask to return items until') }} <strong>{{ return_why|localtime }}</strong>.</p>
+        <a href="{{ url_for('orders.request_return', order_id=order.id) }}" class="btn btn-outline-primary btn-sm"><i class="fas fa-undo mr-1" aria-hidden="true"></i> {{ t('Return an item') }}</a>
+        <a href="{{ url_for('pages.page_returns') }}" class="btn btn-link btn-sm">{{ t('Returns policy') }}</a>
         {% elif return_why and not return_requests %}
-        <p class="small text-muted mb-0">{{ return_why }}</p>
+        <p class="small text-muted mb-0">{{ t(return_why) }}</p>
         {% endif %}
     </section>
     {% endif %}
@@ -94,8 +94,8 @@
         {% if progress.current is none %}
             <div class="order-stopped">
                 <i class="fas fa-times-circle"></i>
-                <div><strong>{{ order.status }}</strong>
-                    <p class="mb-0">{% if order.status == 'Payment Failed' %}The M-Pesa payment didn't go through. Your items were returned to stock - you can order again any time.{% else %}This order is no longer active. Contact us if you have questions.{% endif %}</p>
+                <div><strong>{{ t(order.status) }}</strong>
+                    <p class="mb-0">{% if order.status == 'Payment Failed' %}{{ t('The M-Pesa payment didn\'t go through. Your items were returned to stock - you can order again any time.') }}{% else %}{{ t('This order is no longer active. Contact us if you have questions.') }}{% endif %}</p>
                 </div>
             </div>
         {% else %}
@@ -103,18 +103,18 @@
                 {% for step in progress.steps %}
                 <li class="{{ 'is-done' if loop.index0 < progress.current else ('is-current' if loop.index0 == progress.current else '') }}">
                     <span class="dot">{% if loop.index0 < progress.current %}<i class="fas fa-check"></i>{% else %}{{ loop.index }}{% endif %}</span>
-                    <span class="label">{{ step }}</span>
+                    <span class="label">{{ t(step) }}</span>
                 </li>
                 {% endfor %}
             </ol>
-            {% if order.status == 'Pending Payment' %}<p class="order-tracker-note"><i class="fas fa-mobile-alt mr-1"></i> Waiting for your M-Pesa payment.</p>{% endif %}
+            {% if order.status == 'Pending Payment' %}<p class="order-tracker-note"><i class="fas fa-mobile-alt mr-1"></i> {{ t('Waiting for your M-Pesa payment.') }}</p>{% endif %}
         {% endif %}
 
         {% if history %}
         <details class="order-history-log" open>
-            <summary>Order updates</summary>
+            <summary>{{ t('Order updates') }}</summary>
             <ul>
-                <li><span class="when">{{ order.order_date|localtime }}</span><span>Order placed</span></li>
+                <li><span class="when">{{ order.order_date|localtime }}</span><span>{{ t('Order placed') }}</span></li>
                 {% for h in history %}
                 <li><span class="when">{{ h.created_at|localtime }}</span><span>{{ status_word(h.status, order.delivery_method == 'pickup') }}{% if h.note %} - <span class="text-muted">{{ h.note }}</span>{% endif %}</span></li>
                 {% endfor %}
@@ -127,14 +127,14 @@
     {% if open_deal %}
     <a class="deal-box mb-4" href="{{ url_for('deals.deal_page', deal_id=open_deal.id) }}">
         <span class="deal-box-icon"><i class="fas fa-users"></i></span>
-        <span class="deal-box-text"><strong>Your Pamoja deal is still running - price now {{ open_deal.current_price|money }}</strong>
-            <small>{{ open_deal.buyers }} joined{% if open_deal.next_tier %} · {{ open_deal.next_tier.needed }} more to drop to {{ open_deal.next_tier.price|money }}{% endif %}.
-            We send your order when the deal ends ({{ open_deal.ends_at|localtime('%d %b, %H:%M') }}). Share it to bring the price down!</small></span>
-        <span class="deal-box-go">Share <i class="fas fa-chevron-right"></i></span>
+        <span class="deal-box-text"><strong>{{ t('Your Pamoja deal is still running - price now {price}', price=open_deal.current_price|money) }}</strong>
+            <small>{{ t('{n} joined', n=open_deal.buyers) }}{% if open_deal.next_tier %} · {{ t('{n} more to drop to {price}', n=open_deal.next_tier.needed, price=open_deal.next_tier.price|money) }}{% endif %}.
+            {{ t('We send your order when the deal ends ({date}). Share it to bring the price down!', date=open_deal.ends_at|localtime('%d %b, %H:%M')) }}</small></span>
+        <span class="deal-box-go">{{ t('Share') }} <i class="fas fa-chevron-right"></i></span>
     </a>
     {% endif %}
     {% if order.deal_refund_due %}
-    <div class="alert alert-info"><i class="fas fa-undo mr-1"></i> Good news: the Pamoja deal ended at a lower price. We'll send <strong>{{ order.deal_refund_due|money }}</strong> back to your M-Pesa.</div>
+    <div class="alert alert-info"><i class="fas fa-undo mr-1"></i> {{ t('Good news: the Pamoja deal ended at a lower price. We\'ll send') }} <strong>{{ order.deal_refund_due|money }}</strong> {{ t('back to your M-Pesa.') }}</div>
     {% endif %}
 
     {# ---------- Tuma kwa Mama: who it's going to ---------- #}
@@ -142,18 +142,18 @@
     <div class="gift-card">
         <span class="gift-card-icon"><i class="fas fa-gift"></i></span>
         <div class="gift-card-body">
-            <span class="gift-card-kicker">Sending to</span>
+            <span class="gift-card-kicker">{{ t('Sending to') }}</span>
             <strong>{{ order.contact_name }}</strong> <span class="text-muted">· {{ order.contact_phone }}</span>
             {% if order.gift_message %}<p class="gift-card-message">"{{ order.gift_message }}"</p>{% endif %}
-            <p class="small text-muted mb-2">{% if sms_on %}We text them at each step{% if order.gift_notified_at %} (first text sent){% endif %}.{% else %}Send them their tracking link on WhatsApp so they can follow the parcel.{% endif %}</p>
+            <p class="small text-muted mb-2">{% if sms_on %}{{ t('We text them at each step (first text sent).') if order.gift_notified_at else t('We text them at each step.') }}{% else %}{{ t('Send them their tracking link on WhatsApp so they can follow the parcel.') }}{% endif %}</p>
             <div class="gift-card-actions">
                 {% set wa_to = order.contact_phone|replace(' ', '')|replace('+', '') %}{% if wa_to.startswith('0') %}{% set wa_to = '254' ~ wa_to[1:] %}{% endif %}
                 <a class="btn btn-whatsapp btn-sm" target="_blank" rel="noopener"
-                   href="https://wa.me/{{ wa_to }}?text={{ ('Hi ' ~ order.contact_name ~ ', I have sent you a parcel from ' ~ SITE_NAME ~ '! Follow it here: ' ~ gift_link)|urlencode }}"><i class="fab fa-whatsapp mr-1"></i> Send them the tracking link</a>
+                   href="https://wa.me/{{ wa_to }}?text={{ t('Hi {name}, I have sent you a parcel from {shop}! Follow it here: {link}', name=order.contact_name, shop=SITE_NAME, link=gift_link)|urlencode }}"><i class="fab fa-whatsapp mr-1"></i> {{ t('Send them the tracking link') }}</a>
                 {% if sms_on and order.status in ('Processing', 'Paid', 'Shipped') %}
                 <form method="POST" action="{{ url_for('orders.gift_resend', order_id=order.id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button class="btn btn-outline-secondary btn-sm"><i class="fas fa-sms mr-1"></i> Re-send their text</button>
+                    <button class="btn btn-outline-secondary btn-sm"><i class="fas fa-sms mr-1"></i> {{ t('Re-send their text') }}</button>
                 </form>
                 {% endif %}
             </div>
@@ -165,46 +165,46 @@
     {% if order.status == 'Shipped' and order.delivery_pin %}
     <div class="pin-card">
         <div>
-            <span class="pin-label">{{ 'Pickup PIN' if order.delivery_method == 'pickup' else 'Delivery PIN' }}</span>
+            <span class="pin-label">{{ t('Pickup PIN') if order.delivery_method == 'pickup' else t('Delivery PIN') }}</span>
             <span class="pin-code" aria-label="PIN {{ order.delivery_pin|join(' ') }}">{{ order.delivery_pin }}</span>
         </div>
-        <p class="mb-0">{% if order.is_gift %}We've texted this PIN to <strong>{{ order.contact_name }}</strong>. They give it to {{ 'the shop when they collect' if order.delivery_method == 'pickup' else 'the rider once they have the parcel' }} - only share it with them.
-        {% elif order.delivery_method == 'pickup' %}Show this PIN when you collect your order. Never share it before that.{% else %}Give this PIN to the rider <strong>only once you have your parcel</strong> and checked it. Never share it before that.{% endif %}</p>
+        <p class="mb-0">{% if order.is_gift %}{{ t('We\'ve texted this PIN to') }} <strong>{{ order.contact_name }}</strong>. {{ t('They give it to the shop when they collect - only share it with them.') if order.delivery_method == 'pickup' else t('They give it to the rider once they have the parcel - only share it with them.') }}
+        {% elif order.delivery_method == 'pickup' %}{{ t('Show this PIN when you collect your order. Never share it before that.') }}{% else %}{{ t('Give this PIN to the rider') }} <strong>{{ t('only once you have your parcel') }}</strong> {{ t('and checked it. Never share it before that.') }}{% endif %}</p>
     </div>
     {% endif %}
 
     {# ---------- Packing proof ---------- #}
     {% if proofs %}
     <div class="order-card proof-card" id="proof">
-        <h3 class="order-card-title"><i class="fas fa-camera mr-1"></i> Your item, before we send it</h3>
-        <p class="text-muted small mb-3">These are photos/video of the exact item we packed for you.</p>
+        <h3 class="order-card-title"><i class="fas fa-camera mr-1"></i> {{ t('Your item, before we send it') }}</h3>
+        <p class="text-muted small mb-3">{{ t('These are photos/video of the exact item we packed for you.') }}</p>
         <div class="proof-grid">
             {% for p in proofs %}
                 {% if p.kind == 'video' %}
                 <video class="proof-media" src="{{ url_for('orders.proof_file', order_id=order.id, proof_id=p.id) }}" controls preload="metadata" playsinline></video>
                 {% else %}
-                <a href="{{ url_for('orders.proof_file', order_id=order.id, proof_id=p.id) }}" target="_blank" rel="noopener"><img class="proof-media" src="{{ url_for('orders.proof_file', order_id=order.id, proof_id=p.id) }}" alt="Packing photo {{ loop.index }}" loading="lazy"></a>
+                <a href="{{ url_for('orders.proof_file', order_id=order.id, proof_id=p.id) }}" target="_blank" rel="noopener"><img class="proof-media" src="{{ url_for('orders.proof_file', order_id=order.id, proof_id=p.id) }}" alt="{{ t('Packing photo {n}', n=loop.index) }}" loading="lazy"></a>
                 {% endif %}
             {% endfor %}
         </div>
         {% if order.proof_response == 'ok' %}
-            <p class="proof-answer is-ok"><i class="fas fa-check-circle"></i> You confirmed this looks right. Thank you!</p>
+            <p class="proof-answer is-ok"><i class="fas fa-check-circle"></i> {{ t('You confirmed this looks right. Thank you!') }}</p>
         {% elif order.proof_response == 'problem' %}
-            <p class="proof-answer is-problem"><i class="fas fa-exclamation-circle"></i> You reported: "{{ order.proof_response_note }}". We'll contact you before sending.</p>
+            <p class="proof-answer is-problem"><i class="fas fa-exclamation-circle"></i> {{ t('You reported: "{note}". We\'ll contact you before sending.', note=order.proof_response_note) }}</p>
         {% elif order.status not in ['Delivered', 'Cancelled', 'Refunded', 'Payment Failed'] %}
         <div class="proof-actions">
             <form method="POST" action="{{ url_for('orders.proof_response', order_id=order.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="answer" value="ok">
-                <button class="btn btn-success"><i class="fas fa-check mr-1"></i> Looks right</button>
+                <button class="btn btn-success"><i class="fas fa-check mr-1"></i> {{ t('Looks right') }}</button>
             </form>
             <details class="proof-problem">
-                <summary class="btn btn-outline-danger">Something's wrong</summary>
+                <summary class="btn btn-outline-danger">{{ t('Something\'s wrong') }}</summary>
                 <form method="POST" action="{{ url_for('orders.proof_response', order_id=order.id) }}" class="mt-2">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="answer" value="problem">
-                    <textarea name="note" class="form-control mb-2" rows="2" maxlength="300" required placeholder="e.g. Wrong colour - I ordered black"></textarea>
-                    <button class="btn btn-danger btn-sm">Send to the shop</button>
+                    <textarea name="note" class="form-control mb-2" rows="2" maxlength="300" required placeholder="{{ t('e.g. Wrong colour - I ordered black') }}"></textarea>
+                    <button class="btn btn-danger btn-sm">{{ t('Send to the shop') }}</button>
                 </form>
             </details>
         </div>
@@ -216,7 +216,7 @@
         {# ---------- Items ---------- #}
         <div class="col-lg-7 mb-4">
             <div class="order-card h-100">
-                <h3 class="order-card-title">Items</h3>
+                <h3 class="order-card-title">{{ t('Items') }}</h3>
                 <ul class="order-items">
                     {% for item in order_items %}
                     <li>
@@ -231,11 +231,11 @@
                     {% endfor %}
                 </ul>
                 <dl class="summary-totals">
-                    <div><dt>Subtotal</dt><dd>{{ (order.subtotal if order.subtotal is not none else order.total_amount)|money }}</dd></div>
-                    <div><dt>Delivery</dt><dd>{{ 'Free' if not order.delivery_fee else order.delivery_fee|money }}</dd></div>
-                    {% if order.discount %}<div class="summary-discount"><dt>Promo code{% if order.promo_code %} {{ order.promo_code }}{% endif %}</dt><dd>- {{ order.discount|money }}</dd></div>{% endif %}
-                    {% if order.credit_used %}<div class="summary-discount"><dt>Credit used</dt><dd>- {{ order.credit_used|money }}</dd></div>{% endif %}
-                    <div class="summary-total"><dt>Total</dt><dd>{{ order.total_amount|money }}</dd></div>
+                    <div><dt>{{ t('Subtotal') }}</dt><dd>{{ (order.subtotal if order.subtotal is not none else order.total_amount)|money }}</dd></div>
+                    <div><dt>{{ t('Delivery') }}</dt><dd>{{ t('Free') if not order.delivery_fee else order.delivery_fee|money }}</dd></div>
+                    {% if order.discount %}<div class="summary-discount"><dt>{{ t('Promo code') }}{% if order.promo_code %} {{ order.promo_code }}{% endif %}</dt><dd>- {{ order.discount|money }}</dd></div>{% endif %}
+                    {% if order.credit_used %}<div class="summary-discount"><dt>{{ t('Credit used') }}</dt><dd>- {{ order.credit_used|money }}</dd></div>{% endif %}
+                    <div class="summary-total"><dt>{{ t('Total') }}</dt><dd>{{ order.total_amount|money }}</dd></div>
                 </dl>
             </div>
         </div>
@@ -243,23 +243,23 @@
         {# ---------- Delivery + payment ---------- #}
         <div class="col-lg-5 mb-4">
             <div class="order-card h-100">
-                <h3 class="order-card-title">{{ 'Pickup' if order.delivery_method == 'pickup' else 'Delivery' }}</h3>
+                <h3 class="order-card-title">{{ t('Pickup') if order.delivery_method == 'pickup' else t('Delivery') }}</h3>
                 <dl class="order-facts">
-                    {% if order.contact_name %}<dt>Receiver</dt><dd>{{ order.contact_name }}</dd>{% endif %}
-                    {% if order.contact_phone %}<dt>Phone</dt><dd>{{ order.contact_phone }}</dd>{% endif %}
-                    {% if order.delivery_zone %}<dt>{{ 'Pickup point' if order.delivery_method == 'pickup' else 'Area' }}</dt><dd>{{ order.delivery_zone }}</dd>{% endif %}
-                    {% if order.shipping_address and order.delivery_method != 'pickup' %}<dt>Address</dt><dd class="pre-line">{{ order.shipping_address }}</dd>{% endif %}
-                    {% if order.delivery_landmark and order.delivery_method != 'pickup' %}<dt>Landmark</dt><dd>{{ order.delivery_landmark }}</dd>{% endif %}
-                    {% if order.delivery_lat is not none and order.delivery_method != 'pickup' %}<dt>Map pin</dt><dd><i class="fas fa-check-circle text-success"></i> Added</dd>{% endif %}
+                    {% if order.contact_name %}<dt>{{ t('Receiver') }}</dt><dd>{{ order.contact_name }}</dd>{% endif %}
+                    {% if order.contact_phone %}<dt>{{ t('Phone') }}</dt><dd>{{ order.contact_phone }}</dd>{% endif %}
+                    {% if order.delivery_zone %}<dt>{{ t('Pickup point') if order.delivery_method == 'pickup' else t('Area') }}</dt><dd>{{ order.delivery_zone }}</dd>{% endif %}
+                    {% if order.shipping_address and order.delivery_method != 'pickup' %}<dt>{{ t('Address') }}</dt><dd class="pre-line">{{ order.shipping_address }}</dd>{% endif %}
+                    {% if order.delivery_landmark and order.delivery_method != 'pickup' %}<dt>{{ t('Landmark') }}</dt><dd>{{ order.delivery_landmark }}</dd>{% endif %}
+                    {% if order.delivery_lat is not none and order.delivery_method != 'pickup' %}<dt>{{ t('Map pin') }}</dt><dd><i class="fas fa-check-circle text-success"></i> {{ t('Added') }}</dd>{% endif %}
                 </dl>
-                <h3 class="order-card-title mt-3">Payment</h3>
+                <h3 class="order-card-title mt-3">{{ t('Payment') }}</h3>
                 <dl class="order-facts">
-                    <dt>Method</dt><dd>{{ order.payment_method or 'N/A' }}</dd>
-                    <dt>Status</dt><dd>{{ status_badge(order.status, 'customer', order.delivery_method == 'pickup') }}</dd>
+                    <dt>{{ t('Method') }}</dt><dd>{{ t(order.payment_method) if order.payment_method else t('N/A') }}</dd>
+                    <dt>{{ t('Status') }}</dt><dd>{{ status_badge(order.status, 'customer', order.delivery_method == 'pickup') }}</dd>
                 </dl>
-                <p class="small text-muted mb-0 mt-3">Questions about this order?
-                    {% if SHOP.whatsapp_link %}<a href="{{ SHOP.whatsapp_link }}?text={{ ('Hi, I have a question about my order #' ~ order.id)|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> Ask on WhatsApp</a> or
-                    {% endif %}<a href="{{ url_for('pages.page_contact') }}">contact us</a> and mention order #{{ order.id }}.</p>
+                <p class="small text-muted mb-0 mt-3">{{ t('Questions about this order?') }}
+                    {% if SHOP.whatsapp_link %}<a href="{{ SHOP.whatsapp_link }}?text={{ t('Hi, I have a question about my order #{id}', id=order.id)|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> {{ t('Ask on WhatsApp') }}</a> {{ t('or') }}
+                    {% endif %}<a href="{{ url_for('pages.page_contact') }}">{{ t('contact us') }}</a> {{ t('and mention order #{id}.', id=order.id) }}</p>
             </div>
         </div>
     </div>

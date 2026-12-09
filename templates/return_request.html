@@ -1,67 +1,67 @@
 {% extends "layout.html" %}
-{% block title %}Return items - order #{{ order.id }} - {{ SITE_NAME }}{% endblock %}
+{% block title %}{{ t('Return items - order #{id}', id=order.id) }} - {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
 <div class="container my-4 my-md-5 return-page">
-    <a href="{{ url_for('orders.order_details', order_id=order.id) }}" class="small"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> Back to order #{{ order.id }}</a>
-    <h1 class="h3 mt-2 mb-1">Return items</h1>
-    <p class="text-muted">Order #{{ order.id }} · you can ask until {{ deadline|localtime }}. We reply within 1 working day. <a href="{{ url_for('pages.page_returns') }}" target="_blank">Returns policy</a></p>
+    <a href="{{ url_for('orders.order_details', order_id=order.id) }}" class="small"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> {{ t('Back to order #{id}', id=order.id) }}</a>
+    <h1 class="h3 mt-2 mb-1">{{ t('Return items') }}</h1>
+    <p class="text-muted">{{ t('Order #{id} · you can ask until {date}. We reply within 1 working day.', id=order.id, date=deadline|localtime) }} <a href="{{ url_for('pages.page_returns') }}" target="_blank">{{ t('Returns policy') }}</a></p>
 
     {% if errors %}
-    <div class="alert alert-danger" role="alert"><ul class="mb-0 pl-3">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+    <div class="alert alert-danger" role="alert"><ul class="mb-0 pl-3">{% for e in errors %}<li>{{ t(e) }}</li>{% endfor %}</ul></div>
     {% endif %}
 
     <form method="POST" enctype="multipart/form-data" class="return-request-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
         <fieldset class="order-card mb-3">
-            <legend class="h6">1. Which items?</legend>
+            <legend class="h6">1. {{ t('Which items?') }}</legend>
             {% for i in items %}
             <div class="return-item {{ 'is-done' if not i.left }}">
                 <img src="{{ product_img(i.image, 'thumb') }}" alt="" width="56" height="56" loading="lazy">
                 <div class="return-item-name"><strong>{{ i.name }}</strong>{% if i.variant_label %} <span class="text-muted">({{ i.variant_label }})</span>{% endif %}
-                    <small class="d-block text-muted">{{ i.price|money }} each · bought {{ i.quantity }}{% if i.returned %} · {{ i.returned }} already in a return{% endif %}</small></div>
+                    <small class="d-block text-muted">{{ t('{price} each · bought {n}', price=i.price|money, n=i.quantity) }}{% if i.returned %} · {{ t('{n} already in a return', n=i.returned) }}{% endif %}</small></div>
                 {% if i.left %}
-                <label class="sr-only" for="qty-{{ i.id }}">How many {{ i.name }} to return</label>
+                <label class="sr-only" for="qty-{{ i.id }}">{{ t('How many {name} to return', name=i.name) }}</label>
                 <select id="qty-{{ i.id }}" name="qty_{{ i.id }}" class="form-control form-control-sm return-qty">
-                    {% for n in range(0, i.left + 1) %}<option value="{{ n }}" {{ 'selected' if form.get('qty_' ~ i.id) == n|string or (not form and items|length == 1 and n == i.left) }}>{{ 'Keep' if n == 0 else 'Return ' ~ n }}</option>{% endfor %}
+                    {% for n in range(0, i.left + 1) %}<option value="{{ n }}" {{ 'selected' if form.get('qty_' ~ i.id) == n|string or (not form and items|length == 1 and n == i.left) }}>{{ t('Keep') if n == 0 else t('Return {n}', n=n) }}</option>{% endfor %}
                 </select>
-                {% else %}<span class="small text-muted">Already returned</span>{% endif %}
+                {% else %}<span class="small text-muted">{{ t('Already returned') }}</span>{% endif %}
             </div>
             {% endfor %}
         </fieldset>
 
         <fieldset class="order-card mb-3">
-            <legend class="h6">2. What's wrong?</legend>
+            <legend class="h6">2. {{ t('What\'s wrong?') }}</legend>
             {% for code, label, needs_photo in reasons %}
             <div class="custom-control custom-radio mb-1">
                 <input type="radio" class="custom-control-input" id="reason-{{ code }}" name="reason" value="{{ code }}" required {{ 'checked' if form.get('reason') == code }} data-photo="{{ '1' if needs_photo }}">
-                <label class="custom-control-label" for="reason-{{ code }}">{{ label }}</label>
+                <label class="custom-control-label" for="reason-{{ code }}">{{ t(label) }}</label>
             </div>
             {% endfor %}
-            <label for="details" class="form-label mt-2">Tell us more <span class="text-muted" id="details-hint">(optional)</span></label>
-            <textarea id="details" name="details" class="form-control" rows="3" maxlength="1000" placeholder="e.g. The left earphone makes no sound.">{{ form.get('details', '') }}</textarea>
+            <label for="details" class="form-label mt-2">{{ t('Tell us more') }} <span class="text-muted" id="details-hint">{{ t('(optional)') }}</span></label>
+            <textarea id="details" name="details" class="form-control" rows="3" maxlength="1000" placeholder="{{ t('e.g. The left earphone makes no sound.') }}">{{ form.get('details', '') }}</textarea>
         </fieldset>
 
         <fieldset class="order-card mb-3">
-            <legend class="h6">3. Photos <span class="text-muted font-weight-normal" id="photo-hint">(needed if it's faulty, damaged or wrong)</span></legend>
-            <p class="small text-muted mb-2">Up to {{ max_photos }} photos showing the problem and the label/box. Only our staff see them.</p>
+            <legend class="h6">3. {{ t('Photos') }} <span class="text-muted font-weight-normal" id="photo-hint">{{ t('(needed if it\'s faulty, damaged or wrong)') }}</span></legend>
+            <p class="small text-muted mb-2">{{ t('Up to {n} photos showing the problem and the label/box. Only our staff see them.', n=max_photos) }}</p>
             <input type="file" name="photos" id="photos" accept="image/*" multiple class="form-control-file" aria-describedby="photo-hint">
-            <small class="form-text text-muted">If you got an error, please choose the photos again.</small>
+            <small class="form-text text-muted">{{ t('If you got an error, please choose the photos again.') }}</small>
         </fieldset>
 
         <fieldset class="order-card mb-3">
-            <legend class="h6">4. What would you like?</legend>
+            <legend class="h6">4. {{ t('What would you like?') }}</legend>
             {% for key, label in wants.items() %}
             <div class="custom-control custom-radio mb-1">
                 <input type="radio" class="custom-control-input" id="wants-{{ key }}" name="wants" value="{{ key }}" required {{ 'checked' if form.get('wants', 'refund') == key }}>
-                <label class="custom-control-label" for="wants-{{ key }}">{{ label }}{% if key == 'refund' %} <span class="text-muted small">to M-Pesa, after we get the item back</span>{% else %} <span class="text-muted small">e.g. another size or a working one</span>{% endif %}</label>
+                <label class="custom-control-label" for="wants-{{ key }}">{{ t(label) }}{% if key == 'refund' %} <span class="text-muted small">{{ t('to M-Pesa, after we get the item back') }}</span>{% else %} <span class="text-muted small">{{ t('e.g. another size or a working one') }}</span>{% endif %}</label>
             </div>
             {% endfor %}
         </fieldset>
 
-        <button type="submit" class="btn btn-primary btn-lg btn-block-sm"><i class="fas fa-paper-plane mr-1" aria-hidden="true"></i> Send return request</button>
-        <p class="small text-muted mt-2">Don't send anything yet. We'll tell you how to send it back once we approve the return.</p>
+        <button type="submit" class="btn btn-primary btn-lg btn-block-sm"><i class="fas fa-paper-plane mr-1" aria-hidden="true"></i> {{ t('Send return request') }}</button>
+        <p class="small text-muted mt-2">{{ t('Don\'t send anything yet. We\'ll tell you how to send it back once we approve the return.') }}</p>
     </form>
 </div>
 {% endblock %}
@@ -73,7 +73,7 @@
     function update() {
         var r = document.querySelector('input[name=reason]:checked');
         var need = r && r.getAttribute('data-photo') === '1';
-        hint.textContent = need ? '(please add at least one)' : '(optional)';
+        hint.textContent = need ? {{ t('(please add at least one)')|tojson }} : {{ t('(optional)')|tojson }};
         photos.required = !!need;
     }
     document.querySelectorAll('input[name=reason]').forEach(function (el) { el.addEventListener('change', update); });

@@ -1,14 +1,14 @@
 {% extends "layout.html" %}
 
-{% block title %}Checkout - {{ SITE_NAME }}{% endblock %}
+{% block title %}{{ t('Checkout') }} - {{ SITE_NAME }}{% endblock %}
 
 {% macro field_errors(field) %}
-    {% if field.errors %}<div class="invalid-feedback d-block">{% for e in field.errors %}<span>{{ e }}</span>{% endfor %}</div>{% endif %}
+    {% if field.errors %}<div class="invalid-feedback d-block">{% for e in field.errors %}<span>{{ t(e) }}</span>{% endfor %}</div>{% endif %}
 {% endmacro %}
 
 {% block content %}
 <div class="container checkout-page my-4 my-md-5">
-    <h1 class="checkout-heading">Checkout</h1>
+    <h1 class="checkout-heading">{{ t('Checkout') }}</h1>
 
     <form method="POST" action="{{ url_for('orders.checkout') }}" id="checkout-form" novalidate>
         {{ form.hidden_tag() }}
@@ -19,7 +19,7 @@
                     {# Phones: the summary starts folded to one line so step 1 is on the first screen #}
                     <details class="summary-fold" id="summary-fold">
                         <summary class="summary-fold-head">
-                            <span class="checkout-step-title mb-0">Order summary <span class="badge summary-count">{{ cart_items|sum(attribute='quantity') }}</span></span>
+                            <span class="checkout-step-title mb-0">{{ t('Order summary') }} <span class="badge summary-count">{{ cart_items|sum(attribute='quantity') }}</span></span>
                             <span class="summary-fold-total"><span class="js-total">{{ total_amount|money }}</span> <i class="fas fa-chevron-down" aria-hidden="true"></i></span>
                         </summary>
                     <ul class="summary-items">
@@ -33,11 +33,11 @@
                     </ul>
                     <dl class="summary-totals" data-subtotal="{{ subtotal }}" data-currency="{{ CURRENCY_SYMBOL }}"
                         data-items-off="{{ items_off }}" data-free-delivery="{{ 1 if free_delivery else 0 }}" data-credit="{{ credit_possible }}">
-                        <div><dt>Subtotal</dt><dd>{{ subtotal|money }}</dd></div>
-                        <div><dt>Delivery</dt><dd id="summary-delivery">{% if selected_zone %}{{ 'Free' if delivery_fee == 0 or free_delivery else delivery_fee|money }}{% else %}Choose below{% endif %}</dd></div>
-                        {% if promo %}<div class="summary-discount"><dt>Code {{ promo.code }}</dt><dd id="summary-discount">{% if free_delivery %}Free delivery{% else %}- {{ items_off|money }}{% endif %}</dd></div>{% endif %}
-                        {% if credit_possible %}<div class="summary-discount" id="credit-row"{% if not use_credit %} hidden{% endif %}><dt>Credit</dt><dd>- {{ credit_possible|money }}</dd></div>{% endif %}
-                        <div class="summary-total"><dt>Total</dt><dd id="summary-total">{{ total_amount|money }}</dd></div>
+                        <div><dt>{{ t('Subtotal') }}</dt><dd>{{ subtotal|money }}</dd></div>
+                        <div><dt>{{ t('Delivery') }}</dt><dd id="summary-delivery">{% if selected_zone %}{{ t('Free') if delivery_fee == 0 or free_delivery else delivery_fee|money }}{% else %}{{ t('Choose below') }}{% endif %}</dd></div>
+                        {% if promo %}<div class="summary-discount"><dt>{{ t('Code {code}', code=promo.code) }}</dt><dd id="summary-discount">{% if free_delivery %}{{ t('Free delivery') }}{% else %}- {{ items_off|money }}{% endif %}</dd></div>{% endif %}
+                        {% if credit_possible %}<div class="summary-discount" id="credit-row"{% if not use_credit %} hidden{% endif %}><dt>{{ t('Credit') }}</dt><dd>- {{ credit_possible|money }}</dd></div>{% endif %}
+                        <div class="summary-total"><dt>{{ t('Total') }}</dt><dd id="summary-total">{{ total_amount|money }}</dd></div>
                     </dl>
                     </details>
                     {% if credit_available > 0 %}
@@ -45,10 +45,10 @@
                         {% if credit_possible %}
                         <div class="custom-control custom-checkbox">
                             <input type="checkbox" class="custom-control-input" id="use_credit" name="use_credit" value="1" {{ 'checked' if use_credit }}>
-                            <label class="custom-control-label" for="use_credit">Use {{ credit_possible|money }} of my credit <span class="text-muted">({{ credit_available|money }} available)</span></label>
+                            <label class="custom-control-label" for="use_credit">{{ t('Use {amount} of my credit', amount=credit_possible|money) }} <span class="text-muted">({{ t('{amount} available', amount=credit_available|money) }})</span></label>
                         </div>
                         {% else %}
-                        <p class="mb-0 small text-muted"><i class="fas fa-gift mr-1" aria-hidden="true"></i> You have {{ credit_available|money }} credit. {{ credit_note }}</p>
+                        <p class="mb-0 small text-muted"><i class="fas fa-gift mr-1" aria-hidden="true"></i> {{ t('You have {amount} credit.', amount=credit_available|money) }} {{ t(credit_note) if credit_note else '' }}</p>
                         {% endif %}
                     </div>
                     {% endif %}
@@ -56,23 +56,23 @@
                     <div class="promo-box{{ ' has-code' if promo }}">
                         {% if promo %}
                         <div class="promo-applied">
-                            <span><i class="fas fa-tag mr-1" aria-hidden="true"></i> <strong>{{ promo.code }}</strong> · {{ promo_text }}</span>
+                            <span><i class="fas fa-tag mr-1" aria-hidden="true"></i> <strong>{{ promo.code }}</strong> · {{ t(promo_text) }}</span>
                             <input type="hidden" name="promo_code" value="{{ promo.code }}">
-                            <button type="submit" name="remove_promo" value="1" class="btn btn-link btn-sm p-0" formnovalidate>Remove</button>
+                            <button type="submit" name="remove_promo" value="1" class="btn btn-link btn-sm p-0" formnovalidate>{{ t('Remove') }}</button>
                         </div>
                         {% else %}
-                        <label for="promo_code" class="promo-label">Have a promo code?</label>
+                        <label for="promo_code" class="promo-label">{{ t('Have a promo code?') }}</label>
                         <div class="input-group">
-                            {{ form.promo_code(class="form-control" + (" is-invalid" if promo_error or form.promo_code.errors else ""), placeholder="e.g. KARIBU10", autocomplete="off", autocapitalize="characters", spellcheck="false") }}
-                            <div class="input-group-append"><button type="submit" name="apply_promo" value="1" class="btn btn-outline-primary" formnovalidate>Apply</button></div>
+                            {{ form.promo_code(class="form-control" + (" is-invalid" if promo_error or form.promo_code.errors else ""), placeholder=t('e.g. KARIBU10'), autocomplete="off", autocapitalize="characters", spellcheck="false") }}
+                            <div class="input-group-append"><button type="submit" name="apply_promo" value="1" class="btn btn-outline-primary" formnovalidate>{{ t('Apply') }}</button></div>
                         </div>
-                        {% if form.promo_code.errors %}{{ field_errors(form.promo_code) }}{% elif promo_error %}<div class="invalid-feedback d-block">{{ promo_error }}</div>{% endif %}
+                        {% if form.promo_code.errors %}{{ field_errors(form.promo_code) }}{% elif promo_error %}<div class="invalid-feedback d-block">{{ t(promo_error) }}</div>{% endif %}
                         {% endif %}
                     </div>
                     <button type="submit" class="btn btn-cart btn-lg btn-block place-order-side d-none d-lg-block mt-3">
-                        <i class="fas fa-check-circle mr-1" aria-hidden="true"></i> Place order · <span class="js-total">{{ total_amount|money }}</span>
+                        <i class="fas fa-check-circle mr-1" aria-hidden="true"></i> {{ t('Place order') }} · <span class="js-total">{{ total_amount|money }}</span>
                     </button>
-                    <p class="summary-note"><i class="fas fa-lock mr-1" aria-hidden="true"></i> Your details are only used to deliver this order.</p>
+                    <p class="summary-note"><i class="fas fa-lock mr-1" aria-hidden="true"></i> {{ t('Your details are only used to deliver this order.') }}</p>
                 </div>
             </div>
 
@@ -81,10 +81,10 @@
                 {% if saved_addresses %}
                 <section class="checkout-step saved-addresses" id="saved-addresses">
                     <div class="d-flex align-items-baseline justify-content-between">
-                        <h2 class="checkout-step-title">Deliver to</h2>
-                        <a class="small" href="{{ url_for('account.addresses') }}">Manage</a>
+                        <h2 class="checkout-step-title">{{ t('Deliver to') }}</h2>
+                        <a class="small" href="{{ url_for('account.addresses') }}">{{ t('Manage') }}</a>
                     </div>
-                    <div class="saved-address-list" role="radiogroup" aria-label="Saved addresses">
+                    <div class="saved-address-list" role="radiogroup" aria-label="{{ t('Saved addresses') }}">
                         {% for a in saved_addresses %}
                         <label class="option-card saved-address-card" for="saved-{{ a.id }}">
                             <input type="radio" id="saved-{{ a.id }}" name="saved_address_id" value="{{ a.id }}"
@@ -96,17 +96,17 @@
                                    {% if chosen_address_id == a.id|string %}checked{% endif %}>
                             <span class="option-icon {{ 'is-pickup' if a.is_gift }}"><i class="fas {{ 'fa-gift' if a.is_gift else ('fa-briefcase' if a.label == 'Office' else 'fa-home') }}" aria-hidden="true"></i></span>
                             <span class="option-text">
-                                <strong>{{ a.label }}{% if a.is_default %} <span class="badge badge-light saved-default">Default</span>{% endif %}</strong>
+                                <strong>{{ a.label }}{% if a.is_default %} <span class="badge badge-light saved-default">{{ t('Default') }}</span>{% endif %}</strong>
                                 <small>{{ a.contact_name }} · {{ a.contact_phone }}</small>
                                 <small class="saved-address-line">{{ a.address }}{% if a.zone_name %} · {{ a.zone_name }}{% endif %}</small>
-                                {% if not (a.zone_active and a.zone_kind == 'delivery') %}<small class="text-danger">Choose a delivery area below - this one is not available now.</small>{% endif %}
+                                {% if not (a.zone_active and a.zone_kind == 'delivery') %}<small class="text-danger">{{ t('Choose a delivery area below - this one is not available now.') }}</small>{% endif %}
                             </span>
                         </label>
                         {% endfor %}
                         <label class="option-card saved-address-card" for="saved-new">
                             <input type="radio" id="saved-new" name="saved_address_id" value="" {% if not chosen_address_id %}checked{% endif %}>
                             <span class="option-icon"><i class="fas fa-plus" aria-hidden="true"></i></span>
-                            <span class="option-text"><strong>A new address</strong><small>Type it below</small></span>
+                            <span class="option-text"><strong>{{ t('A new address') }}</strong><small>{{ t('Type it below') }}</small></span>
                         </label>
                     </div>
                 </section>
@@ -114,17 +114,17 @@
 
                 {# ---------- 1. Contact ---------- #}
                 <section class="checkout-step">
-                    <h2 class="checkout-step-title"><span class="step-no">1</span> Your details</h2>
+                    <h2 class="checkout-step-title"><span class="step-no">1</span> {{ t('Your details') }}</h2>
                     <div class="form-row">
                         <div class="form-group col-md-6">
-                            {{ form.contact_name.label(class="form-label") }}
-                            {{ form.contact_name(class="form-control" + (" is-invalid" if form.contact_name.errors else ""), autocomplete="name", placeholder="Your full name") }}
+                            {{ form.contact_name.label(t(form.contact_name.label.text), class="form-label") }}
+                            {{ form.contact_name(class="form-control" + (" is-invalid" if form.contact_name.errors else ""), autocomplete="name", placeholder=t('Your full name')) }}
                             {{ field_errors(form.contact_name) }}
                         </div>
                         <div class="form-group col-md-6">
-                            {{ form.contact_phone.label(class="form-label") }}
+                            {{ form.contact_phone.label(t(form.contact_phone.label.text), class="form-label") }}
                             {{ form.contact_phone(class="form-control" + (" is-invalid" if form.contact_phone.errors else ""), autocomplete="tel", inputmode="tel", placeholder="07XX XXX XXX") }}
-                            <small class="form-text text-muted"><span class="gift-hide">The rider or our team will call this number.</span><span class="gift-only" hidden>We'll text you updates and the order details.</span></small>
+                            <small class="form-text text-muted"><span class="gift-hide">{{ t('The rider or our team will call this number.') }}</span><span class="gift-only" hidden>{{ t('We\'ll text you updates and the order details.') }}</span></small>
                             {{ field_errors(form.contact_phone) }}
                         </div>
                     </div>
@@ -133,27 +133,27 @@
                     <label class="gift-switch" for="is_gift">
                         {{ form.is_gift(id="is_gift") }}
                         <span class="gift-switch-icon"><i class="fas fa-gift"></i></span>
-                        <span><strong>Send to someone else</strong>
-                            <small>Tuma kwa Mama: we deliver to them and text them updates, without prices.</small></span>
+                        <span><strong>{{ t('Send to someone else') }}</strong>
+                            <small>{{ t('Tuma kwa Mama: we deliver to them and text them updates, without prices.') }}</small></span>
                     </label>
                     <div id="gift-fields" class="gift-fields" {% if not form.is_gift.data %}hidden{% endif %}>
                         <div class="form-row">
                             <div class="form-group col-md-6">
-                                {{ form.recipient_name.label(class="form-label") }}
-                                {{ form.recipient_name(class="form-control" + (" is-invalid" if form.recipient_name.errors else ""), placeholder="e.g. Mama Wanjiku") }}
+                                {{ form.recipient_name.label(t(form.recipient_name.label.text), class="form-label") }}
+                                {{ form.recipient_name(class="form-control" + (" is-invalid" if form.recipient_name.errors else ""), placeholder=t('e.g. Mama Wanjiku')) }}
                                 {{ field_errors(form.recipient_name) }}
                             </div>
                             <div class="form-group col-md-6">
-                                {{ form.recipient_phone.label(class="form-label") }}
+                                {{ form.recipient_phone.label(t(form.recipient_phone.label.text), class="form-label") }}
                                 {{ form.recipient_phone(class="form-control" + (" is-invalid" if form.recipient_phone.errors else ""), inputmode="tel", placeholder="07XX XXX XXX") }}
-                                <small class="form-text text-muted">The rider calls this number, and the delivery PIN goes here.</small>
+                                <small class="form-text text-muted">{{ t('The rider calls this number, and the delivery PIN goes here.') }}</small>
                                 {{ field_errors(form.recipient_phone) }}
                             </div>
                         </div>
                         <div class="form-group mb-0">
-                            {{ form.gift_message.label(class="form-label") }}
-                            {{ form.gift_message(class="form-control" + (" is-invalid" if form.gift_message.errors else ""), maxlength="160", placeholder="e.g. Happy birthday Mum!") }}
-                            <small class="form-text text-muted">Included in the text message we send them.</small>
+                            {{ form.gift_message.label(t(form.gift_message.label.text), class="form-label") }}
+                            {{ form.gift_message(class="form-control" + (" is-invalid" if form.gift_message.errors else ""), maxlength="160", placeholder=t('e.g. Happy birthday Mum!')) }}
+                            <small class="form-text text-muted">{{ t('Included in the text message we send them.') }}</small>
                             {{ field_errors(form.gift_message) }}
                         </div>
                     </div>
@@ -161,8 +161,8 @@
 
                 {# ---------- 2. Delivery ---------- #}
                 <section class="checkout-step">
-                    <h2 class="checkout-step-title"><span class="step-no">2</span> How do you want to get your order?</h2>
-                    <div class="option-list" role="radiogroup" aria-label="Delivery options">
+                    <h2 class="checkout-step-title"><span class="step-no">2</span> {{ t('How do you want to get your order?') }}</h2>
+                    <div class="option-list" role="radiogroup" aria-label="{{ t('Delivery options') }}">
                         {% for z in zones %}
                         {% set fee = 0 if (z.free_over and subtotal >= z.free_over) else z.fee %}
                         <label class="option-card" for="zone-{{ z.id }}">
@@ -174,32 +174,32 @@
                                 <strong>{{ z.name }}</strong>
                                 <small>{% if z.eta %}{{ z.eta }}{% endif %}{% if z.details %} · {{ z.details }}{% endif %}</small>
                                 {% if z.kind == 'pickup' and SHOP.address %}<small><i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ SHOP.address }}{% if SHOP.hours %} · {{ SHOP.hours }}{% endif %}</small>{% endif %}
-                                {% if z.free_over and fee > 0 %}<small class="option-hint">Free when you spend {{ z.free_over|money }}</small>{% endif %}
+                                {% if z.free_over and fee > 0 %}<small class="option-hint">{{ t('Free when you spend {amount}', amount=z.free_over|money) }}</small>{% endif %}
                             </span>
-                            <span class="option-price">{{ 'Free' if fee == 0 else fee|money }}</span>
+                            <span class="option-price">{{ t('Free') if fee == 0 else fee|money }}</span>
                         </label>
                         {% endfor %}
                     </div>
                     {{ field_errors(form.delivery_zone) }}
 
                     <div class="form-group mt-3" id="address-group">
-                        <label for="shipping_address" class="form-label"><span class="gift-only" hidden>Their </span><span class="gift-hide">Delivery address</span><span class="gift-only" hidden>delivery address</span></label>
-                        {{ form.shipping_address(class="form-control" + (" is-invalid" if form.shipping_address.errors else ""), rows="3", autocomplete="street-address", placeholder="Street, building, house no., town\ne.g. Moi Avenue, Bihi Towers 3rd floor, Nairobi") }}
+                        <label for="shipping_address" class="form-label"><span class="gift-hide">{{ t('Delivery address') }}</span><span class="gift-only" hidden>{{ t('Their delivery address') }}</span></label>
+                        {{ form.shipping_address(class="form-control" + (" is-invalid" if form.shipping_address.errors else ""), rows="3", autocomplete="street-address", placeholder=t('Street, building, house no., town') ~ '\n' ~ t('e.g. Moi Avenue, Bihi Towers 3rd floor, Nairobi')) }}
                         {{ field_errors(form.shipping_address) }}
-                        <label for="landmark" class="form-label mt-3">Landmark / directions <span class="text-muted font-weight-normal">(helps the rider find you)</span></label>
-                        {{ form.landmark(class="form-control", id="landmark", placeholder="e.g. Green gate opposite Total petrol station, 2nd floor") }}
+                        <label for="landmark" class="form-label mt-3">{{ t('Landmark / directions') }} <span class="text-muted font-weight-normal">({{ t('helps the rider find you') }})</span></label>
+                        {{ form.landmark(class="form-control", id="landmark", placeholder=t('e.g. Green gate opposite Total petrol station, 2nd floor')) }}
                         {{ form.location(type="hidden", id="location") }}
                         <div class="location-row">
-                            <button type="button" class="btn btn-location btn-sm" id="use-location"><i class="fas fa-map-marker-alt mr-1"></i> Use my current location</button>
-                            <span id="location-status" class="small text-muted">{% if form.location.data %}<i class="fas fa-check-circle text-success"></i> Location added{% else %}Optional - only if you're at the delivery place now{% endif %}</span>
+                            <button type="button" class="btn btn-location btn-sm" id="use-location"><i class="fas fa-map-marker-alt mr-1"></i> {{ t('Use my current location') }}</button>
+                            <span id="location-status" class="small text-muted">{% if form.location.data %}<i class="fas fa-check-circle text-success"></i> {{ t('Location added') }}{% else %}{{ t('Optional - only if you\'re at the delivery place now') }}{% endif %}</span>
                         </div>
                         {# Save it for next time (saved after the order is placed) #}
                         <div class="save-address-box" id="save-address-box">
                             <div class="custom-control custom-checkbox">
                                 {{ form.save_address(class="custom-control-input", id="save_address") }}
-                                <label class="custom-control-label" for="save_address">Save this address as</label>
+                                <label class="custom-control-label" for="save_address">{{ t('Save this address as') }}</label>
                             </div>
-                            {{ form.save_label(class="form-control form-control-sm save-label-input" + (" is-invalid" if form.save_label.errors else ""), id="save_label", maxlength="30", list="address-labels", placeholder="Home", autocomplete="off") }}
+                            {{ form.save_label(class="form-control form-control-sm save-label-input" + (" is-invalid" if form.save_label.errors else ""), id="save_label", maxlength="30", list="address-labels", placeholder=t('Home'), autocomplete="off") }}
                             <datalist id="address-labels">
                                 {% for l in label_suggestions + gift_label_suggestions %}<option value="{{ l }}">{% endfor %}
                             </datalist>
@@ -207,7 +207,7 @@
                                 {% for l in label_suggestions %}<button type="button" class="btn btn-sm btn-outline-secondary js-label" data-label="{{ l }}">{{ l }}</button>{% endfor %}
                                 {% for l in gift_label_suggestions %}<button type="button" class="btn btn-sm btn-outline-secondary js-label gift-only" data-label="{{ l }}" hidden>{{ l }}</button>{% endfor %}
                             </div>
-                            {% if not can_save_more %}<small class="form-text text-muted">You have 10 saved addresses - saving under a new name needs one deleted first (an existing name is updated).</small>{% endif %}
+                            {% if not can_save_more %}<small class="form-text text-muted">{{ t('You have 10 saved addresses - saving under a new name needs one deleted first (an existing name is updated).') }}</small>{% endif %}
                             {{ field_errors(form.save_label) }}
                         </div>
                     </div>
@@ -215,18 +215,18 @@
 
                 {# ---------- 3. Payment ---------- #}
                 <section class="checkout-step">
-                    <h2 class="checkout-step-title"><span class="step-no">3</span> Payment</h2>
+                    <h2 class="checkout-step-title"><span class="step-no">3</span> {{ t('Payment') }}</h2>
                     <div class="payment-options">
                         <label class="payment-option" for="cod">
                             <input id="cod" name="payment_method" type="radio" value="Cash on Delivery" required {% if form.payment_method.data == 'Cash on Delivery' or not mpesa_on %}checked{% endif %}>
                             <span class="payment-icon"><i class="fas fa-money-bill-wave"></i></span>
-                            <span><strong>Cash on Delivery</strong><small class="gift-hide">Pay with cash or M-Pesa when your order arrives</small><small class="gift-only" hidden>They pay with cash or M-Pesa when it arrives - we'll tell them the amount</small></span>
+                            <span><strong>{{ t('Cash on Delivery') }}</strong><small class="gift-hide">{{ t('Pay with cash or M-Pesa when your order arrives') }}</small><small class="gift-only" hidden>{{ t('They pay with cash or M-Pesa when it arrives - we\'ll tell them the amount') }}</small></span>
                         </label>
 {% if mpesa_on %}
                         <label class="payment-option" for="mpesa">
                             <input id="mpesa" name="payment_method" type="radio" value="Lipa na M-Pesa" required {% if form.payment_method.data == 'Lipa na M-Pesa' %}checked{% endif %}>
                             <span class="payment-icon mpesa"><i class="fas fa-mobile-alt"></i></span>
-                            <span><strong>Lipa na M-Pesa</strong><small>Get a payment prompt on your phone now</small></span>
+                            <span><strong>Lipa na M-Pesa</strong><small>{{ t('Get a payment prompt on your phone now') }}</small></span>
                         </label>
                         {% endif %}
                     </div>
@@ -234,20 +234,20 @@
 
 {% if mpesa_on %}
                     <div id="mpesa-details" class="mt-3" style="display: none;">
-                        {{ form.phone_number.label(class="form-label") }}
-                        {{ form.phone_number(class="form-control mpesa-input" + (" is-invalid" if form.phone_number.errors else ""), inputmode="tel", placeholder="Leave empty to use your phone number above") }}
-                        <small class="form-text text-muted">The M-Pesa prompt is sent to this number.</small>
+                        {{ form.phone_number.label(t(form.phone_number.label.text), class="form-label") }}
+                        {{ form.phone_number(class="form-control mpesa-input" + (" is-invalid" if form.phone_number.errors else ""), inputmode="tel", placeholder=t('Leave empty to use your phone number above')) }}
+                        <small class="form-text text-muted">{{ t('The M-Pesa prompt is sent to this number.') }}</small>
                         {{ field_errors(form.phone_number) }}
                     </div>
                     {% else %}
-                    <p class="small text-muted mt-2 mb-0"><i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Pay when your order arrives or when you collect it - cash or M-Pesa to the rider or at the counter.</p>
+                    <p class="small text-muted mt-2 mb-0"><i class="fas fa-info-circle mr-1" aria-hidden="true"></i> {{ t('Pay when your order arrives or when you collect it - cash or M-Pesa to the rider or at the counter.') }}</p>
                     {% endif %}
                 </section>
 
                 <button type="submit" class="btn btn-cart btn-lg btn-block place-order-btn">
-                    <i class="fas fa-check-circle mr-1" aria-hidden="true"></i> Place order · <span id="button-total" class="js-total">{{ total_amount|money }}</span>
+                    <i class="fas fa-check-circle mr-1" aria-hidden="true"></i> {{ t('Place order') }} · <span id="button-total" class="js-total">{{ total_amount|money }}</span>
                 </button>
-                <p class="text-muted small text-center mt-2">By placing your order you agree to our <a href="{{ url_for('pages.page_terms') }}">terms</a> and <a href="{{ url_for('pages.page_returns') }}">returns policy</a>.</p>
+                <p class="text-muted small text-center mt-2">{{ t('By placing your order you agree to our') }} <a href="{{ url_for('pages.page_terms') }}">{{ t('terms') }}</a> {{ t('and') }} <a href="{{ url_for('pages.page_returns') }}">{{ t('returns policy') }}</a>.</p>
             </div>
         </div>
     </form>
@@ -256,6 +256,13 @@
 
 {% block scripts_extra %}
 <script>
+// Words used by the scripts below, in the shopper's language
+var CHECKOUT_TEXT = {{ {
+    'free': t('Free'), 'choose': t('Choose below'), 'added': t('Location added'),
+    'saved': t('Location saved with this address'), 'finding': t('Finding your location...'),
+    'accurate': t('(accurate to about {m} m)'), 'update': t('Update location'),
+    'failed': t('Couldn\'t get your location - the address and landmark are enough.')}|tojson }};
+
 // Live delivery fee/total in the summary, and only ask for an address when it's delivered.
 // (The server recalculates everything when the order is placed.)
 (function () {
@@ -273,7 +280,7 @@
         var total = subtotal + fee - itemsOff - (useCredit && useCredit.checked ? credit : 0);
         var creditRow = document.getElementById('credit-row');
         if (creditRow) creditRow.hidden = !(useCredit && useCredit.checked);
-        document.getElementById('summary-delivery').textContent = z ? (fee === 0 ? 'Free' : fmt(fee)) : 'Choose below';
+        document.getElementById('summary-delivery').textContent = z ? (fee === 0 ? CHECKOUT_TEXT.free : fmt(fee)) : CHECKOUT_TEXT.choose;
         document.getElementById('summary-total').textContent = fmt(total);
         document.querySelectorAll('.js-total').forEach(function (el) { el.textContent = fmt(total); });
         addressGroup.style.display = (z && z.dataset.kind === 'pickup') ? 'none' : '';
@@ -334,7 +341,7 @@
         else { set('contact_name', d.name); set('contact_phone', d.phone); }
         set('shipping_address', d.address); set('landmark', d.landmark); set('location', d.location); set('save_label', d.label);
         var status = document.getElementById('location-status');
-        if (status && d.location) status.innerHTML = '<i class="fas fa-check-circle text-success"></i> Location saved with this address';
+        if (status && d.location) { status.innerHTML = '<i class="fas fa-check-circle text-success"></i> '; status.appendChild(document.createTextNode(CHECKOUT_TEXT.saved)); }
         var zone = d.zone && document.getElementById('zone-' + d.zone);
         if (zone) { zone.checked = true; zone.dispatchEvent(new Event('change')); }
     }
@@ -357,14 +364,15 @@
     if (!btn) return;
     if (!navigator.geolocation) { btn.style.display = 'none'; return; }
     btn.addEventListener('click', function () {
-        status.textContent = 'Finding your location...';
+        status.textContent = CHECKOUT_TEXT.finding;
         navigator.geolocation.getCurrentPosition(function (pos) {
             document.getElementById('location').value = pos.coords.latitude.toFixed(6) + ',' + pos.coords.longitude.toFixed(6);
             var acc = Math.round(pos.coords.accuracy);
-            status.innerHTML = '<i class="fas fa-check-circle text-success"></i> Location added' + (acc >= 5 ? ' (accurate to about ' + acc + ' m)' : '');
-            btn.classList.add('is-set'); btn.innerHTML = '<i class="fas fa-redo-alt mr-1"></i> Update location'; btn.blur();
+            status.innerHTML = '<i class="fas fa-check-circle text-success"></i> ';
+            status.appendChild(document.createTextNode(CHECKOUT_TEXT.added + (acc >= 5 ? ' ' + CHECKOUT_TEXT.accurate.replace('{m}', acc) : '')));
+            btn.classList.add('is-set'); btn.innerHTML = '<i class="fas fa-redo-alt mr-1"></i> '; btn.appendChild(document.createTextNode(CHECKOUT_TEXT.update)); btn.blur();
         }, function () {
-            status.textContent = "Couldn't get your location - the address and landmark are enough.";
+            status.textContent = CHECKOUT_TEXT.failed;
         }, {enableHighAccuracy: true, timeout: 15000});
     });
 })();

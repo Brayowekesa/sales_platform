@@ -2,14 +2,14 @@
 {% from 'includes/_product_strip.html' import product_strip with context %}
 
 {% block title %}
-    Your Cart
+    {{ t('Your Cart') }}
 {% endblock %}
 
 {% block content %}
 <div class="container page-shell cart-page">
     <div class="page-head">
-        <h1 class="page-heading">Your cart</h1>
-        {% if cart_items %}<p class="page-sub">{{ item_count }} item{{ '' if item_count == 1 else 's' }} in your cart</p>{% endif %}
+        <h1 class="page-heading">{{ t('Your cart') }}</h1>
+        {% if cart_items %}<p class="page-sub">{{ tn(item_count, '{n} item in your cart', '{n} items in your cart') }}</p>{% endif %}
     </div>
 
     {% if cart_items %}
@@ -24,34 +24,34 @@
                     <div class="cart-info">
                         <a href="{{ url_for('store.product_details', product_id=item.id) }}" class="cart-name">{{ item.name }}</a>
                         {% if item.variant_label %}<span class="variant-tag">{{ item.variant_label }}</span>{% endif %}
-                        <span class="cart-unit">{{ item.price|money }} each{% if item.was_price %} <s class="cart-was">{{ item.was_price|money }}</s>{% endif %}{% if item.deal %} <span class="deal-chip"><i class="fas fa-users" aria-hidden="true"></i> Pamoja price</span>{% endif %}</span>
-                        {% if item.deal %}<p class="small text-muted mb-0">Drops to {{ item.deal.best_price|money }} if {{ item.deal.tiers[-1].buyers }} people buy. You pay the lowest price reached. Max {{ item.deal.max_per_buyer }} per person.</p>{% endif %}
+                        <span class="cart-unit">{{ t('{price} each', price=item.price|money) }}{% if item.was_price %} <s class="cart-was">{{ item.was_price|money }}</s>{% endif %}{% if item.deal %} <span class="deal-chip"><i class="fas fa-users" aria-hidden="true"></i> {{ t('Pamoja price') }}</span>{% endif %}</span>
+                        {% if item.deal %}<p class="small text-muted mb-0">{{ t('Drops to {price} if {n} people buy. You pay the lowest price reached. Max {max} per person.', price=item.deal.best_price|money, n=item.deal.tiers[-1].buyers, max=item.deal.max_per_buyer) }}</p>{% endif %}
                         {% set what = item.name ~ (' (' ~ item.variant_label ~ ')' if item.variant_label else '') %}
                         {% if item.problem == 'choose' %}
-                            <p class="small text-danger mb-0">This now comes in different sizes/colours. Remove it, then <a href="{{ url_for('store.product_details', product_id=item.id) }}">choose one</a>.</p>
+                            <p class="small text-danger mb-0">{{ t('This now comes in different sizes/colours. Remove it, then') }} <a href="{{ url_for('store.product_details', product_id=item.id) }}">{{ t('choose one') }}</a>.</p>
                         {% elif item.problem == 'gone' %}
-                            <p class="small text-danger mb-0">{{ item.variant_label }} is no longer sold. Please remove it{% if item.has_variants %} and <a href="{{ url_for('store.product_details', product_id=item.id) }}">choose another</a>{% endif %}.</p>
+                            <p class="small text-danger mb-0">{% if item.has_variants %}{{ t('{label} is no longer sold. Please remove it and', label=item.variant_label) }} <a href="{{ url_for('store.product_details', product_id=item.id) }}">{{ t('choose another') }}</a>.{% else %}{{ t('{label} is no longer sold. Please remove it.', label=item.variant_label) }}{% endif %}</p>
                         {% elif item.quantity > item.stock %}
-                            <p class="small text-danger mb-0">Only {{ item.stock }} left{% if item.variant_label %} in {{ item.variant_label }}{% endif %} - please lower the quantity to {{ item.stock }} or less.</p>
+                            <p class="small text-danger mb-0">{% if item.variant_label %}{{ t('Only {n} left in {label} - please lower the quantity to {n} or less.', n=item.stock, label=item.variant_label) }}{% else %}{{ t('Only {n} left - please lower the quantity to {n} or less.', n=item.stock) }}{% endif %}</p>
                         {% elif item.stock <= 5 %}
-                            <p class="small text-warning mb-0">Only {{ item.stock }} left{% if item.variant_label %} in {{ item.variant_label }}{% endif %}</p>
+                            <p class="small text-warning mb-0">{% if item.variant_label %}{{ t('Only {n} left in {label}', n=item.stock, label=item.variant_label) }}{% else %}{{ t('Only {n} left', n=item.stock) }}{% endif %}</p>
                         {% endif %}
                         <div class="cart-controls">
                             {# Quantity: - / + save straight away; typing a number and pressing Update also works #}
                             {% if not item.problem %}
                             <form action="{{ url_for('cart.update_cart_item', line_id=item.line_id) }}" method="POST" class="cart-qty cart-update-form">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                                <button type="button" class="btn qty-step" data-target="qty_{{ item.line_id }}" data-step="-1" aria-label="One less {{ what }}" {% if item.quantity <= 1 %}disabled{% endif %}><i class="fas fa-minus" aria-hidden="true"></i></button>
-                                <label for="qty_{{ item.line_id }}" class="sr-only">Quantity of {{ what }}</label>
+                                <button type="button" class="btn qty-step" data-target="qty_{{ item.line_id }}" data-step="-1" aria-label="{{ t('One less {item}', item=what) }}" {% if item.quantity <= 1 %}disabled{% endif %}><i class="fas fa-minus" aria-hidden="true"></i></button>
+                                <label for="qty_{{ item.line_id }}" class="sr-only">{{ t('Quantity of {item}', item=what) }}</label>
                                 <input type="number" id="qty_{{ item.line_id }}" name="quantity" value="{{ item.quantity }}" min="1" max="{{ item.stock }}" class="form-control" inputmode="numeric" required>
-                                <button type="button" class="btn qty-step" data-target="qty_{{ item.line_id }}" data-step="1" aria-label="One more {{ what }}" {% if item.quantity >= item.stock %}disabled{% endif %}><i class="fas fa-plus" aria-hidden="true"></i></button>
-                                <button type="submit" class="btn btn-link btn-sm qty-update">Update</button>
+                                <button type="button" class="btn qty-step" data-target="qty_{{ item.line_id }}" data-step="1" aria-label="{{ t('One more {item}', item=what) }}" {% if item.quantity >= item.stock %}disabled{% endif %}><i class="fas fa-plus" aria-hidden="true"></i></button>
+                                <button type="submit" class="btn btn-link btn-sm qty-update">{{ t('Update') }}</button>
                             </form>
                             {% endif %}
                             {# Remove from Cart Form #}
                             <form action="{{ url_for('cart.remove_from_cart', line_id=item.line_id) }}" method="POST" class="ml-auto">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                                <button type="submit" class="btn btn-link cart-remove" aria-label="Remove {{ what }} from cart"><i class="fas fa-trash-alt" aria-hidden="true"></i><span class="cart-remove-label"> Remove</span></button>
+                                <button type="submit" class="btn btn-link cart-remove" aria-label="{{ t('Remove {item} from cart', item=what) }}"><i class="fas fa-trash-alt" aria-hidden="true"></i><span class="cart-remove-label"> {{ t('Remove') }}</span></button>
                             </form>
                         </div>
                     </div>
@@ -60,49 +60,49 @@
                 {% endfor %}
             </ul>
             <div class="cart-after">
-                <a href="{{ url_for('store.index') }}" class="btn btn-link px-0"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> Continue shopping</a>
+                <a href="{{ url_for('store.index') }}" class="btn btn-link px-0"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> {{ t('Continue shopping') }}</a>
                 <form action="{{ url_for('cart.empty_cart') }}" method="POST">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                    <button type="submit" class="btn btn-link text-muted px-0" onclick="return confirm('Remove everything from your cart?');">Empty cart</button>
+                    <button type="submit" class="btn btn-link text-muted px-0" onclick="return confirm({{ t('Remove everything from your cart?')|tojson|forceescape }});">{{ t('Empty cart') }}</button>
                 </form>
             </div>
         </div>
 
         <div class="col-lg-4">
             <aside class="summary-card" aria-labelledby="cart-summary-title">
-                <h2 id="cart-summary-title" class="summary-card-title">Summary</h2>
+                <h2 id="cart-summary-title" class="summary-card-title">{{ t('Summary') }}</h2>
                 <dl class="summary-totals">
-                    <div><dt>Subtotal ({{ item_count }} item{{ '' if item_count == 1 else 's' }})</dt><dd>{{ total_price|money }}</dd></div>
-                    {% if savings > 0 %}<div class="summary-save"><dt>You save</dt><dd>{{ savings|money }}</dd></div>{% endif %}
-                    <div><dt>Delivery</dt><dd class="text-muted font-weight-normal">Chosen at checkout</dd></div>
-                    <div class="summary-total"><dt>Total</dt><dd>{{ total_price|money }}</dd></div>
+                    <div><dt>{{ tn(item_count, 'Subtotal ({n} item)', 'Subtotal ({n} items)') }}</dt><dd>{{ total_price|money }}</dd></div>
+                    {% if savings > 0 %}<div class="summary-save"><dt>{{ t('You save') }}</dt><dd>{{ savings|money }}</dd></div>{% endif %}
+                    <div><dt>{{ t('Delivery') }}</dt><dd class="text-muted font-weight-normal">{{ t('Chosen at checkout') }}</dd></div>
+                    <div class="summary-total"><dt>{{ t('Total') }}</dt><dd>{{ total_price|money }}</dd></div>
                 </dl>
-                <a href="{{ url_for('orders.checkout') }}" class="btn btn-cart btn-block btn-lg mt-3" id="cart-checkout"><i class="fas fa-lock mr-1" aria-hidden="true"></i> Proceed to checkout</a>
+                <a href="{{ url_for('orders.checkout') }}" class="btn btn-cart btn-block btn-lg mt-3" id="cart-checkout"><i class="fas fa-lock mr-1" aria-hidden="true"></i> {{ t('Proceed to checkout') }}</a>
                 <ul class="summary-perks">
-                    <li><i class="fas fa-mobile-alt" aria-hidden="true"></i> Pay with M-Pesa or cash on delivery</li>
-                    <li><i class="fas fa-key" aria-hidden="true"></i> Delivery confirmed with your PIN</li>
+                    <li><i class="fas fa-mobile-alt" aria-hidden="true"></i> {{ t('Pay with M-Pesa or cash on delivery') }}</li>
+                    <li><i class="fas fa-key" aria-hidden="true"></i> {{ t('Delivery confirmed with your PIN') }}</li>
                 </ul>
             </aside>
         </div>
     </div>
 
     {# Phones: total and Checkout always in reach #}
-    <div class="buy-bar d-lg-none" role="region" aria-label="Checkout">
+    <div class="buy-bar d-lg-none" role="region" aria-label="{{ t('Checkout') }}">
         <div class="buy-bar-price">
-            <span class="buy-bar-label">Total</span>
+            <span class="buy-bar-label">{{ t('Total') }}</span>
             <span class="buy-bar-now">{{ total_price|money }}</span>
         </div>
-        <a href="{{ url_for('orders.checkout') }}" class="btn btn-cart buy-bar-btn"><i class="fas fa-lock mr-1" aria-hidden="true"></i> Checkout</a>
+        <a href="{{ url_for('orders.checkout') }}" class="btn btn-cart buy-bar-btn"><i class="fas fa-lock mr-1" aria-hidden="true"></i> {{ t('Checkout') }}</a>
     </div>
 
     {% else %}
         <div class="empty-state">
             <span class="empty-state-icon"><i class="fas fa-shopping-cart" aria-hidden="true"></i></span>
-            <h2>Your cart is empty</h2>
-            <p>Find something you like and it will show up here.</p>
-            <a href="{{ url_for('store.index') }}" class="btn btn-primary btn-lg">Start shopping</a>
+            <h2>{{ t('Your cart is empty') }}</h2>
+            <p>{{ t('Find something you like and it will show up here.') }}</p>
+            <a href="{{ url_for('store.index') }}" class="btn btn-primary btn-lg">{{ t('Start shopping') }}</a>
         </div>
     {% endif %}
 </div>
-<div class="container mb-5">{{ product_strip('You may also like' if cart_items else 'Recently viewed', suggestions, 'cart-suggest') }}</div>
+<div class="container mb-5">{{ product_strip(t('You may also like') if cart_items else t('Recently viewed'), suggestions, 'cart-suggest') }}</div>
 {% endblock %}

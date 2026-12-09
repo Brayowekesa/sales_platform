@@ -9,6 +9,7 @@ from shop import addresses, alerts, returns
 from shop.db import get_db_connection
 from shop.extensions import csrf
 from shop.forms import CheckoutForm
+from shop.i18n import t, tn
 from shop.helpers import active_delivery_zones, delivery_fee_for, localtime_filter, public_url
 from shop.deals import close_due_deals, deal_info
 from shop.variants import take_stock
@@ -44,14 +45,14 @@ def checkout():
     # Validate stock for all cart items before proceeding
     for item in cart_items_raw:
         if item['problem'] == 'choose':
-            flash(f"{item['name']} now comes in different sizes/colours - please remove it from your cart and choose one.", 'warning')
+            flash(t('{name} now comes in different sizes/colours - please remove it from your cart and choose one.', name=item['name']), 'warning')
             return redirect(url_for('cart.view_cart'))
         if item['problem'] == 'gone':
-            flash(f"{item['name']} ({item['variant_label']}) is no longer available. Please remove it from your cart.", 'warning')
+            flash(t('{name} ({label}) is no longer available. Please remove it from your cart.', name=item['name'], label=item['variant_label']), 'warning')
             return redirect(url_for('cart.view_cart'))
         if item['quantity'] > item['stock']:
             what = f"{item['name']} ({item['variant_label']})" if item['variant_label'] else item['name']
-            flash(f"Not enough stock for {what}. Only {item['stock']} available. Please update your cart.", 'danger')
+            flash(t('Not enough stock for {what}. Only {n} available. Please update your cart.', what=what, n=item['stock']), 'danger')
             return redirect(url_for('cart.view_cart'))
 
     subtotal = sum(item['price'] * item['quantity'] for item in cart_items_raw)
@@ -136,12 +137,12 @@ def checkout():
     if request.method == 'POST' and (request.form.get('apply_promo') or request.form.get('remove_promo')):
         # "Apply" / "Remove" only recalculates the page; nothing is ordered yet
         if promo:
-            flash(f"Code {promo['code']} applied: {promos.describe(promo)}.", 'success')
+            flash(t('Code {code} applied: {offer}.', code=promo['code'], offer=t(promos.describe(promo))), 'success')
         return show_form()
 
     if form.validate_on_submit():
         if promo_error:
-            form.promo_code.errors.append(promo_error + ' Remove it to order without a code.')
+            form.promo_code.errors.append(t(promo_error) + ' ' + t('Remove it to order without a code.'))
             return show_form()
         if bad_pick:
             flash('That saved address is not on your account. Please choose one of yours or enter the address.', 'danger')
@@ -178,7 +179,8 @@ def checkout():
                 per_deal[item['deal_id']] = per_deal.get(item['deal_id'], 0) + item['quantity']
         for item in cart_items_raw:
             if item['deal'] and per_deal[item['deal_id']] > item['deal']['max_per_buyer']:
-                flash(f"The Pamoja deal for {item['name']} allows {item['deal']['max_per_buyer']} per person - please lower the quantity in your cart.", 'warning')
+                flash(t('The Pamoja deal for {name} allows {n} per person - please lower the quantity in your cart.',
+                        name=item['name'], n=item['deal']['max_per_buyer']), 'warning')
                 return redirect(url_for('cart.view_cart'))
         # Tuma kwa Mama: the recipient becomes the order's contact (rider calls them, they get the PIN)
         is_gift = bool(form.is_gift.data)
@@ -205,7 +207,7 @@ def checkout():
                 recent = conn.execute('SELECT COUNT(*) FROM orders WHERE user_id = ? AND is_gift = 1 AND order_date > ?',
                                       (current_user.id, utc_minutes_ago(24 * 60))).fetchone()[0]
             if recent >= GIFT_ORDERS_PER_DAY:
-                flash(f"You can send up to {GIFT_ORDERS_PER_DAY} gift orders a day. Please try again tomorrow, or contact us.", 'warning')
+                flash(t('You can send up to {n} gift orders a day. Please try again tomorrow, or contact us.', n=GIFT_ORDERS_PER_DAY), 'warning')
                 return show_form()
         # Begin transaction
         conn = get_db_connection()
@@ -227,7 +229,7 @@ def checkout():
                         raise CheckoutError('Your credit balance just changed - please check your total and try again.')
                     referrals.spend(conn, current_user.id, order_id, credit_used)
                 if promo and not promos.take_use(conn, promo['id']):
-                    raise CheckoutError(f"Sorry, code {promo['code']} was just used up. Remove it to order without it.")
+                    raise CheckoutError(t('Sorry, code {code} was just used up. Remove it to order without it.', code=promo['code']))
 
                 # 2. Create Order Items and Update Product Stock
                 for item in cart_items_raw:
@@ -244,7 +246,7 @@ def checkout():
                     # (for sizes/colours: from that size/colour, and from the product's total)
                     if not take_stock(conn, item['product_id'], item['variant_id'], item['quantity']):
                         what = f"{item['name']} ({item['variant_label']})" if item['variant_label'] else item['name']
-                        raise CheckoutError(f"Sorry, {what} just sold out or has fewer items left. Please update your cart.")
+                        raise CheckoutError(t('Sorry, {what} just sold out or has fewer items left. Please update your cart.', what=what))
 
                 # 3. Handle Payment
                 transaction_id = None
@@ -277,9 +279,9 @@ def checkout():
                 'contact_name': receiver_name, 'contact_phone': receiver_phone, 'delivery_zone_id': selected_zone['id'],
                 'address': shipping_address, 'landmark': landmark, 'lat': lat, 'lng': lng, 'is_gift': is_gift})
             if saved_as:
-                flash(f'Address saved as {saved_as} for your next order.', 'success')
+                flash(t('Address saved as {name} for your next order.', name=saved_as), 'success')
             elif save_problem:
-                flash(f'Your order is placed, but the address was not saved: {save_problem}', 'warning')
+                flash(t('Your order is placed, but the address was not saved: {problem}', problem=t(save_problem)), 'warning')
             log_activity("Order placed", user_id=current_user.id, details=f"Order ID: {order_id}, Total: {total_amount}, Payment: {payment_method}"
                          + (f", Code: {promo['code']} (-{discount})" if promo else ''))
             notify_order_event(order_id, 'placed')
@@ -335,7 +337,7 @@ def promo_link(code):
         promo = promos.find(conn, code)
     if promo and promos.status(promo)[0] in ('Active', 'Scheduled'):
         session['promo_code'] = promo['code']
-        flash(f"Code {promo['code']} saved: {promos.describe(promo)}. It's added at checkout.", 'success')
+        flash(t("Code {code} saved: {offer}. It's added at checkout.", code=promo['code'], offer=t(promos.describe(promo))), 'success')
     else:
         flash("That promo code isn't available any more.", 'warning')
     return redirect(url_for('store.index'))
@@ -564,7 +566,7 @@ def gift_resend(order_id):
         record_rate_event('gift_resend', str(order_id))
         send_sms(order['contact_phone'], text)
         log_activity('Gift SMS re-sent', user_id=current_user.id, details=f'Order ID: {order_id}')
-        flash(f"Sent again to {order['contact_name']}.", 'success')
+        flash(t('Sent again to {name}.', name=order['contact_name']), 'success')
     return redirect(url_for('orders.order_details', order_id=order_id))
 
 
@@ -650,7 +652,7 @@ def buy_again(order_id):
             if it['variant_id']:
                 stock = it['variant_stock'] if it['variant_active'] else 0
             elif it['has_variants']:
-                skipped.append(f"{it['name']} (choose a size)")        # bought before it had sizes
+                skipped.append(t('{name} (choose a size)', name=it['name']))        # bought before it had sizes
                 continue
             else:
                 stock = it['stock']
@@ -669,10 +671,10 @@ def buy_again(order_id):
             added += want
         conn.commit()
     if added:
-        flash(f"Added {added} item{'s' if added != 1 else ''} to your cart at today's prices."
-              + (f" Not available now: {', '.join(skipped)}." if skipped else ''), 'success')
+        flash(tn(added, "Added {n} item to your cart at today's prices.", "Added {n} items to your cart at today's prices.")
+              + (' ' + t('Not available now: {items}.', items=', '.join(skipped)) if skipped else ''), 'success')
     else:
-        flash('Sorry, none of these items are available right now.' + (f" ({', '.join(skipped)})" if skipped else ''), 'warning')
+        flash(t('Sorry, none of these items are available right now.') + (f" ({', '.join(skipped)})" if skipped else ''), 'warning')
     return redirect(url_for('cart.view_cart'))
 
 

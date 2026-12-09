@@ -2,14 +2,14 @@
 {% from 'includes/_macros.html' import status_badge %}
 
 {% block title %}
-    Your Orders
+    {{ t('Your Orders') }}
 {% endblock %}
 
 {% block content %}
 <div class="container page-shell">
     <div class="page-head">
-        <h1 class="page-heading">Your orders</h1>
-        {% if orders %}<p class="page-sub">{{ orders|length }} order{{ '' if orders|length == 1 else 's' }}. Tap an order to track it.</p>{% endif %}
+        <h1 class="page-heading">{{ t('Your orders') }}</h1>
+        {% if orders %}<p class="page-sub">{{ tn(orders|length, '{n} order. Tap an order to track it.', '{n} orders. Tap an order to track it.') }}</p>{% endif %}
     </div>
 
     {% if orders %}
@@ -21,10 +21,10 @@
                 <a href="{{ url_for('orders.order_details', order_id=order.id) }}" class="order-row">
                     <span class="order-row-thumb">{% if first %}<img src="{{ product_img(first.image, 'thumb') }}" alt="" loading="lazy">{% else %}<i class="fas fa-receipt" aria-hidden="true"></i>{% endif %}</span>
                     <span class="order-row-main">
-                        <strong class="order-row-title">{% if first %}{{ first.name }}{% if first.variant_label %} · {{ first.variant_label }}{% endif %}{% else %}Order #{{ order.id }}{% endif %}</strong>
-                        {% if more > 0 %}<span class="order-row-more">+ {{ more }} more item{{ '' if more == 1 else 's' }}</span>{% endif %}
-                        <small>Order #{{ order.id }} · {{ order.order_date_formatted }}</small>
-                        {% if order.is_gift %}<span class="order-row-gift"><i class="fas fa-gift" aria-hidden="true"></i> Gift to {{ order.contact_name }}</span>{% endif %}
+                        <strong class="order-row-title">{% if first %}{{ first.name }}{% if first.variant_label %} · {{ first.variant_label }}{% endif %}{% else %}{{ t('Order #{id}', id=order.id) }}{% endif %}</strong>
+                        {% if more > 0 %}<span class="order-row-more">{{ tn(more, '+ {n} more item', '+ {n} more items') }}</span>{% endif %}
+                        <small>{{ t('Order #{id}', id=order.id) }} · {{ order.order_date_formatted }}</small>
+                        {% if order.is_gift %}<span class="order-row-gift"><i class="fas fa-gift" aria-hidden="true"></i> {{ t('Gift to {name}', name=order.contact_name) }}</span>{% endif %}
                     </span>
                     <span class="order-row-side">
                         <span class="order-row-total">{{ order.total_amount|money }}</span>
@@ -44,9 +44,9 @@
     {% else %}
         <div class="empty-state">
             <span class="empty-state-icon"><i class="fas fa-receipt" aria-hidden="true"></i></span>
-            <h2>You haven't placed any orders yet</h2>
-            <p>When you order, you can track it here, right up to your door.</p>
-            <a href="{{ url_for('store.index') }}" class="btn btn-lg btn-primary">Start shopping</a>
+            <h2>{{ t('You haven\'t placed any orders yet') }}</h2>
+            <p>{{ t('When you order, you can track it here, right up to your door.') }}</p>
+            <a href="{{ url_for('store.index') }}" class="btn btn-lg btn-primary">{{ t('Start shopping') }}</a>
         </div>
     {% endif %}
 </div>

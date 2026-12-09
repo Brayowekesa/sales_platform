@@ -87,3 +87,16 @@ def test_every_template_text_marked_for_kiswahili_is_translated():
                     if key.replace("\\'", "'") not in catalog:
                         missing.append(f'{fn}: {key}')
     assert not missing, 'Not translated yet:\n' + '\n'.join(sorted(set(missing)))
+
+
+def test_cart_and_checkout_in_kiswahili(login):
+    jane = login('jane', 'janepass')
+    jane.get('/lang/sw')
+    jane.post('/cart/add/1', data={'quantity': 1})
+    cart = jane.get('/cart').data.decode()
+    assert 'Kikapu chako' in cart and 'Endelea kulipa' in cart and 'Jumla ndogo' in cart
+    assert 'Proceed to checkout' not in cart
+    checkout = jane.get('/checkout').data.decode()
+    assert 'Muhtasari wa oda' in checkout and 'Weka oda' in checkout and 'Lipa ukipokea' in checkout
+    assert 'Jina kamili' in checkout and 'Ungependa kupata oda yako vipi?' in checkout
+    assert 'Place order' not in checkout
