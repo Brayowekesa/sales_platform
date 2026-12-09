@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ LANG }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-    <title>{% block title %}{{ title ~ ' | ' ~ SITE_NAME if title else SITE_NAME }}{% endblock %}</title>
+    <title>{% block title %}{{ t(title) ~ ' | ' ~ SITE_NAME if title else SITE_NAME }}{% endblock %}</title>
     {# Description for search engines and link previews (WhatsApp, Facebook, X). Pages can override these blocks. #}
     {% set page_description %}{% block meta_description %}{{ SHOP.tagline }}{% endblock %}{% endset %}
     <meta name="description" content="{{ page_description|trim }}">
@@ -13,9 +13,9 @@
     {% if robots_rule|trim %}<meta name="robots" content="{{ robots_rule|trim }}">
     {% elif canonical %}<link rel="canonical" href="{{ canonical }}">{% endif %}
     <meta property="og:site_name" content="{{ SITE_NAME }}">
-    <meta property="og:locale" content="en_KE">
+    <meta property="og:locale" content="{{ 'sw_KE' if LANG == 'sw' else 'en_KE' }}">
     <meta property="og:type" content="{% block og_type %}website{% endblock %}">
-    {% set page_og_title %}{% block og_title %}{{ title ~ ' - ' ~ SITE_NAME if title else SITE_NAME }}{% endblock %}{% endset %}
+    {% set page_og_title %}{% block og_title %}{{ t(title) ~ ' - ' ~ SITE_NAME if title else SITE_NAME }}{% endblock %}{% endset %}
     <meta property="og:title" content="{{ page_og_title|trim }}">
     <meta property="og:description" content="{{ page_description|trim }}">
     <meta property="og:url" content="{{ canonical or request.base_url }}">
@@ -51,13 +51,13 @@
 {# The gift recipient may not be a customer: a slim header without cart or login, and no footer #}
 {% set slim_page = request.endpoint == 'orders.gift_tracking' %}
 <body {% if not auth_page and not slim_page %}class="with-navbar"{% endif %}>
-    <a href="#main-content-area" class="skip-link">Skip to content</a>
+    <a href="#main-content-area" class="skip-link">{{ t('Skip to content') }}</a>
 
     {% if slim_page %}
         <header class="slim-header">
             <div class="container">
                 <a href="{{ url_for('store.index') }}"><img src="{{ url_for('static', filename='images/logo_light.png') }}" alt="{{ SITE_NAME }}" height="40"></a>
-                <span>Track your parcel</span>
+                <span>{{ t('Track your parcel') }}</span>
             </div>
         </header>
     {% elif not auth_page %}
@@ -83,9 +83,9 @@
     {% if not auth_page and not slim_page %}
         {% include 'includes/_footer.html' %}
         {% if SHOP.whatsapp_link %}
-        {% set wa_message %}{% block wa_text %}Hi {{ SITE_NAME }}, I have a question.{% endblock %}{% endset %}
-        <a class="wa-float" href="{{ SHOP.whatsapp_link }}?text={{ wa_message|trim|urlencode }}" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp">
-            <i class="fab fa-whatsapp"></i><span>Chat</span>
+        {% set wa_message %}{% block wa_text %}{{ t('Hi {shop}, I have a question.', shop=SITE_NAME) }}{% endblock %}{% endset %}
+        <a class="wa-float" href="{{ SHOP.whatsapp_link }}?text={{ wa_message|trim|urlencode }}" target="_blank" rel="noopener" aria-label="{{ t('Chat with us on WhatsApp') }}">
+            <i class="fab fa-whatsapp"></i><span>{{ t('Chat') }}</span>
         </a>
         {% endif %}
     {% endif %}

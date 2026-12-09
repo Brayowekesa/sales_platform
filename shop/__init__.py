@@ -97,6 +97,8 @@ def create_app(overrides=None):
                                  product_breadcrumb=seo.product_breadcrumb, deal_jsonld=seo.deal_jsonld,
                                  shop_jsonld=seo.shop_jsonld, CURRENCY_CODE=app.config['CURRENCY_CODE'])
     app.after_request(seo.add_robots_header)
+    from shop import i18n
+    i18n.init_app(app)              # English / Kiswahili for the shop pages
     from shop import analytics
     analytics.init_app(app)         # visitor numbers (anonymous, no cookies)
 
