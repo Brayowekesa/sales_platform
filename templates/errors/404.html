@@ -1,29 +1,29 @@
 {% extends "layout.html" %}
 
 {% block title %}
-    404 - Page Not Found
+    404 - {{ t('Page Not Found') }}
 {% endblock %}
 
 {% block content %}
 <div class="container page-shell">
     <div class="error-card">
         <span class="error-icon"><i class="fas fa-compass" aria-hidden="true"></i></span>
-        <p class="error-code">Error 404</p>
-        <h1>We couldn't find that page</h1>
-        <p class="error-text">The page you are looking for might have been removed, had its name changed, or is temporarily unavailable.</p>
+        <p class="error-code">{{ t('Error {code}', code=404) }}</p>
+        <h1>{{ t('We couldn\'t find that page') }}</h1>
+        <p class="error-text">{{ t('The page you are looking for might have been removed, had its name changed, or is temporarily unavailable.') }}</p>
 
         <form class="error-search" action="{{ url_for('store.search') }}" method="GET" role="search">
-            <label for="error-search-input" class="sr-only">Search products</label>
-            <input type="search" id="error-search-input" name="query" class="form-control" placeholder="Search products...">
-            <button type="submit" class="btn btn-primary" aria-label="Search"><i class="fas fa-search" aria-hidden="true"></i></button>
+            <label for="error-search-input" class="sr-only">{{ t('Search products') }}</label>
+            <input type="search" id="error-search-input" name="query" class="form-control" placeholder="{{ t('Search products...') }}">
+            <button type="submit" class="btn btn-primary" aria-label="{{ t('Search') }}"><i class="fas fa-search" aria-hidden="true"></i></button>
         </form>
 
         <div class="error-actions">
             <a href="{{ url_for('store.index') }}" class="btn btn-primary">
-                <i class="fas fa-home mr-2" aria-hidden="true"></i>Back to Home
+                <i class="fas fa-home mr-2" aria-hidden="true"></i>{{ t('Back to Home') }}
             </a>
             <a href="{{ url_for('pages.page_contact') }}" class="btn btn-outline-secondary">
-                <i class="fas fa-life-ring mr-2" aria-hidden="true"></i>Get help
+                <i class="fas fa-life-ring mr-2" aria-hidden="true"></i>{{ t('Get help') }}
             </a>
         </div>
     </div>

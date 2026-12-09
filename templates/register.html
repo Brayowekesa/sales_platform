@@ -1,13 +1,13 @@
 {% extends "layout.html" %}
 
-{% block title %}Create an account - {{ SITE_NAME }}{% endblock %}
+{% block title %}{{ t('Create an account') }} - {{ SITE_NAME }}{% endblock %}
 
-{% macro field(f, hint='', attrs={}) %}
+{% macro field(f, label, hint='', attrs={}) %}
 <div class="form-group">
-    {{ f.label(class="form-label") }}
+    {{ f.label(label, class="form-label") }}
     {{ f(class="form-control form-control-lg" + (" is-invalid" if f.errors else ""), **attrs) }}
     {% if hint and not f.errors %}<small class="form-text text-muted">{{ hint }}</small>{% endif %}
-    {% if f.errors %}<div class="invalid-feedback">{% for error in f.errors %}<span>{{ error }}</span>{% endfor %}</div>{% endif %}
+    {% if f.errors %}<div class="invalid-feedback">{% for error in f.errors %}<span>{{ t(error) }}</span>{% endfor %}</div>{% endif %}
 </div>
 {% endmacro %}
 
@@ -16,26 +16,26 @@
     <div class="auth-col">
         {% include 'includes/_auth_top.html' %}
         <div class="card shadow-sm">
-            <div class="card-header text-center bg-primary text-white"><h1 class="auth-title">Create an account</h1></div>
+            <div class="card-header text-center bg-primary text-white"><h1 class="auth-title">{{ t('Create an account') }}</h1></div>
             <div class="card-body p-4">
                 {% include 'includes/_flashes.html' %}
                 <form method="POST" action="{{ url_for('auth.register') }}">
                     {{ form.hidden_tag() }}
-                    {{ field(form.username, 'Letters and numbers, at least 4. Shown on your reviews.', {'autocomplete': 'username', 'autocapitalize': 'none'}) }}
-                    {{ field(form.email, "We'll send a 6-digit code to check it.", {'autocomplete': 'email', 'inputmode': 'email'}) }}
+                    {{ field(form.username, t('Username'), t('Letters and numbers, at least 4. Shown on your reviews.'), {'autocomplete': 'username', 'autocapitalize': 'none'}) }}
+                    {{ field(form.email, t('Email'), t('We\'ll send a 6-digit code to check it.'), {'autocomplete': 'email', 'inputmode': 'email'}) }}
                     <div class="form-group">
-                        {{ form.password.label(class="form-label") }}
+                        {{ form.password.label(t('Password'), class="form-label") }}
                         <div class="password-field">
                             {{ form.password(class="form-control form-control-lg" + (" is-invalid" if form.password.errors else ""), autocomplete="new-password", minlength="8") }}
-                            <button type="button" class="password-toggle js-show-password" data-target="{{ form.password.id }}" aria-label="Show password" aria-pressed="false"><i class="fas fa-eye" aria-hidden="true"></i></button>
+                            <button type="button" class="password-toggle js-show-password" data-target="{{ form.password.id }}" aria-label="{{ t('Show password') }}" aria-pressed="false"><i class="fas fa-eye" aria-hidden="true"></i></button>
                         </div>
-                        {% if form.password.errors %}<div class="invalid-feedback d-block">{% for error in form.password.errors %}<span>{{ error }}</span>{% endfor %}</div>
-                        {% else %}<small class="form-text text-muted">At least 8 characters.</small>{% endif %}
+                        {% if form.password.errors %}<div class="invalid-feedback d-block">{% for error in form.password.errors %}<span>{{ t(error) }}</span>{% endfor %}</div>
+                        {% else %}<small class="form-text text-muted">{{ t('At least 8 characters.') }}</small>{% endif %}
                     </div>
-                    {{ field(form.confirm_password, '', {'autocomplete': 'new-password'}) }}
-                    {{ form.submit(class="btn btn-lg btn-primary btn-block mt-2", value="Create account") }}
+                    {{ field(form.confirm_password, t('Confirm password'), '', {'autocomplete': 'new-password'}) }}
+                    {{ form.submit(class="btn btn-lg btn-primary btn-block mt-2", value=t('Create account')) }}
                 </form>
-                <p class="auth-switch">Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+                <p class="auth-switch">{{ t('Already have an account?') }} <a href="{{ url_for('auth.login') }}">{{ t('Log in') }}</a></p>
             </div>
         </div>
     </div>

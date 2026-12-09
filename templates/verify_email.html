@@ -1,40 +1,40 @@
 {% extends "layout.html" %}
 
-{% block title %}Verify your email - {{ SITE_NAME }}{% endblock %}
+{% block title %}{{ t('Verify your email') }} - {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
 <div class="login-page-container">
     <div class="auth-col">
         {% include 'includes/_auth_top.html' %}
         <div class="card shadow-sm">
-            <div class="card-header text-center bg-primary text-white"><h1 class="auth-title">Verify your email</h1></div>
+            <div class="card-header text-center bg-primary text-white"><h1 class="auth-title">{{ t('Verify your email') }}</h1></div>
             <div class="card-body p-4">
                 {% include 'includes/_flashes.html' %}
-                <p class="text-center text-muted">Enter the 6-digit code we sent to your email.</p>
+                <p class="text-center text-muted">{{ t('Enter the 6-digit code we sent to your email.') }}</p>
                 <form method="POST" action="{{ url_for('auth.verify_email') }}">
                     {{ form.hidden_tag() }}
 
                     <div class="form-group">
-                        {{ form.email.label(class="form-label") }}
+                        {{ form.email.label(t('Email'), class="form-label") }}
                         {{ form.email(class="form-control form-control-lg" + (" is-invalid" if form.email.errors else ""), autocomplete="email", inputmode="email") }}
-                        {% if form.email.errors %}<div class="invalid-feedback">{% for error in form.email.errors %}<span>{{ error }}</span>{% endfor %}</div>{% endif %}
+                        {% if form.email.errors %}<div class="invalid-feedback">{% for error in form.email.errors %}<span>{{ t(error) }}</span>{% endfor %}</div>{% endif %}
                     </div>
 
                     <div class="form-group">
-                        <label for="{{ form.verification_code.id }}" class="form-label">6-digit code</label>
+                        <label for="{{ form.verification_code.id }}" class="form-label">{{ t('6-digit code') }}</label>
                         {{ form.verification_code(class="form-control form-control-lg code-input" + (" is-invalid" if form.verification_code.errors else ""), inputmode="numeric", autocomplete="one-time-code", maxlength="6", pattern="[0-9]{6}", placeholder="······") }}
-                        {% if form.verification_code.errors %}<div class="invalid-feedback">{% for error in form.verification_code.errors %}<span>{{ error }}</span>{% endfor %}</div>{% endif %}
+                        {% if form.verification_code.errors %}<div class="invalid-feedback">{% for error in form.verification_code.errors %}<span>{{ t(error) }}</span>{% endfor %}</div>{% endif %}
                     </div>
 
-                    {{ form.submit(class="btn btn-lg btn-primary btn-block", value="Verify my account") }}
+                    {{ form.submit(class="btn btn-lg btn-primary btn-block", value=t('Verify my account')) }}
                 </form>
                 <form method="POST" action="{{ url_for('auth.resend_verification_code') }}" class="auth-switch">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="email" value="{{ form.email.data or '' }}">
-                    Didn't get the code? Check your spam folder, or
-                    <button type="submit" class="btn btn-link p-0 align-baseline">send a new code</button>
+                    {{ t('Didn\'t get the code? Check your spam folder, or') }}
+                    <button type="submit" class="btn btn-link p-0 align-baseline">{{ t('send a new code') }}</button>
                 </form>
-                <p class="auth-help">Still stuck? <a href="{{ url_for('pages.page_contact') }}">Contact us</a>{% if SHOP.whatsapp_link %} or <a href="{{ SHOP.whatsapp_link }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp us</a>{% endif %}. Already verified? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+                <p class="auth-help">{{ t('Still stuck?') }} <a href="{{ url_for('pages.page_contact') }}">{{ t('Contact us') }}</a>{% if SHOP.whatsapp_link %} {{ t('or') }} <a href="{{ SHOP.whatsapp_link }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i> {{ t('WhatsApp us') }}</a>{% endif %}. {{ t('Already verified?') }} <a href="{{ url_for('auth.login') }}">{{ t('Log in') }}</a></p>
             </div>
         </div>
     </div>

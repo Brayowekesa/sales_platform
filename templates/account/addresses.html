@@ -1,21 +1,21 @@
 {% extends "layout.html" %}
-{% block title %}Saved addresses - {{ SITE_NAME }}{% endblock %}
+{% block title %}{{ t('Saved addresses') }} - {{ SITE_NAME }}{% endblock %}
 {% block content %}
 <div class="container page-shell" style="max-width: 760px;">
     <div class="page-head d-flex align-items-center justify-content-between flex-wrap">
-        <h1 class="page-heading">Saved addresses</h1>
+        <h1 class="page-heading">{{ t('Saved addresses') }}</h1>
         {% if saved|length < max_addresses %}
-        <a class="btn btn-primary btn-sm" href="{{ url_for('account.address_new') }}"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Add an address</a>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('account.address_new') }}"><i class="fas fa-plus mr-1" aria-hidden="true"></i> {{ t('Add an address') }}</a>
         {% endif %}
     </div>
-    <p class="text-muted small">Pick one at checkout and we fill in the details for you. You can save up to {{ max_addresses }}: Home, Office, Mum's place...</p>
+    <p class="text-muted small">{{ t('Pick one at checkout and we fill in the details for you. You can save up to {n}: Home, Office, Mum\'s place...', n=max_addresses) }}</p>
 
     {% if not saved %}
     <div class="info-card text-center">
         <div class="invite-gift" aria-hidden="true"><i class="fas fa-map-marker-alt"></i></div>
-        <h2 class="h5 mb-2">No saved addresses yet</h2>
-        <p class="text-muted mb-3">Tick <strong>Save this address</strong> when you place an order, or add one now.</p>
-        <a class="btn btn-primary" href="{{ url_for('account.address_new') }}">Add an address</a>
+        <h2 class="h5 mb-2">{{ t('No saved addresses yet') }}</h2>
+        <p class="text-muted mb-3">{{ t('Tick') }} <strong>{{ t('Save this address') }}</strong> {{ t('when you place an order, or add one now.') }}</p>
+        <a class="btn btn-primary" href="{{ url_for('account.address_new') }}">{{ t('Add an address') }}</a>
     </div>
     {% else %}
     <ul class="list-unstyled saved-address-manage">
@@ -23,33 +23,33 @@
         <li class="info-card saved-address-item{{ ' is-default' if a.is_default }}">
             <div class="saved-address-head">
                 <h2 class="h6 mb-0"><i class="fas {{ 'fa-gift' if a.is_gift else ('fa-briefcase' if a.label == 'Office' else 'fa-home') }} mr-1 text-muted" aria-hidden="true"></i>{{ a.label }}
-                    {% if a.is_default %}<span class="badge badge-primary ml-1">Default</span>{% endif %}
-                    {% if a.is_gift %}<span class="badge badge-warning ml-1">Gift</span>{% endif %}</h2>
+                    {% if a.is_default %}<span class="badge badge-primary ml-1">{{ t('Default') }}</span>{% endif %}
+                    {% if a.is_gift %}<span class="badge badge-warning ml-1">{{ t('Gift') }}</span>{% endif %}</h2>
             </div>
             <p class="mb-1">{{ a.contact_name }} · {{ a.contact_phone }}</p>
             <p class="mb-1 text-muted small">{{ a.address }}{% if a.landmark %}<br>{{ a.landmark }}{% endif %}</p>
             <p class="mb-2 small">
                 {% if a.zone_name and a.zone_active and a.zone_kind == 'delivery' %}<i class="fas fa-truck mr-1 text-muted" aria-hidden="true"></i>{{ a.zone_name }}
-                {% else %}<span class="text-danger">Its delivery area is no longer available - edit it to choose another.</span>{% endif %}
-                {% if a.lat is not none %} · <i class="fas fa-map-pin text-success" aria-hidden="true"></i> Map pin saved{% endif %}
+                {% else %}<span class="text-danger">{{ t('Its delivery area is no longer available - edit it to choose another.') }}</span>{% endif %}
+                {% if a.lat is not none %} · <i class="fas fa-map-pin text-success" aria-hidden="true"></i> {{ t('Map pin saved') }}{% endif %}
             </p>
             <div class="saved-address-actions">
-                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('account.address_edit', address_id=a.id) }}">Edit</a>
+                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('account.address_edit', address_id=a.id) }}">{{ t('Edit') }}</a>
                 {% if not a.is_default %}
                 <form method="POST" action="{{ url_for('account.address_default', address_id=a.id) }}" class="d-inline">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn btn-sm btn-outline-secondary">Make default</button>
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">{{ t('Make default') }}</button>
                 </form>
                 {% endif %}
                 <form method="POST" action="{{ url_for('account.address_delete', address_id=a.id) }}" class="d-inline js-confirm-delete" data-label="{{ a.label }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn btn-sm btn-link text-danger">Delete</button>
+                    <button type="submit" class="btn btn-sm btn-link text-danger">{{ t('Delete') }}</button>
                 </form>
             </div>
         </li>
         {% endfor %}
     </ul>
-    {% if saved|length >= max_addresses %}<p class="small text-muted">You have {{ max_addresses }} saved addresses, the most you can keep. Delete one to add another.</p>{% endif %}
+    {% if saved|length >= max_addresses %}<p class="small text-muted">{{ t('You have {n} saved addresses, the most you can keep. Delete one to add another.', n=max_addresses) }}</p>{% endif %}
     {% endif %}
 </div>
 {% endblock %}
@@ -58,7 +58,8 @@
 <script>
 document.querySelectorAll('.js-confirm-delete').forEach(function (f) {
     f.addEventListener('submit', function (e) {
-        if (!window.confirm('Delete the address "' + f.dataset.label + '"?')) e.preventDefault();
+        var question = {{ t('Delete the address "{label}"?')|tojson }};
+        if (!window.confirm(question.replace('{label}', function () { return f.dataset.label; }))) e.preventDefault();
     });
 });
 </script>

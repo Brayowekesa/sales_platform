@@ -1,5 +1,8 @@
-{# Top of the sign-in pages: a way back to the shop, and the logo (also links to the shop) #}
-<a href="{{ url_for('store.index') }}" class="auth-back"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to shop</a>
+{# Top of the sign-in pages: a way back to the shop, the language switch (these pages have no menu or footer) and the logo #}
+<div class="d-flex justify-content-between align-items-center flex-wrap">
+    <a href="{{ url_for('store.index') }}" class="auth-back"><i class="fas fa-arrow-left" aria-hidden="true"></i> {{ t('Back to shop') }}</a>
+    <span class="auth-lang small">{% for code, name in LANGUAGES.items() %}{% if code == LANG %}<strong lang="{{ code }}">{{ name }}</strong>{% else %}<a href="{{ url_for('i18n.set_language', code=code, next=request.full_path.rstrip('?')) }}" lang="{{ code }}" hreflang="{{ code }}">{{ name }}</a>{% endif %}{{ ' | ' if not loop.last }}{% endfor %}</span>
+</div>
 <div class="auth-brand">
-    <a href="{{ url_for('store.index') }}"><img src="{{ url_for('static', filename='images/logo_dark.png') }}" alt="{{ SITE_NAME }} - back to the shop" class="auth-logo"></a>
+    <a href="{{ url_for('store.index') }}"><img src="{{ url_for('static', filename='images/logo_dark.png') }}" alt="{{ t('{shop} - back to the shop', shop=SITE_NAME) }}" class="auth-logo"></a>
 </div>

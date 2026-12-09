@@ -1,24 +1,24 @@
 {% extends "pages/_page.html" %}
-{% block meta_description %}Returns and refunds at {{ SITE_NAME }}: return within {{ SHOP.returns_days or '7' }} days, how to send an item back and when you get your money.{% endblock %}
+{% block meta_description %}{{ t('Returns and refunds at {shop}: return within {days} days, how to send an item back and when you get your money.', shop=SITE_NAME, days=SHOP.returns_days or '7') }}{% endblock %}
 {# Draft policy - review it for your business (and with a lawyer) before going live. #}
 {% set days = SHOP.returns_days or '7' %}
 {% block page_body %}
-<p class="lead">Not happy with something you bought? You can return most items within <strong>{{ days }} days</strong> of receiving them.</p>
-<h2>What you can return</h2>
+<p class="lead">{{ t('Not happy with something you bought? You can return most items within') }} <strong>{{ t('{days} days', days=days) }}</strong> {{ t('of receiving them.') }}</p>
+<h2>{{ t('What you can return') }}</h2>
 <ul>
-    <li>Items that are <strong>faulty, damaged or not what you ordered</strong> - we replace them or refund you in full, including delivery.</li>
-    <li>Items you changed your mind about, if they are <strong>unused, in their original packaging</strong> and with all accessories.</li>
+    <li>{{ t('Items that are') }} <strong>{{ t('faulty, damaged or not what you ordered') }}</strong> {{ t('- we replace them or refund you in full, including delivery.') }}</li>
+    <li>{{ t('Items you changed your mind about, if they are') }} <strong>{{ t('unused, in their original packaging') }}</strong> {{ t('and with all accessories.') }}</li>
 </ul>
-<h2>What we can't take back</h2>
+<h2>{{ t('What we can\'t take back') }}</h2>
 <ul>
-    <li>Personal care and beauty products that have been opened, and underwear, for hygiene reasons.</li>
-    <li>Items damaged by misuse, or returned after {{ days }} days.</li>
+    <li>{{ t('Personal care and beauty products that have been opened, and underwear, for hygiene reasons.') }}</li>
+    <li>{{ t('Items damaged by misuse, or returned after {days} days.', days=days) }}</li>
 </ul>
-<h2>How to return an item</h2>
+<h2>{{ t('How to return an item') }}</h2>
 <ol>
-    <li>Open the order in <a href="{{ url_for('orders.order_history') }}">My orders</a> and tap <strong>Return an item</strong>. Choose the items and the reason, and add a photo if the item is faulty, damaged or wrong. (No account? Contact us{% if SHOP.whatsapp %} on WhatsApp ({{ SHOP.whatsapp }}){% elif SHOP.phone %} on {{ SHOP.phone }}{% endif %} with your order number.)</li>
-    <li>We reply within 1 working day. Once we approve the return, we'll arrange a pickup or tell you where to drop the item off. You can follow every step on your order page.</li>
-    <li>Once we've checked the item, we refund you to <strong>M-Pesa</strong> (usually within 3 working days) or replace it.</li>
+    <li>{{ t('Open the order in') }} <a href="{{ url_for('orders.order_history') }}">{{ t('My orders') }}</a> {{ t('and tap') }} <strong>{{ t('Return an item') }}</strong>. {{ t('Choose the items and the reason, and add a photo if the item is faulty, damaged or wrong.') }} ({% if SHOP.whatsapp %}{{ t('No account? Contact us on WhatsApp ({whatsapp}) with your order number.', whatsapp=SHOP.whatsapp) }}{% elif SHOP.phone %}{{ t('No account? Contact us on {phone} with your order number.', phone=SHOP.phone) }}{% else %}{{ t('No account? Contact us with your order number.') }}{% endif %})</li>
+    <li>{{ t('We reply within 1 working day. Once we approve the return, we\'ll arrange a pickup or tell you where to drop the item off. You can follow every step on your order page.') }}</li>
+    <li>{{ t('Once we\'ve checked the item, we refund you to') }} <strong>M-Pesa</strong> {{ t('(usually within 3 working days) or replace it.') }}</li>
 </ol>
-<p>If you changed your mind, the delivery fee isn't refunded and you may need to cover the return trip.</p>
+<p>{{ t('If you changed your mind, the delivery fee isn\'t refunded and you may need to cover the return trip.') }}</p>
 {% endblock %}

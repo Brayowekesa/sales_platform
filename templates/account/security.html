@@ -1,20 +1,20 @@
 {% extends "layout.html" %}
-{% block title %}Account security - {{ SITE_NAME }}{% endblock %}
+{% block title %}{{ t('Account security') }} - {{ SITE_NAME }}{% endblock %}
 {% block content %}
 <div class="container page-shell" style="max-width: 760px;">
-    <div class="page-head"><h1 class="page-heading">Account security</h1></div>
+    <div class="page-head"><h1 class="page-heading">{{ t('Account security') }}</h1></div>
     <div class="info-card">
         <div class="d-flex align-items-start" style="gap: 1rem;">
             <span class="security-icon {{ 'is-on' if enabled }}"><i class="fas {{ 'fa-shield-alt' if enabled else 'fa-mobile-alt' }}"></i></span>
             <div class="flex-grow-1">
-                <h2 class="h5 mb-1">Two-step login {% if enabled %}<span class="badge badge-success">On</span>{% else %}<span class="badge badge-warning">Off · recommended</span>{% endif %}</h2>
+                <h2 class="h5 mb-1">{{ t('Two-step login') }} {% if enabled %}<span class="badge badge-success">{{ t('On') }}</span>{% else %}<span class="badge badge-warning">{{ t('Off · recommended') }}</span>{% endif %}</h2>
                 {% if enabled %}
-                    <p class="text-muted mb-2">When you log in, we ask for a code from your authenticator app after your password. Someone who steals your password still can't get in.</p>
-                    <p class="mb-0 small">Recovery codes left: <strong>{{ codes_left }}</strong>{% if codes_left <= 2 %} - <span class="text-danger">make new ones soon</span>{% endif %}</p>
+                    <p class="text-muted mb-2">{{ t('When you log in, we ask for a code from your authenticator app after your password. Someone who steals your password still can\'t get in.') }}</p>
+                    <p class="mb-0 small">{{ t('Recovery codes left:') }} <strong>{{ codes_left }}</strong>{% if codes_left <= 2 %} - <span class="text-danger">{{ t('make new ones soon') }}</span>{% endif %}</p>
                 {% else %}
-                    <p class="text-muted mb-3">Protect your account with a code from your phone, so a stolen password isn't enough to log in.
-                    Works with Google Authenticator, Microsoft Authenticator, Authy and similar apps.{% if current_user.is_admin %} <strong>Strongly recommended for admins.</strong>{% endif %}</p>
-                    <a href="{{ url_for('account.setup') }}" class="btn btn-primary"><i class="fas fa-lock mr-1"></i> Turn on two-step login</a>
+                    <p class="text-muted mb-3">{{ t('Protect your account with a code from your phone, so a stolen password isn\'t enough to log in.') }}
+                    {{ t('Works with Google Authenticator, Microsoft Authenticator, Authy and similar apps.') }}{% if current_user.is_admin %} <strong>{{ t('Strongly recommended for admins.') }}</strong>{% endif %}</p>
+                    <a href="{{ url_for('account.setup') }}" class="btn btn-primary"><i class="fas fa-lock mr-1"></i> {{ t('Turn on two-step login') }}</a>
                 {% endif %}
             </div>
         </div>
@@ -22,28 +22,28 @@
         <hr>
         <form method="POST" action="{{ url_for('account.new_recovery_codes') }}" class="mb-4">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <label for="codes-password" class="small mb-1">Make new recovery codes (your old codes stop working)</label>
+            <label for="codes-password" class="small mb-1">{{ t('Make new recovery codes (your old codes stop working)') }}</label>
             <div class="d-flex flex-wrap" style="gap:.5rem; max-width: 420px;">
-                <input type="password" name="password" id="codes-password" class="form-control form-control-sm" style="flex:1; min-width: 180px;" placeholder="Your password" autocomplete="current-password" required>
-                <button class="btn btn-outline-secondary btn-sm"><i class="fas fa-redo mr-1"></i> Make new codes</button>
+                <input type="password" name="password" id="codes-password" class="form-control form-control-sm" style="flex:1; min-width: 180px;" placeholder="{{ t('Your password') }}" autocomplete="current-password" required>
+                <button class="btn btn-outline-secondary btn-sm"><i class="fas fa-redo mr-1"></i> {{ t('Make new codes') }}</button>
             </div>
         </form>
         <details>
-            <summary class="text-danger font-weight-bold">Turn off two-step login</summary>
+            <summary class="text-danger font-weight-bold">{{ t('Turn off two-step login') }}</summary>
             <form method="POST" action="{{ url_for('account.disable') }}" class="mt-3" style="max-width: 420px;">
                 {{ disable_form.hidden_tag() }}
-                <div class="form-group">{{ disable_form.password.label }} {{ disable_form.password(class="form-control", autocomplete="current-password") }}</div>
-                <div class="form-group">{{ disable_form.code.label }} {{ disable_form.code(class="form-control", inputmode="numeric", autocomplete="one-time-code") }}</div>
-                {{ disable_form.submit(class="btn btn-outline-danger") }}
+                <div class="form-group">{{ disable_form.password.label(t('Your password')) }} {{ disable_form.password(class="form-control", autocomplete="current-password") }}</div>
+                <div class="form-group">{{ disable_form.code.label(t('Code from your app (or a recovery code)')) }} {{ disable_form.code(class="form-control", inputmode="numeric", autocomplete="one-time-code") }}</div>
+                {{ disable_form.submit(class="btn btn-outline-danger", value=t('Turn off two-step login')) }}
             </form>
         </details>
         {% endif %}
         <hr>
-        <h2 class="h6 font-weight-bold">Devices</h2>
-        <p class="text-muted small mb-2">Lost your phone, or logged in on someone else's computer? Log out everywhere - you'll need your password (and code) to log in again.</p>
-        <form method="POST" action="{{ url_for('account.logout_everywhere') }}" onsubmit="return confirm('Log out on all devices, including this one?');">
+        <h2 class="h6 font-weight-bold">{{ t('Devices') }}</h2>
+        <p class="text-muted small mb-2">{{ t('Lost your phone, or logged in on someone else\'s computer? Log out everywhere - you\'ll need your password (and code) to log in again.') }}</p>
+        <form method="POST" action="{{ url_for('account.logout_everywhere') }}" data-confirm="{{ t('Log out on all devices, including this one?') }}" onsubmit="return confirm(this.dataset.confirm);">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button class="btn btn-outline-danger btn-sm"><i class="fas fa-sign-out-alt mr-1"></i> Log out of all devices</button>
+            <button class="btn btn-outline-danger btn-sm"><i class="fas fa-sign-out-alt mr-1"></i> {{ t('Log out of all devices') }}</button>
         </form>
     </div>
 </div>

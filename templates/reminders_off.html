@@ -1,21 +1,21 @@
 {% extends "layout.html" %}
-{% block title %}Cart reminders - {{ SITE_NAME }}{% endblock %}
+{% block title %}{{ t('Cart reminders') }} - {{ SITE_NAME }}{% endblock %}
 {% block content %}
 <div class="container my-5" style="max-width:560px">
     <div class="card"><div class="card-body p-4 text-center">
         <i class="fas fa-bell{{ '-slash' if off }} fa-2x mb-3 text-muted" aria-hidden="true"></i>
         {% if off %}
-        <h1 class="h4">Cart reminders are off</h1>
-        <p class="text-muted">We won't remind you about items left in your cart. You'll still get updates about your orders.</p>
+        <h1 class="h4">{{ t('Cart reminders are off') }}</h1>
+        <p class="text-muted">{{ t('We won\'t remind you about items left in your cart. You\'ll still get updates about your orders.') }}</p>
         <form method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="on" value="1">
-            <button class="btn btn-outline-primary">Turn them back on</button></form>
+            <button class="btn btn-outline-primary">{{ t('Turn them back on') }}</button></form>
         {% else %}
-        <h1 class="h4">Stop cart reminders?</h1>
-        <p class="text-muted">We send at most one reminder a week when you leave items in your cart. Order updates are not affected.</p>
+        <h1 class="h4">{{ t('Stop cart reminders?') }}</h1>
+        <p class="text-muted">{{ t('We send at most one reminder a week when you leave items in your cart. Order updates are not affected.') }}</p>
         <form method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button class="btn btn-primary">Stop cart reminders</button></form>
+            <button class="btn btn-primary">{{ t('Stop cart reminders') }}</button></form>
         {% endif %}
-        <a href="{{ url_for('store.index') }}" class="d-inline-block mt-3">Back to the shop</a>
+        <a href="{{ url_for('store.index') }}" class="d-inline-block mt-3">{{ t('Back to the shop') }}</a>
     </div></div>
 </div>
 {% endblock %}

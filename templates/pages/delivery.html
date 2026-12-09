@@ -1,30 +1,30 @@
 {% extends "pages/_page.html" %}
-{% block meta_description %}Delivery across Kenya and pickup from {{ SITE_NAME }}: areas, fees and delivery times. You see the exact fee before you pay.{% endblock %}
+{% block meta_description %}{{ t('Delivery across Kenya and pickup from {shop}: areas, fees and delivery times. You see the exact fee before you pay.', shop=SITE_NAME) }}{% endblock %}
 {% block page_body %}
-<p class="lead">Choose delivery to your door or pick up from us. You'll see the exact fee at checkout before you pay.</p>
+<p class="lead">{{ t('Choose delivery to your door or pick up from us. You\'ll see the exact fee at checkout before you pay.') }}</p>
 {% if zones %}
 <ul class="zone-list">
     {% for z in zones %}
     <li class="zone-item">
         <span class="zone-icon {{ 'is-pickup' if z.kind == 'pickup' }}"><i class="fas {{ 'fa-store' if z.kind == 'pickup' else 'fa-truck' }}" aria-hidden="true"></i></span>
         <div class="zone-main">
-            <div class="zone-top"><strong>{{ z.name }}</strong><span class="zone-fee">{{ 'Free' if not z.fee else z.fee|money }}</span></div>
+            <div class="zone-top"><strong>{{ z.name }}</strong><span class="zone-fee">{{ t('Free') if not z.fee else z.fee|money }}</span></div>
             {% if z.eta %}<span class="zone-eta"><i class="far fa-clock" aria-hidden="true"></i> {{ z.eta }}</span>{% endif %}
             {% if z.details %}<p class="zone-details-text">{{ z.details }}</p>{% endif %}
             {% if z.kind == 'pickup' and (SHOP.address or SHOP.hours) %}<p class="zone-details-text">{% if SHOP.address %}<i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ SHOP.address }}{% endif %}{% if SHOP.hours %}{% if SHOP.address %}<br>{% endif %}<i class="far fa-calendar-alt" aria-hidden="true"></i> {{ SHOP.hours }}{% endif %}</p>{% endif %}
-            {% if z.free_over and z.fee %}<span class="zone-free">Free over {{ z.free_over|money }}</span>{% endif %}
+            {% if z.free_over and z.fee %}<span class="zone-free">{{ t('Free over {amount}', amount=z.free_over|money) }}</span>{% endif %}
         </div>
     </li>
     {% endfor %}
 </ul>
 {% endif %}
-<h2>How it works</h2>
+<h2>{{ t('How it works') }}</h2>
 <ol>
-    <li>Place your order and choose a delivery area or pickup point.</li>
-    <li>We confirm your order and call the phone number you gave us.</li>
-    <li>You can follow each step in <em>My orders</em>{% if SHOP.phone %}, or call us on {{ SHOP.phone }}{% endif %}.</li>
+    <li>{{ t('Place your order and choose a delivery area or pickup point.') }}</li>
+    <li>{{ t('We confirm your order and call the phone number you gave us.') }}</li>
+    <li>{{ t('You can follow each step in') }} <em>{{ t('My orders') }}</em>{% if SHOP.phone %}{{ t(', or call us on {phone}', phone=SHOP.phone) }}{% endif %}.</li>
 </ol>
-<h2>Paying</h2>
-<p>Pay with <strong>M-Pesa</strong> when you order, or choose <strong>Cash on Delivery</strong> and pay the rider (cash or M-Pesa) when your order arrives. Please check your items before paying.</p>
-<p>Something wrong with your delivery? See our <a href="{{ url_for('pages.page_returns') }}">returns policy</a>.</p>
+<h2>{{ t('Paying') }}</h2>
+<p>{{ t('Pay with') }} <strong>M-Pesa</strong> {{ t('when you order, or choose') }} <strong>{{ t('Cash on Delivery') }}</strong> {{ t('and pay the rider (cash or M-Pesa) when your order arrives. Please check your items before paying.') }}</p>
+<p>{{ t('Something wrong with your delivery? See our') }} <a href="{{ url_for('pages.page_returns') }}">{{ t('returns policy') }}</a>.</p>
 {% endblock %}
