@@ -31,6 +31,18 @@
     </div>
     {% endif %}
 
+    {% if backup.level in ('bad', 'warn', 'none') %}
+    <div class="setup-alert backup-alert is-{{ backup.level }}" role="{{ 'alert' if backup.level == 'bad' else 'status' }}">
+        <span class="setup-alert-icon"><i class="fas {{ 'fa-exclamation-triangle' if backup.level == 'bad' else 'fa-database' }}" aria-hidden="true"></i></span>
+        <div>
+            <strong>{{ 'Backup problem' if backup.level == 'bad' else 'Backups' }}</strong>
+            <p>{{ backup.text }}{% if backup.last_ok %} Last good backup: {{ backup.last_ok|localtime('%d %b, %H:%M') }}.{% endif %}</p>
+        </div>
+    </div>
+    {% elif backup.level == 'ok' %}
+    <p class="backup-ok"><i class="fas fa-check-circle text-success mr-1" aria-hidden="true"></i> Last backup {{ backup.last_ok|localtime('%d %b, %H:%M') }} · copied off the server</p>
+    {% endif %}
+
     <!-- Today: the four numbers that matter -->
     <section class="kpi-grid" aria-label="Today at a glance">
         <a href="{{ url_for('admin.admin_orders') }}" class="kpi-card">

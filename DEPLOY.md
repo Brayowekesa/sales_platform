@@ -13,5 +13,6 @@ docker compose exec web flask --app app create-admin
 ```
 
 Then set up nightly backups (`deploy/backup.sh`, which saves the database, `static/uploads` and
-`private_uploads`). On managed platforms, both `static/uploads` **and** `private_uploads` need a
+`private_uploads`, and can send an encrypted copy off the server), the 5-minute server check
+(`deploy/watchdog.sh`) and an outside uptime monitor on `https://YOUR_DOMAIN/healthz`. On managed platforms, both `static/uploads` **and** `private_uploads` need a
 persistent disk. Details for every step are in [docs/OPERATIONS.md](docs/OPERATIONS.md).

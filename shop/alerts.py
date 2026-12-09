@@ -116,9 +116,10 @@ def send_whatsapp(phone, text):
         return False
 
 
-def deliver(subject, text, settings=None, force=False):
+def deliver(subject, text, settings=None, force=False, wait=False):
     """Send one alert on every channel that is set up. Returns {channel: number sent}.
-    Runs in the background (synchronously in tests). force=True ignores quiet hours (test button)."""
+    Runs in the background (synchronously in tests). force=True ignores quiet hours (test button);
+    wait=True sends before returning (command-line tools, which exit straight after)."""
     from shop.notifications import mail_configured, send_sms
     settings = settings or get_shop_settings()
     to_phones = [] if (is_quiet(settings) and not force) else phones(settings)
@@ -139,7 +140,7 @@ def deliver(subject, text, settings=None, force=False):
                 except Exception as e:
                     current_app.logger.error(f'Alert email failed: {e}')
 
-    if current_app.config.get('TESTING') or force:
+    if current_app.config.get('TESTING') or force or wait:
         run()
     else:
         threading.Thread(target=run, daemon=True).start()

@@ -432,3 +432,10 @@ tr.is-clickable{cursor:pointer}
 .return-form{border-top:1px solid #e1e8f0;padding-top:1rem}
 .return-timeline li{padding:.4rem 0;border-bottom:1px solid #f1f5f9}
 .return-timeline li:last-child{border-bottom:0}
+/* Backup status on the dashboard (shop/backups.py) */
+.backup-alert.is-bad{background:#fef2f2;border-color:#fecaca}
+.backup-alert.is-bad p{color:#7f1d1d}
+.backup-alert.is-bad .setup-alert-icon{background:#dc2626;color:#fff}
+.backup-alert.is-none,.backup-alert.is-warn{background:#f8fafc;border-color:#e2e8f0}
+.backup-alert.is-none p,.backup-alert.is-warn p{color:#334155}
+.backup-ok{font-size:.85rem;color:#64748b;margin:.25rem 0 1rem}

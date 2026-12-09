@@ -220,9 +220,11 @@ def admin_dashboard():
     setup_missing = [label for key, label in (('phone', 'phone number'), ('whatsapp', 'WhatsApp number'),
                                               ('email', 'support email'), ('address', 'shop address'))
                      if not shop.get(key)]
+    from shop.backups import status as backup_status
     return render_template(
         'admin/dashboard.html',
         setup_missing=setup_missing,
+        backup=backup_status(),
         title='Admin Dashboard',
         total_sales=total_sales,
         total_users=total_users,
