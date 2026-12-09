@@ -109,7 +109,26 @@ class CheckoutForm(FlaskForm):
         Regexp(r'^(?:\+?254|0)[17]\d{8}$', message='Enter a Safaricom number like 0712345678 or +254712345678.')
     ])
     promo_code = StringField('Promo code', validators=[Optional(), Length(max=40)])
+    # Saved addresses: "Save this address as [Home]" (saved after the order is placed)
+    save_address = BooleanField('Save this address as')
+    save_label = StringField('Address name', validators=[Optional(), Length(max=30)])
     submit = SubmitField('Place Order')
+
+
+class AddressForm(FlaskForm):
+    """A saved delivery address (Home, Office, Mum's place) at /account/addresses."""
+    label = StringField('Name this address', validators=[DataRequired(message='Give the address a name, e.g. Home or Office.'), Length(max=30)])
+    contact_name = StringField('Who receives the order', validators=[DataRequired(message='Enter the name of the person receiving the order.'), Length(max=80)])
+    contact_phone = StringField('Their phone number', filters=[_strip_spaces], validators=[
+        DataRequired(message='We need a phone number for the rider to call.'),
+        Regexp(KENYAN_PHONE_RE, message='Enter a Kenyan number like 0712345678 or +254712345678.')])
+    delivery_zone = SelectField('Delivery area', choices=[], validators=[DataRequired(message='Choose a delivery area.')])
+    address = TextAreaField('Delivery address', validators=[DataRequired(message='Enter the delivery address (street, building, town).'),
+                                                            Length(min=5, max=300, message='Enter the delivery address (street, building, town).')])
+    landmark = StringField('Landmark / directions', validators=[Optional(), Length(max=200)])
+    location = StringField('Location', validators=[Optional(), Length(max=40)])
+    is_gift = BooleanField("This is someone else's address (for gift orders)")
+    submit = SubmitField('Save address')
 
 
 class ShopSettingsForm(FlaskForm):

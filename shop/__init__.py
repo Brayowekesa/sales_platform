@@ -105,6 +105,7 @@ def create_app(overrides=None):
     from shop.views import account, auth, cart, deals, orders, pages, store
     import_module('shop.views.receipts')     # adds the printable receipt (/orders/<id>/receipt) to orders.bp
     import_module('shop.views.returns')      # adds returns requests (/orders/<id>/return) to orders.bp
+    import_module('shop.views.addresses')    # adds saved addresses (/account/addresses) to account.bp
     for bp in (store.bp, cart.bp, orders.bp, auth.bp, account.bp, pages.bp, deals.bp):
         app.register_blueprint(bp)
     app.register_blueprint(admin_bp, url_prefix='/admin')

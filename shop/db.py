@@ -581,6 +581,28 @@ def _migration_17_returns(conn):
     conn.execute('CREATE INDEX IF NOT EXISTS idx_return_items_return ON return_items(return_id)')
 
 
+def _migration_18_saved_addresses(conn):
+    """Saved delivery addresses (Home, Office, Mum's place) for faster checkout."""
+    t = _TYPES[conn.dialect]
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS saved_addresses (
+        id {t['ID']},
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        label TEXT NOT NULL,                       -- e.g. Home, Office, Mama Wanjiku (one of each per customer)
+        contact_name TEXT NOT NULL,                -- who the rider asks for
+        contact_phone TEXT NOT NULL,               -- who the rider calls
+        delivery_zone_id INTEGER,                  -- delivery_zones.id (may be switched off later)
+        address TEXT NOT NULL,
+        landmark TEXT,
+        lat {t['MONEY']},
+        lng {t['MONEY']},
+        is_gift INTEGER NOT NULL DEFAULT 0,        -- for someone else (a gift address): checkout switches on gift mode
+        is_default INTEGER NOT NULL DEFAULT 0,
+        last_used_at {t['TS']},
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_saved_addresses_user ON saved_addresses(user_id)')
+    conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS ux_saved_addresses_label ON saved_addresses(user_id, label)')
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -600,6 +622,7 @@ MIGRATIONS = [
     (15, 'invite a friend: invite codes and store credit', _migration_15_invite_friends),
     (16, 'visitor numbers (anonymous page views)', _migration_16_page_views),
     (17, 'returns requests', _migration_17_returns),
+    (18, 'saved delivery addresses', _migration_18_saved_addresses),
 ]
 
 

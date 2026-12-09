@@ -5,7 +5,7 @@ import hmac
 import re
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user, login_required
-from shop import alerts, returns
+from shop import addresses, alerts, returns
 from shop.db import get_db_connection
 from shop.extensions import csrf
 from shop.forms import CheckoutForm
@@ -34,6 +34,7 @@ def checkout():
         # The name they used last time (a real name, not the username); gift orders hold the recipient's name instead
         last_order = conn.execute('''SELECT contact_name, sender_name, is_gift FROM orders WHERE user_id = ?
                                      ORDER BY order_date DESC, id DESC LIMIT 1''', (current_user.id,)).fetchone()
+        saved_addresses = addresses.list_for(conn, current_user.id)
     last_name = (last_order['sender_name'] if last_order['is_gift'] else last_order['contact_name']) if last_order else None
 
     if not cart_items_raw:
@@ -56,6 +57,31 @@ def checkout():
     subtotal = sum(item['price'] * item['quantity'] for item in cart_items_raw)
     zones = active_delivery_zones()
     zones_by_id = {str(z['id']): z for z in zones}
+
+    # Saved addresses (Home, Office, Mum's place): the page fills the fields when one is picked; here we
+    # only accept the customer's own, and fill anything left empty (e.g. no JavaScript)
+    picked = None
+    picked_id = (request.form.get('saved_address_id') or '').strip() if request.method == 'POST' else ''
+    bad_pick = False
+    if picked_id:
+        picked = next((a for a in saved_addresses if str(a['id']) == picked_id), None)
+        bad_pick = picked is None
+    elif request.method == 'GET' and saved_addresses and saved_addresses[0]['is_default']:
+        picked = saved_addresses[0]
+    if picked:
+        if request.method == 'GET':
+            form.is_gift.data = bool(picked['is_gift'])
+        has_pin = picked['lat'] is not None and picked['lng'] is not None
+        fill = [('shipping_address', picked['address']), ('landmark', picked['landmark']),
+                ('location', f"{picked['lat']:.6f},{picked['lng']:.6f}" if has_pin else None),
+                ('recipient_name' if form.is_gift.data else 'contact_name', picked['contact_name']),
+                ('recipient_phone' if form.is_gift.data else 'contact_phone', picked['contact_phone'])]
+        if str(picked['delivery_zone_id']) in zones_by_id:
+            fill.append(('delivery_zone', str(picked['delivery_zone_id'])))
+        for name, value in fill:
+            if value and not (form[name].data or '').strip():
+                form[name].data = value
+    chosen_address_id = str(picked['id']) if picked else ''
     selected_zone = zones_by_id.get(form.delivery_zone.data or '')
     delivery_fee = delivery_fee_for(selected_zone, subtotal)
 
@@ -102,7 +128,10 @@ def checkout():
                                promo=promo, promo_text=promos.describe(promo) if promo else None, promo_error=promo_error,
                                items_off=items_off, free_delivery=free_delivery, discount=discount,
                                credit_available=credit_available, credit_possible=credit_possible, credit_note=credit_note,
-                               use_credit=use_credit, credit_used=credit_used)
+                               use_credit=use_credit, credit_used=credit_used,
+                               saved_addresses=saved_addresses, chosen_address_id=chosen_address_id,
+                               label_suggestions=addresses.LABEL_SUGGESTIONS, gift_label_suggestions=addresses.GIFT_LABEL_SUGGESTIONS,
+                               can_save_more=len(saved_addresses) < addresses.MAX_PER_USER)
 
     if request.method == 'POST' and (request.form.get('apply_promo') or request.form.get('remove_promo')):
         # "Apply" / "Remove" only recalculates the page; nothing is ordered yet
@@ -113,6 +142,9 @@ def checkout():
     if form.validate_on_submit():
         if promo_error:
             form.promo_code.errors.append(promo_error + ' Remove it to order without a code.')
+            return show_form()
+        if bad_pick:
+            flash('That saved address is not on your account. Please choose one of yours or enter the address.', 'danger')
             return show_form()
         payment_method = form.payment_method.data
         shipping_address = (form.shipping_address.data or '').strip()
@@ -241,6 +273,13 @@ def checkout():
                 # Commit is handled by 'with conn:' if no exceptions
 
             session.pop('promo_code', None)
+            saved_as, save_problem = remember_address(form, picked, is_pickup, {
+                'contact_name': receiver_name, 'contact_phone': receiver_phone, 'delivery_zone_id': selected_zone['id'],
+                'address': shipping_address, 'landmark': landmark, 'lat': lat, 'lng': lng, 'is_gift': is_gift})
+            if saved_as:
+                flash(f'Address saved as {saved_as} for your next order.', 'success')
+            elif save_problem:
+                flash(f'Your order is placed, but the address was not saved: {save_problem}', 'warning')
             log_activity("Order placed", user_id=current_user.id, details=f"Order ID: {order_id}, Total: {total_amount}, Payment: {payment_method}"
                          + (f", Code: {promo['code']} (-{discount})" if promo else ''))
             notify_order_event(order_id, 'placed')
@@ -262,6 +301,30 @@ def checkout():
 
     # GET request or form validation failed
     return show_form()
+
+
+def remember_address(form, picked, is_pickup, details):
+    """After an order is placed: note that a saved address was used, and save the new one if asked.
+    Returns (the label it was saved as, a problem to show); never fails the order."""
+    if is_pickup or not (picked or form.save_address.data):
+        return None, None
+    label = (form.save_label.data or '').strip() or (details['contact_name'] if details['is_gift'] else 'Home')
+    saved_as = problem = None
+    try:
+        with get_db_connection() as conn:
+            if picked:
+                addresses.mark_used(conn, current_user.id, picked['id'])
+            if form.save_address.data:
+                try:
+                    address_id = addresses.save(conn, current_user.id, {**details, 'label': label})
+                    addresses.mark_used(conn, current_user.id, address_id)
+                    saved_as = addresses.get(conn, current_user.id, address_id)['label']
+                except addresses.AddressError as e:
+                    problem = str(e)
+    except Exception as e:
+        current_app.logger.error(f'Saving the delivery address failed: {e}', exc_info=True)
+        problem = 'please try again from your account page.'
+    return saved_as, problem
 
 
 @bp.route('/promo/<code>')

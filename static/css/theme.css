@@ -1089,3 +1089,18 @@ body.with-navbar{padding-top:62px}
 .return-item.is-done{opacity:.6}
 .return-qty{width:auto;flex:none}
 @media (max-width:575.98px){.btn-block-sm{display:block;width:100%}}
+
+/* ===== Saved addresses (checkout quick-pick and /account/addresses) ===== */
+.saved-address-list{display:grid;grid-template-columns:1fr;gap:.6rem}
+@media(min-width:768px){.saved-address-list{grid-template-columns:1fr 1fr}}
+.saved-address-card .option-text small{overflow-wrap:anywhere}
+.saved-address-line{display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.saved-default{font-size:.68rem;vertical-align:middle;border:1px solid var(--line)}
+.save-address-box{margin-top:1rem;padding:.75rem .85rem;border:1px dashed var(--line);border-radius:10px;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem}
+.save-label-input{max-width:200px;flex:1 1 140px}
+.save-label-chips{display:flex;gap:.4rem;flex-wrap:wrap}
+.save-address-box .form-text,.save-address-box .invalid-feedback{flex-basis:100%;margin-top:0}
+.saved-address-item{padding:1rem 1.15rem;margin-bottom:.75rem;line-height:1.5}
+.saved-address-item.is-default{border-color:var(--sky)}
+.saved-address-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:.35rem}
+.saved-address-actions{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
