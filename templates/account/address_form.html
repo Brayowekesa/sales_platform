@@ -1,61 +1,62 @@
 {% extends "layout.html" %}
-{% block title %}{{ title }} - {{ SITE_NAME }}{% endblock %}
+{% block title %}{{ t(title) }} - {{ SITE_NAME }}{% endblock %}
 
 {% macro field_errors(field) %}
-    {% if field.errors %}<div class="invalid-feedback d-block">{% for e in field.errors %}<span>{{ e }}</span>{% endfor %}</div>{% endif %}
+    {% if field.errors %}<div class="invalid-feedback d-block">{% for e in field.errors %}<span>{{ t(e) }}</span>{% endfor %}</div>{% endif %}
 {% endmacro %}
 
 {% block content %}
 <div class="container page-shell" style="max-width: 640px;">
-    <div class="page-head"><h1 class="page-heading">{{ title }}</h1></div>
+    <div class="page-head"><h1 class="page-heading">{{ t(title) }}</h1></div>
     <form method="POST" class="info-card" novalidate>
         {{ form.hidden_tag() }}
         <div class="form-group">
-            {{ form.label.label(class="form-label") }}
-            {{ form.label(class="form-control" + (" is-invalid" if form.label.errors else ""), maxlength="30", list="address-labels", placeholder="e.g. Home", autocomplete="off") }}
+            {{ form.label.label(t('Name this address'), class="form-label") }}
+            {{ form.label(class="form-control" + (" is-invalid" if form.label.errors else ""), maxlength="30", list="address-labels", placeholder=t('e.g. Home'), autocomplete="off") }}
+            {# The suggested names stay in English: checkout and the address list recognise "Office" by name #}
             <datalist id="address-labels"><option value="Home"><option value="Office"><option value="Mum's place"></datalist>
             {{ field_errors(form.label) }}
         </div>
         <div class="form-row">
             <div class="form-group col-md-6">
-                {{ form.contact_name.label(class="form-label") }}
+                {{ form.contact_name.label(t('Who receives the order'), class="form-label") }}
                 {{ form.contact_name(class="form-control" + (" is-invalid" if form.contact_name.errors else ""), autocomplete="name") }}
                 {{ field_errors(form.contact_name) }}
             </div>
             <div class="form-group col-md-6">
-                {{ form.contact_phone.label(class="form-label") }}
+                {{ form.contact_phone.label(t('Their phone number'), class="form-label") }}
                 {{ form.contact_phone(class="form-control" + (" is-invalid" if form.contact_phone.errors else ""), autocomplete="tel", inputmode="tel", placeholder="07XX XXX XXX") }}
-                <small class="form-text text-muted">The rider calls this number.</small>
+                <small class="form-text text-muted">{{ t('The rider calls this number.') }}</small>
                 {{ field_errors(form.contact_phone) }}
             </div>
         </div>
         <div class="form-group">
-            {{ form.delivery_zone.label(class="form-label") }}
+            {{ form.delivery_zone.label(t('Delivery area'), class="form-label") }}
             {{ form.delivery_zone(class="form-control custom-select" + (" is-invalid" if form.delivery_zone.errors else "")) }}
             {{ field_errors(form.delivery_zone) }}
         </div>
         <div class="form-group">
-            {{ form.address.label(class="form-label") }}
-            {{ form.address(class="form-control" + (" is-invalid" if form.address.errors else ""), rows="3", autocomplete="street-address", placeholder="Street, building, house no., town") }}
+            {{ form.address.label(t('Delivery address'), class="form-label") }}
+            {{ form.address(class="form-control" + (" is-invalid" if form.address.errors else ""), rows="3", autocomplete="street-address", placeholder=t('Street, building, house no., town')) }}
             {{ field_errors(form.address) }}
         </div>
         <div class="form-group">
-            {{ form.landmark.label(class="form-label") }} <span class="text-muted small">(helps the rider find it)</span>
-            {{ form.landmark(class="form-control", placeholder="e.g. Green gate opposite Total petrol station") }}
+            {{ form.landmark.label(t('Landmark / directions'), class="form-label") }} <span class="text-muted small">{{ t('(helps the rider find it)') }}</span>
+            {{ form.landmark(class="form-control", placeholder=t('e.g. Green gate opposite Total petrol station')) }}
             {{ field_errors(form.landmark) }}
         </div>
         {{ form.location(type="hidden", id="location") }}
         <div class="location-row mb-3">
-            <button type="button" class="btn btn-location btn-sm" id="use-location"><i class="fas fa-map-marker-alt mr-1" aria-hidden="true"></i> {{ 'Update map pin' if form.location.data else 'Use my current location' }}</button>
-            <span id="location-status" class="small text-muted">{% if form.location.data %}<i class="fas fa-check-circle text-success" aria-hidden="true"></i> Map pin saved{% else %}Optional - only if you're there now{% endif %}</span>
+            <button type="button" class="btn btn-location btn-sm" id="use-location"><i class="fas fa-map-marker-alt mr-1" aria-hidden="true"></i> {{ t('Update map pin') if form.location.data else t('Use my current location') }}</button>
+            <span id="location-status" class="small text-muted">{% if form.location.data %}<i class="fas fa-check-circle text-success" aria-hidden="true"></i> {{ t('Map pin saved') }}{% else %}{{ t('Optional - only if you\'re there now') }}{% endif %}</span>
         </div>
         <div class="custom-control custom-checkbox mb-3">
             {{ form.is_gift(class="custom-control-input", id="is_gift") }}
-            <label class="custom-control-label" for="is_gift">{{ form.is_gift.label.text }}</label>
+            <label class="custom-control-label" for="is_gift">{{ t('This is someone else\'s address (for gift orders)') }}</label>
         </div>
         <div class="d-flex align-items-center flex-wrap" style="gap:.5rem">
-            <button type="submit" class="btn btn-primary">Save address</button>
-            <a href="{{ url_for('account.addresses') }}" class="btn btn-link">Cancel</a>
+            <button type="submit" class="btn btn-primary">{{ t('Save address') }}</button>
+            <a href="{{ url_for('account.addresses') }}" class="btn btn-link">{{ t('Cancel') }}</a>
         </div>
     </form>
 </div>
@@ -68,12 +69,13 @@
     if (!btn) return;
     if (!navigator.geolocation) { btn.style.display = 'none'; return; }
     btn.addEventListener('click', function () {
-        status.textContent = 'Finding your location...';
+        status.textContent = {{ t('Finding your location...')|tojson }};
         navigator.geolocation.getCurrentPosition(function (pos) {
             document.getElementById('location').value = pos.coords.latitude.toFixed(6) + ',' + pos.coords.longitude.toFixed(6);
-            status.innerHTML = '<i class="fas fa-check-circle text-success"></i> Map pin added';
+            status.innerHTML = '<i class="fas fa-check-circle text-success"></i> ';
+            status.appendChild(document.createTextNode({{ t('Map pin added')|tojson }}));
         }, function () {
-            status.textContent = "Couldn't get your location - the address and landmark are enough.";
+            status.textContent = {{ t('Couldn\'t get your location - the address and landmark are enough.')|tojson }};
         }, {enableHighAccuracy: true, timeout: 15000});
     });
 })();

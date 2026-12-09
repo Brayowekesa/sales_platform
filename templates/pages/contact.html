@@ -1,20 +1,20 @@
 {% extends "pages/_page.html" %}
-{% block meta_description %}How to reach {{ SITE_NAME }}: phone, WhatsApp, email{% if SHOP.address %}, shop address{% endif %} and opening hours.{% endblock %}
+{% block meta_description %}{% if SHOP.address %}{{ t('How to reach {shop}: phone, WhatsApp, email, shop address and opening hours.', shop=SITE_NAME) }}{% else %}{{ t('How to reach {shop}: phone, WhatsApp, email and opening hours.', shop=SITE_NAME) }}{% endif %}{% endblock %}
 {% block page_body %}
 {% set email = SHOP.email or fallback_email %}
 {% set has_direct = SHOP.phone or SHOP.whatsapp_link or email %}
-<p class="lead">We're happy to help with orders, delivery and product questions.{% if SHOP.hours %} We answer during opening hours: {{ SHOP.hours }}.{% endif %}</p>
+<p class="lead">{{ t('We\'re happy to help with orders, delivery and product questions.') }}{% if SHOP.hours %} {{ t('We answer during opening hours: {hours}.', hours=SHOP.hours) }}{% endif %}</p>
 
 {% if has_direct %}
 <div class="contact-actions">
     {% if SHOP.phone %}
-    <a class="btn btn-primary btn-lg contact-btn" href="tel:{{ SHOP.phone|replace(' ', '') }}"><i class="fas fa-phone-alt" aria-hidden="true"></i><span>Call us<small>{{ SHOP.phone }}</small></span></a>
+    <a class="btn btn-primary btn-lg contact-btn" href="tel:{{ SHOP.phone|replace(' ', '') }}"><i class="fas fa-phone-alt" aria-hidden="true"></i><span>{{ t('Call us') }}<small>{{ SHOP.phone }}</small></span></a>
     {% endif %}
     {% if SHOP.whatsapp_link %}
-    <a class="btn btn-whatsapp btn-lg contact-btn" href="{{ SHOP.whatsapp_link }}?text={{ ('Hi ' ~ SITE_NAME ~ ', I have a question.')|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i><span>WhatsApp us<small>{{ SHOP.whatsapp }}</small></span></a>
+    <a class="btn btn-whatsapp btn-lg contact-btn" href="{{ SHOP.whatsapp_link }}?text={{ t('Hi {shop}, I have a question.', shop=SITE_NAME)|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i><span>{{ t('WhatsApp us') }}<small>{{ SHOP.whatsapp }}</small></span></a>
     {% endif %}
     {% if email %}
-    <a class="btn btn-outline-secondary btn-lg contact-btn" href="mailto:{{ email }}"><i class="fas fa-envelope" aria-hidden="true"></i><span>Email us<small>{{ email }}</small></span></a>
+    <a class="btn btn-outline-secondary btn-lg contact-btn" href="mailto:{{ email }}"><i class="fas fa-envelope" aria-hidden="true"></i><span>{{ t('Email us') }}<small>{{ email }}</small></span></a>
     {% endif %}
 </div>
 {% endif %}
@@ -22,10 +22,10 @@
 {% if SHOP.address or SHOP.hours %}
 <div class="contact-grid">
     {% if SHOP.address %}
-    <{{ 'a' if SHOP.map_url else 'div' }} class="contact-card" {% if SHOP.map_url %}href="{{ SHOP.map_url|safe_link }}" target="_blank" rel="noopener"{% endif %}><i class="fas fa-map-marker-alt" aria-hidden="true"></i><span><strong>Visit us</strong>{{ SHOP.address }}{% if SHOP.map_url %}<small>Open in Google Maps</small>{% endif %}</span></{{ 'a' if SHOP.map_url else 'div' }}>
+    <{{ 'a' if SHOP.map_url else 'div' }} class="contact-card" {% if SHOP.map_url %}href="{{ SHOP.map_url|safe_link }}" target="_blank" rel="noopener"{% endif %}><i class="fas fa-map-marker-alt" aria-hidden="true"></i><span><strong>{{ t('Visit us') }}</strong>{{ SHOP.address }}{% if SHOP.map_url %}<small>{{ t('Open in Google Maps') }}</small>{% endif %}</span></{{ 'a' if SHOP.map_url else 'div' }}>
     {% endif %}
     {% if SHOP.hours %}
-    <div class="contact-card"><i class="far fa-clock" aria-hidden="true"></i><span><strong>Opening hours</strong>{{ SHOP.hours }}</span></div>
+    <div class="contact-card"><i class="far fa-clock" aria-hidden="true"></i><span><strong>{{ t('Opening hours') }}</strong>{{ SHOP.hours }}</span></div>
     {% endif %}
 </div>
 {% endif %}
@@ -33,15 +33,15 @@
 {% if not has_direct %}
 {# No phone, WhatsApp or email saved yet: never show a placeholder - point to the self-help pages instead #}
 <div class="contact-grid">
-    <a class="contact-card" href="{{ url_for('orders.order_history') }}"><i class="fas fa-truck" aria-hidden="true"></i><span><strong>Track my order</strong>See every step, right up to your door</span></a>
-    <a class="contact-card" href="{{ url_for('pages.page_delivery') }}"><i class="fas fa-map-signs" aria-hidden="true"></i><span><strong>Delivery &amp; pickup</strong>Areas, fees and times</span></a>
-    <a class="contact-card" href="{{ url_for('pages.page_returns') }}"><i class="fas fa-undo" aria-hidden="true"></i><span><strong>Returns &amp; refunds</strong>What to do if something is wrong</span></a>
+    <a class="contact-card" href="{{ url_for('orders.order_history') }}"><i class="fas fa-truck" aria-hidden="true"></i><span><strong>{{ t('Track my order') }}</strong>{{ t('See every step, right up to your door') }}</span></a>
+    <a class="contact-card" href="{{ url_for('pages.page_delivery') }}"><i class="fas fa-map-signs" aria-hidden="true"></i><span><strong>{{ t('Delivery & pickup') }}</strong>{{ t('Areas, fees and times') }}</span></a>
+    <a class="contact-card" href="{{ url_for('pages.page_returns') }}"><i class="fas fa-undo" aria-hidden="true"></i><span><strong>{{ t('Returns & refunds') }}</strong>{{ t('What to do if something is wrong') }}</span></a>
 </div>
 {% if current_user.is_authenticated and current_user.is_admin %}
-<div class="alert alert-warning mt-3 mb-0"><i class="fas fa-store mr-1" aria-hidden="true"></i> <strong>Only you can see this:</strong> customers can't call or message you yet. <a href="{{ url_for('admin.admin_settings') }}">Add your phone, WhatsApp and email in Shop settings.</a></div>
+<div class="alert alert-warning mt-3 mb-0"><i class="fas fa-store mr-1" aria-hidden="true"></i> <strong>{{ t('Only you can see this:') }}</strong> {{ t('customers can\'t call or message you yet.') }} <a href="{{ url_for('admin.admin_settings') }}">{{ t('Add your phone, WhatsApp and email in Shop settings.') }}</a></div>
 {% endif %}
 {% endif %}
 
-<h2>About an order?</h2>
-<p>Please mention your order number (for example <em>#1024</em>). {% if current_user.is_authenticated %}You can find it in <a href="{{ url_for('orders.order_history') }}">My orders</a>.{% else %}You'll find it in your confirmation email and under <em>My orders</em> after logging in.{% endif %}</p>
+<h2>{{ t('About an order?') }}</h2>
+<p>{{ t('Please mention your order number (for example') }} <em>#1024</em>). {% if current_user.is_authenticated %}{{ t('You can find it in') }} <a href="{{ url_for('orders.order_history') }}">{{ t('My orders') }}</a>.{% else %}{{ t('You\'ll find it in your confirmation email and under') }} <em>{{ t('My orders') }}</em> {{ t('after logging in.') }}{% endif %}</p>
 {% endblock %}

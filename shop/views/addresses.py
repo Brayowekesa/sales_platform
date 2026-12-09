@@ -6,6 +6,7 @@ from flask_login import current_user, login_required
 from shop import addresses
 from shop.db import get_db_connection
 from shop.forms import AddressForm
+from shop.i18n import t
 from shop.security import log_activity
 from shop.views.account import bp
 
@@ -14,7 +15,7 @@ def _zone_choices(form):
     with get_db_connection() as conn:
         zones = conn.execute("SELECT id, name FROM delivery_zones WHERE kind = 'delivery' AND is_active = 1 "
                              'ORDER BY sort_order, id').fetchall()
-    form.delivery_zone.choices = [('', 'Choose a delivery area')] + [(str(z['id']), z['name']) for z in zones]
+    form.delivery_zone.choices = [('', t('Choose a delivery area'))] + [(str(z['id']), z['name']) for z in zones]
 
 
 def _values(form):
@@ -41,7 +42,7 @@ def address_new():
     with get_db_connection() as conn:
         full = addresses.count(conn, current_user.id) >= addresses.MAX_PER_USER
     if full:
-        flash(f'You can save up to {addresses.MAX_PER_USER} addresses. Delete one you no longer use first.', 'warning')
+        flash(t('You can save up to {n} addresses. Delete one you no longer use first.', n=addresses.MAX_PER_USER), 'warning')
         return redirect(url_for('account.addresses'))
     if form.validate_on_submit():
         try:
@@ -51,7 +52,7 @@ def address_new():
             flash(str(e), 'danger')
         else:
             log_activity('Saved address added', user_id=current_user.id)
-            flash(f'Address {addresses.clean_label(form.label.data)} saved.', 'success')
+            flash(t('Address {label} saved.', label=addresses.clean_label(form.label.data)), 'success')
             return redirect(url_for('account.addresses'))
     return render_template('account/address_form.html', form=form, address=None, title='Add an address')
 

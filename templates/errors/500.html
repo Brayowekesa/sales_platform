@@ -1,24 +1,24 @@
 {% extends "layout.html" %}
 
 {% block title %}
-    500 - Internal Server Error
+    500 - {{ t('Internal Server Error') }}
 {% endblock %}
 
 {% block content %}
 <div class="container page-shell">
     <div class="error-card">
         <span class="error-icon is-warn"><i class="fas fa-tools" aria-hidden="true"></i></span>
-        <p class="error-code">Error 500</p>
-        <h1>Oops! Something Went Wrong.</h1>
-        <p class="error-text">We're sorry, but our server encountered an internal error and was unable to complete your request.
-            Our technical team has been notified. Please try again later.</p>
+        <p class="error-code">{{ t('Error {code}', code=500) }}</p>
+        <h1>{{ t('Oops! Something Went Wrong.') }}</h1>
+        <p class="error-text">{{ t('We\'re sorry, but our server encountered an internal error and was unable to complete your request.') }}
+            {{ t('Our technical team has been notified. Please try again later.') }}</p>
         <div class="error-actions">
             <a href="{{ url_for('store.index') }}" class="btn btn-primary">
-                <i class="fas fa-home mr-2" aria-hidden="true"></i>Go to Homepage
+                <i class="fas fa-home mr-2" aria-hidden="true"></i>{{ t('Go to Homepage') }}
             </a>
             {# Reload the same address; no "Go Back" here as the previous action might have caused the error #}
             <a href="{{ request.path }}" class="btn btn-outline-secondary">
-                <i class="fas fa-sync-alt mr-2" aria-hidden="true"></i>Refresh Page
+                <i class="fas fa-sync-alt mr-2" aria-hidden="true"></i>{{ t('Refresh Page') }}
             </a>
         </div>
     </div>

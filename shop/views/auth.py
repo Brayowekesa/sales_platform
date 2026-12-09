@@ -8,6 +8,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from shop import referrals
 from shop.db import IntegrityError, get_db_connection
 from shop.extensions import token_serializer
+from shop.i18n import t
 from shop.forms import LoginForm, RegistrationForm, RequestResetForm, ResetPasswordForm, VerifyEmailForm
 from shop.models import end_other_sessions, load_user
 from shop.notifications import _password_fingerprint, send_account_exists_email, send_password_reset_email, send_verification_email
@@ -176,7 +177,7 @@ def verify_email():
                     log_activity("Verification code reset after failed attempts", details=f"Email: {user['email']}")
                     flash('Too many incorrect codes. We sent a new code to your email.', 'warning')
                     return redirect(url_for('auth.verify_email', email=user['email']))
-                flash(f'Invalid verification code. {MAX_VERIFICATION_ATTEMPTS - attempts} attempt(s) left.', 'danger')
+                flash(t('Invalid verification code. {n} attempt(s) left.', n=MAX_VERIFICATION_ATTEMPTS - attempts), 'danger')
                 return render_template('verify_email.html', title='Verify Email', form=form)
 
             conn.execute(
@@ -255,7 +256,7 @@ def invite_link(code):
         flash('That invite link is not valid any more, but you are welcome to join!', 'info')
         return redirect(url_for('auth.register'))
     session['ref'] = code.strip().upper()[:12]
-    flash(f'Your friend invited you! Create an account and get KSh {amount:,.0f} off your first order.', 'success')
+    flash(t('Your friend invited you! Create an account and get KSh {amount} off your first order.', amount=f'{amount:,.0f}'), 'success')
     return redirect(url_for('auth.register'))
 
 
@@ -280,7 +281,7 @@ def login():
             if (rate_limited('login_fail_account', account_key, LOGIN_MAX_FAILS_PER_ACCOUNT, LOGIN_LOCK_MINUTES)
                     or rate_limited('login_fail_ip', ip, LOGIN_MAX_FAILS_PER_IP, LOGIN_LOCK_MINUTES)):
                 log_activity('Login blocked (too many failed attempts)', user_id=user_data['id'] if user_data else None, details=f"IP: {ip}")
-                flash(f'Too many failed login attempts. Please wait {LOGIN_LOCK_MINUTES} minutes, or reset your password.', 'danger')
+                flash(t('Too many failed login attempts. Please wait {minutes} minutes, or reset your password.', minutes=LOGIN_LOCK_MINUTES), 'danger')
                 return render_template('login.html', title='Login', form=form)
 
             if user_data:

@@ -87,3 +87,20 @@ def test_every_template_text_marked_for_kiswahili_is_translated():
                     if key.replace("\\'", "'") not in catalog:
                         missing.append(f'{fn}: {key}')
     assert not missing, 'Not translated yet:\n' + '\n'.join(sorted(set(missing)))
+
+
+def test_sign_in_pages_in_kiswahili_with_language_switch(client):
+    """Sign-in pages have no menu or footer, so they carry their own English | Kiswahili switch."""
+    client.get('/lang/sw')
+    login = client.get('/login').data.decode()
+    assert '<html lang="sw">' in login
+    assert 'Ingia kwenye akaunti yako' in login and 'Umesahau nenosiri?' in login and 'Rudi dukani' in login
+    assert 'Jina la mtumiaji au barua pepe' in login and 'value="Ingia"' in login
+    assert 'class="auth-lang' in login and '<strong lang="sw">Kiswahili</strong>' in login
+    assert '/lang/en?next=/login' in login
+    register = client.get('/register').data.decode()
+    assert 'Fungua akaunti' in register and 'Angalau herufi 8.' in register and 'Thibitisha nenosiri' in register
+    assert '<strong lang="sw">Kiswahili</strong>' in register and '/lang/en?next=/register' in register
+    client.get('/lang/en')
+    login = client.get('/login').data.decode()
+    assert 'Log in to your account' in login and '<strong lang="en">English</strong>' in login and '/lang/sw?next=/login' in login

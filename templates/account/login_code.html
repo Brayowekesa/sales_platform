@@ -1,23 +1,23 @@
 {% extends "layout.html" %}
-{% block title %}Enter your code - {{ SITE_NAME }}{% endblock %}
+{% block title %}{{ t('Enter your code') }} - {{ SITE_NAME }}{% endblock %}
 {% block content %}
 <div class="login-page-container">
     <div class="auth-col">
         {% include 'includes/_auth_top.html' %}
         <div class="card shadow-sm">
-            <div class="card-header text-center bg-primary text-white"><h1 class="auth-title">Two-step login</h1></div>
+            <div class="card-header text-center bg-primary text-white"><h1 class="auth-title">{{ t('Two-step login') }}</h1></div>
             <div class="card-body p-4">
                 {% include 'includes/_flashes.html' %}
-                <p class="text-center text-muted">Open your authenticator app and enter the 6-digit code for {{ SITE_NAME }}.</p>
+                <p class="text-center text-muted">{{ t('Open your authenticator app and enter the 6-digit code for {shop}.', shop=SITE_NAME) }}</p>
                 <form method="POST" action="{{ url_for('account.login_code') }}" autocomplete="off">
                     {{ form.hidden_tag() }}
                     <div class="form-group">
-                        {{ form.code(class="form-control form-control-lg code-input", inputmode="numeric", autocomplete="one-time-code", autofocus=true, placeholder="······", **{"aria-label": "6-digit code"}) }}
+                        {{ form.code(class="form-control form-control-lg code-input", inputmode="numeric", autocomplete="one-time-code", autofocus=true, placeholder="······", **{"aria-label": t('6-digit code')}) }}
                     </div>
-                    {{ form.submit(class="btn btn-lg btn-primary btn-block") }}
+                    {{ form.submit(class="btn btn-lg btn-primary btn-block", value=t('Continue')) }}
                 </form>
-                <p class="text-center small text-muted mt-3 mb-0">Lost your phone? Enter one of your recovery codes instead (e.g. <code>a1b2-c3d4-e5f6</code>).</p>
-                <p class="text-center small mt-2 mb-0"><a href="{{ url_for('auth.login') }}">Back to login</a></p>
+                <p class="text-center small text-muted mt-3 mb-0">{{ t('Lost your phone? Enter one of your recovery codes instead (e.g.') }} <code>a1b2-c3d4-e5f6</code>).</p>
+                <p class="text-center small mt-2 mb-0"><a href="{{ url_for('auth.login') }}">{{ t('Back to login') }}</a></p>
             </div>
         </div>
     </div>
