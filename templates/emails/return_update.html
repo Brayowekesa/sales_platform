@@ -9,7 +9,7 @@
     <p style="margin:0 0 4px;font-size:15px;line-height:1.5;">Hi {{ r.contact_name or r.username }},</p>
     <p style="margin:0 0 16px;font-size:15px;line-height:1.5;">{{ r.message }}</p>
     {% if r.staff_note %}<p style="margin:0 0 16px;padding:12px 14px;background:#e8f3fc;border-radius:8px;font-size:14px;"><strong>Note from us:</strong> {{ r.staff_note }}</p>{% endif %}
-    {% if r.status == 'refunded' %}<p style="margin:0 0 16px;font-size:15px;"><strong>Refund:</strong> {{ r.refund_amount|money }}{% if r.refund_ref %} (M-Pesa {{ r.refund_ref }}){% endif %}</p>{% endif %}
+    {% if r.status == 'refunded' %}<p style="margin:0 0 16px;font-size:15px;"><strong>Refund:</strong> {{ r.refund_amount|money }}{% if r.refund_ref == 'WALLET' %} (to your wallet){% elif r.refund_ref %} (M-Pesa {{ r.refund_ref }}){% endif %}</p>{% endif %}
     <p style="margin:0 0 6px;font-size:13px;color:#5b6b82;">Return for order #{{ r.order_id }} · {{ r.reason_label }} · you asked for: {{ r.wants_label|lower }}</p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e1e8f0;font-size:14px;">
       {% for i in r['items'] %}

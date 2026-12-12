@@ -35,9 +35,10 @@
                         <td class="col-actions">
                             <span class="row-actions">
                                 <a href="{{ url_for('admin.admin_edit_member', user_id=member.id) }}" class="btn btn-outline-primary" aria-label="Edit {{ member.username }}"><i class="fas fa-pen mr-1" aria-hidden="true"></i>Edit</a>
+                                <a href="{{ url_for('admin.admin_wallet', user_id=member.id) }}" class="btn btn-outline-secondary" aria-label="Wallet of {{ member.username }}"><i class="fas fa-wallet mr-1" aria-hidden="true"></i>Wallet</a>
                                 <a href="{{ url_for('admin.admin_reset_user_password', user_id=member.id) }}" class="btn btn-outline-secondary" aria-label="Set a new password for {{ member.username }}"><i class="fas fa-key mr-1" aria-hidden="true"></i>Password</a>
                                 {% if member.id != current_user.id %}
-                                <form action="{{ url_for('admin.admin_delete_member', user_id=member.id) }}" method="POST" data-confirm="Delete member {{ member.username }}? Their cart, wishlist and reviews are removed too. (Members with orders can't be deleted.)" onsubmit="return confirm(this.dataset.confirm);">
+                                <form action="{{ url_for('admin.admin_delete_member', user_id=member.id) }}" method="POST" data-confirm="Delete member {{ member.username }}? Their cart, wishlist and reviews are removed too. (Members with orders or a wallet history can't be deleted.)" onsubmit="return confirm(this.dataset.confirm);">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                                     <button type="submit" class="btn btn-outline-danger" aria-label="Delete {{ member.username }}"><i class="fas fa-trash" aria-hidden="true"></i></button>
                                 </form>

@@ -53,7 +53,7 @@ def _dates_ok(form):
 
 def _codes_with_stats(conn):
     marks = ', '.join('?' for _ in NOT_COUNTED)
-    rows = conn.execute(f'''SELECT pc.*, COALESCE(SUM(o.discount), 0) AS given, COALESCE(SUM(o.total_amount), 0) AS sales
+    rows = conn.execute(f'''SELECT pc.*, COALESCE(SUM(o.discount), 0) AS given, COALESCE(SUM(o.total_amount + COALESCE(o.wallet_used, 0)), 0) AS sales
                             FROM promo_codes pc
                             LEFT JOIN orders o ON o.promo_code_id = pc.id AND o.status NOT IN ({marks})
                             GROUP BY pc.id ORDER BY pc.is_active DESC, pc.created_at DESC, pc.id DESC''', NOT_COUNTED).fetchall()

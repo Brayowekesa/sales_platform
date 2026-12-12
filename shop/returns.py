@@ -24,6 +24,7 @@ REASONS = [   # code, what the customer sees, photo required
 ]
 REASON_LABELS = {code: label for code, label, _ in REASONS}
 PHOTO_NEEDED = {code for code, _, needed in REASONS if needed}
+WALLET_REF = 'WALLET'                      # refund_ref of a refund paid into the customer's wallet
 WANTS = {'refund': 'Refund', 'replace': 'Replacement / exchange'}
 MAX_PHOTOS = 4
 
@@ -100,7 +101,7 @@ def requests_for_order(conn, order_id):
 
 
 def full(conn, return_id):
-    r = conn.execute('''SELECT r.*, o.contact_name, o.contact_phone, o.total_amount AS order_total, o.payment_method,
+    r = conn.execute('''SELECT r.*, o.contact_name, o.contact_phone, o.total_amount + COALESCE(o.wallet_used, 0) AS order_total, o.payment_method,
                                u.username, u.email
                         FROM return_requests r JOIN orders o ON o.id = r.order_id JOIN users u ON u.id = r.user_id
                         WHERE r.id = ?''', (return_id,)).fetchone()
@@ -138,7 +139,8 @@ def create(conn, order, user_id, picked, reason, wants, details):
     return rid
 
 
-def change_status(conn, return_id, new, note=None, refund_amount=None, refund_ref=None, restock=False):
+def change_status(conn, return_id, new, note=None, refund_amount=None, refund_ref=None, restock=False,
+                  to_wallet=False, staff_id=None):
     """Staff move a return on. Returns an error message, or None when done."""
     r = full(conn, return_id)
     if not r:
@@ -155,6 +157,8 @@ def change_status(conn, return_id, new, note=None, refund_amount=None, refund_re
             return 'Enter the amount refunded.'
         if refund_amount > (r['order_total'] or 0):
             return f"The refund can't be more than the order total ({r['order_total']:,.0f})."
+        if to_wallet:
+            refund_ref = WALLET_REF                  # the money goes into the customer's wallet, not M-Pesa
         fields += ['refund_amount = ?', 'refund_ref = ?']; values += [refund_amount, refund_ref or None]
     # only one update wins if two staff press at once
     cur = conn.execute(f"UPDATE return_requests SET {', '.join(fields)} WHERE id = ? AND status = ?",
@@ -168,7 +172,11 @@ def change_status(conn, return_id, new, note=None, refund_amount=None, refund_re
         conn.execute('UPDATE return_requests SET restocked = 1 WHERE id = ?', (return_id,))
     event_note = note
     if new == 'refunded':
-        event_note = f"KSh {refund_amount:,.0f}" + (f' (M-Pesa {refund_ref})' if refund_ref else '') + (f' - {note}' if note else '')
+        if to_wallet:
+            from shop import wallet
+            wallet.refund_return(conn, r['user_id'], r['order_id'], refund_amount, staff_id, return_id)
+        paid_to = ' (to your wallet)' if to_wallet else (f' (M-Pesa {refund_ref})' if refund_ref else '')
+        event_note = f"KSh {refund_amount:,.0f}" + paid_to + (f' - {note}' if note else '')
     add_event(conn, return_id, new, event_note)
     return None
 

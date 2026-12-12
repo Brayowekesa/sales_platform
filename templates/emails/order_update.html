@@ -17,6 +17,7 @@
       <tr><td style="padding:8px 0;color:#5b6b82;">Delivery{% if order.delivery_zone %} ({{ order.delivery_zone }}){% endif %}</td><td align="right" style="padding:8px 0;color:#5b6b82;">{{ 'Free' if not order.delivery_fee else order.delivery_fee|money }}</td></tr>
       {% if order.discount %}<tr><td style="padding:8px 0;color:#15803d;">Promo code{% if order.promo_code %} {{ order.promo_code }}{% endif %}</td><td align="right" style="padding:8px 0;color:#15803d;">- {{ order.discount|money }}</td></tr>{% endif %}
       {% if order.credit_used %}<tr><td style="padding:8px 0;color:#15803d;">Credit used</td><td align="right" style="padding:8px 0;color:#15803d;">- {{ order.credit_used|money }}</td></tr>{% endif %}
+      {% if order.wallet_used %}<tr><td style="padding:8px 0;color:#15803d;">Paid from wallet</td><td align="right" style="padding:8px 0;color:#15803d;">- {{ order.wallet_used|money }}</td></tr>{% endif %}
       <tr><td style="padding:8px 0;font-weight:bold;font-size:16px;">Total</td><td align="right" style="padding:8px 0;font-weight:bold;font-size:16px;">{{ order.total_amount|money }}</td></tr>
     </table>
     <p style="margin:16px 0 0;font-size:14px;line-height:1.5;"><strong>Payment:</strong> {{ order.payment_method }}<br>

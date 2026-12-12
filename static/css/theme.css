@@ -294,6 +294,8 @@ select.form-control{padding-right:2rem;text-overflow:ellipsis}
 .summary-note{font-size:.8rem;color:var(--muted);margin:.8rem 0 0}
 .summary-totals .summary-discount dt,.summary-totals .summary-discount dd{color:#15803d}
 .credit-box{margin-top:.9rem;padding:.6rem .75rem;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;font-size:.9rem}
+.wallet-box{background:#eff6ff;border-color:#bfdbfe}
+.wallet-paid{margin:0;padding:.75rem .9rem;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;color:#166534}
 .promo-box{margin-top:.9rem;padding-top:.9rem;border-top:1px dashed var(--line)}
 .promo-label{font-size:.85rem;font-weight:600;color:var(--ink);margin-bottom:.35rem}
 .promo-box .form-control{text-transform:uppercase;letter-spacing:.04em}
@@ -1107,3 +1109,8 @@ body.with-navbar{padding-top:62px}
 .saved-address-item.is-default{border-color:var(--sky)}
 .saved-address-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:.35rem}
 .saved-address-actions{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+
+/* My wallet */
+.wallet-hero{display:flex;gap:1rem;align-items:center;margin-bottom:1rem}
+.wallet-icon{width:64px;height:64px;flex:none;border-radius:50%;background:#eff6ff;color:var(--brand);display:flex;align-items:center;justify-content:center;font-size:1.6rem}
+.wallet-balance{font-size:2rem;font-weight:800;color:var(--navy);line-height:1.1}

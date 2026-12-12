@@ -1,0 +1,69 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head, empty %}
+
+{% block admin_title %}Wallets{% endblock %}
+
+{% block admin_content %}
+{% call page_head('Wallets', 'People', 'Money customers keep with the shop to spend later. It belongs to them: it never expires and you pay it back when they ask.') %}
+    <a href="{{ url_for('admin.admin_settings') }}#wallet" class="btn btn-outline-secondary btn-sm"><i class="fas fa-cog mr-1" aria-hidden="true"></i> Wallet settings</a>
+{% endcall %}
+
+{% if not on %}<div class="alert alert-warning small"><i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i> Top-ups are turned off (Shop settings &gt; Most a wallet can hold is 0). Money already in wallets can still be spent or paid back.</div>{% endif %}
+
+<div class="wallet-stats">
+    <div class="wallet-stat"><span>Customers' money you hold</span><strong>{{ totals.held|money }}</strong></div>
+    <div class="wallet-stat"><span>Wallets with money</span><strong>{{ totals.people }}</strong></div>
+    <div class="wallet-stat"><span>Topped up so far</span><strong>{{ totals.topped_up|money }}</strong></div>
+</div>
+
+<div class="card">
+    {% call card_head('Add a top-up', 'fa-plus-circle') %}{% endcall %}
+    <div class="card-body">
+        <p class="text-muted small">The customer sends M-Pesa to the shop's till (or pays cash at the counter). Find them here, open their wallet and enter the amount with the M-Pesa code from the message. A code can only be added once.</p>
+        <form method="GET" action="{{ url_for('admin.admin_wallets') }}" class="wallet-search" role="search">
+            <label for="q" class="sr-only">Find a customer</label>
+            <input type="search" id="q" name="q" value="{{ q }}" class="form-control" placeholder="Name, email or phone number" maxlength="60" autocomplete="off">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-search mr-1" aria-hidden="true"></i> Find</button>
+        </form>
+        {% if q %}
+            {% if found %}
+            <ul class="list-group mt-3">
+                {% for m in found %}
+                <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap">
+                    <span><strong>{{ m.username }}</strong> <small class="text-muted">{{ m.email }}{% if m.phone %} · {{ m.phone }}{% endif %}</small></span>
+                    <span><span class="mr-2">{{ m.balance|money }}</span><a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.admin_wallet', user_id=m.id) }}">Open wallet</a></span>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="mt-3 mb-0 text-muted">No customer matches "{{ q }}".</p>
+            {% endif %}
+        {% endif %}
+    </div>
+</div>
+
+<div class="card">
+    {% call card_head('Wallets with money', 'fa-wallet') %}<span class="text-muted">largest first</span>{% endcall %}
+    <div class="card-body p-0">
+        {% if holders %}
+        <div class="table-responsive">
+            <table class="table admin-table table-hover stack-table">
+                <thead><tr><th>Customer</th><th>Phone</th><th class="text-right">Balance</th><th class="col-date">Last change</th></tr></thead>
+                <tbody>
+                {% for h in holders %}
+                <tr>
+                    <td><a class="cell-title d-inline" href="{{ url_for('admin.admin_wallet', user_id=h.id) }}">{{ h.username }}</a></td>
+                    <td data-label="Phone">{{ h.phone or '-' }}</td>
+                    <td data-label="Balance" class="text-right"><strong>{{ h.balance|money }}</strong></td>
+                    <td data-label="Last change" class="col-date">{{ h.last_at|localtime('%d %b %Y') or '-' }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            {% call empty('fa-wallet', 'No money in wallets yet', 'When you add a top-up, or an order paid from a wallet is cancelled, the customer shows here.') %}{% endcall %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

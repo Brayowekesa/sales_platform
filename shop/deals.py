@@ -191,14 +191,18 @@ def close_deal(deal_id, who='system'):
             saving = round((it['price'] - final) * it['quantity'], 2)
             if saving > 0:
                 conn.execute('UPDATE order_items SET price = ? WHERE id = ?', (final, it['id']))
-                conn.execute('UPDATE orders SET subtotal = subtotal - ?, total_amount = total_amount - ? WHERE id = ?',
-                             (saving, saving, it['order_id']))
+                conn.execute('UPDATE orders SET subtotal = subtotal - ? WHERE id = ?', (saving, it['order_id']))
                 paid_online = it['payment_method'] == 'Lipa na M-Pesa'
+                to_wallet = 0
                 if paid_online:
-                    conn.execute('UPDATE orders SET deal_refund_due = COALESCE(deal_refund_due, 0) + ? WHERE id = ?',
-                                 (saving, it['order_id']))
+                    conn.execute('UPDATE orders SET total_amount = total_amount - ?, deal_refund_due = COALESCE(deal_refund_due, 0) + ? '
+                                 'WHERE id = ?', (saving, saving, it['order_id']))
+                else:                                    # less to pay on delivery; anything already paid from the wallet comes back
+                    from shop import wallet
+                    to_wallet = wallet.deal_saving(conn, it['order_id'], saving)
                 note = (f"Pamoja deal ended with {buyers} buyers: your price dropped to KSh {final:,.0f} each "
-                        f"(KSh {saving:,.0f} less)." + (" We'll send the difference back to your M-Pesa." if paid_online else ''))
+                        f"(KSh {saving:,.0f} less)." + (" We'll send the difference back to your M-Pesa." if paid_online else '')
+                        + (f" KSh {to_wallet:,.0f} went back to your wallet." if to_wallet else ''))
             else:
                 note = f"Pamoja deal ended with {buyers} buyers at KSh {final:,.0f} each. Your order will now be sent."
             record_order_status(conn, it['order_id'], 'Deal ended', note)

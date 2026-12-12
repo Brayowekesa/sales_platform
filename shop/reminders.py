@@ -186,7 +186,7 @@ def stats(conn, days=30):
     """For Shop settings: reminders sent, customers who came back, and what they spent."""
     since = _utc(timedelta(days=days))
     sent = conn.execute('SELECT COUNT(*) FROM cart_reminders WHERE sent_at > ?', (since,)).fetchone()[0]
-    back = conn.execute('''SELECT COUNT(*) AS n, COALESCE(SUM(o.total_amount), 0) AS total FROM cart_reminders r
+    back = conn.execute('''SELECT COUNT(*) AS n, COALESCE(SUM(o.total_amount + COALESCE(o.wallet_used, 0)), 0) AS total FROM cart_reminders r
                            JOIN orders o ON o.id = r.order_id
                            WHERE r.sent_at > ? AND o.status NOT IN ('Cancelled', 'Payment Failed', 'Refunded')''',
                         (since,)).fetchone()

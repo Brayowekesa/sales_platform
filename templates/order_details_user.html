@@ -74,7 +74,7 @@
                 <strong>Return #{{ r.id }}: {% for i in r['items'] %}{{ i.name }}{% if i.variant_label %} ({{ i.variant_label }}){% endif %} × {{ i.quantity }}{{ ', ' if not loop.last }}{% endfor %}</strong>
                 <span class="status-badge {{ r.badge }}">{{ r.label }}</span>
             </div>
-            <p class="mb-1 mt-1">{{ r.message }}{% if r.status == 'refunded' %} <strong>{{ r.refund_amount|money }}</strong>{% if r.refund_ref %} (M-Pesa {{ r.refund_ref }}){% endif %}.{% endif %}</p>
+            <p class="mb-1 mt-1">{{ r.message }}{% if r.status == 'refunded' %} <strong>{{ r.refund_amount|money }}</strong>{% if r.refund_ref == 'WALLET' %} (to your wallet){% elif r.refund_ref %} (M-Pesa {{ r.refund_ref }}){% endif %}.{% endif %}</p>
             {% if r.staff_note %}<p class="return-note mb-1"><strong>From us:</strong> {{ r.staff_note }}</p>{% endif %}
             <small class="text-muted">{{ r.reason_label }} · you asked for: {{ r.wants_label|lower }} · sent {{ r.created_at|localtime }}</small>
         </div>
@@ -235,6 +235,7 @@
                     <div><dt>Delivery</dt><dd>{{ 'Free' if not order.delivery_fee else order.delivery_fee|money }}</dd></div>
                     {% if order.discount %}<div class="summary-discount"><dt>Promo code{% if order.promo_code %} {{ order.promo_code }}{% endif %}</dt><dd>- {{ order.discount|money }}</dd></div>{% endif %}
                     {% if order.credit_used %}<div class="summary-discount"><dt>Credit used</dt><dd>- {{ order.credit_used|money }}</dd></div>{% endif %}
+                    {% if order.wallet_used %}<div class="summary-discount"><dt>Paid from wallet</dt><dd>- {{ order.wallet_used|money }}</dd></div>{% endif %}
                     <div class="summary-total"><dt>Total</dt><dd>{{ order.total_amount|money }}</dd></div>
                 </dl>
             </div>

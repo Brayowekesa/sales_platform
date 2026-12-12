@@ -603,6 +603,25 @@ def _migration_18_saved_addresses(conn):
     conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS ux_saved_addresses_label ON saved_addresses(user_id, label)')
 
 
+def _migration_19_wallet(conn):
+    """Wallet: customers' own money held by the shop (top-ups, refunds), spent at checkout or paid back."""
+    t = _TYPES[conn.dialect]
+    conn.execute(f"ALTER TABLE orders ADD COLUMN wallet_used {t['MONEY']} DEFAULT 0")
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS wallet_entries (
+        id {t['ID']},
+        user_id INTEGER NOT NULL REFERENCES users(id),   -- no cascade: money history is kept
+        amount {t['MONEY']} NOT NULL,              -- + money in, - money out
+        kind TEXT NOT NULL,                        -- 'topup', 'used', 'refund', 'return', 'deal', 'payout', 'fix'
+        order_id INTEGER,
+        reference TEXT,                            -- M-Pesa code (or CASH-...) for top-ups and pay-backs
+        staff_id INTEGER,                          -- who recorded it (top-ups, pay-backs, fixes)
+        note TEXT,
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_wallet_user ON wallet_entries(user_id)')
+    # One M-Pesa payment can only be added to a wallet once
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_wallet_topup_ref ON wallet_entries(reference) WHERE kind = 'topup'")
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -623,6 +642,7 @@ MIGRATIONS = [
     (16, 'visitor numbers (anonymous page views)', _migration_16_page_views),
     (17, 'returns requests', _migration_17_returns),
     (18, 'saved delivery addresses', _migration_18_saved_addresses),
+    (19, 'wallet (customer balance)', _migration_19_wallet),
 ]
 
 
