@@ -109,39 +109,31 @@ def product_category_choices(extra=None):
 
 
 def utility_processor():
-    # Cart count logic
+    """Values every page uses. One database connection for the customer's cart count and wishlist; the
+    category menu and shop settings come from short caches (shop_cache below)."""
+    from shop import categories, guest_cart
     cart_item_count = 0
-    if hasattr(current_user, 'is_authenticated') and current_user.is_authenticated: # Safety check
-        try:
-            with get_db_connection() as conn:
-                result = conn.execute('SELECT SUM(quantity) as total FROM carts WHERE user_id = ?', (current_user.id,)).fetchone()
-                if result and result['total'] is not None: # Ensure result and total are not None
-                    cart_item_count = result['total']
-        except Exception as e:
-            current_app.logger.error(f"Error fetching cart count for context processor: {e}")
-            pass # Default to 0 if error
-    else:
-        from shop import guest_cart
-        cart_item_count = guest_cart.count()      # visitor: the cart is in their session
-    
-    # Categories for navbar: the owner's order (Admin > Categories), only ones with something on sale
-    nav_categories = [choice[0] for choice in PRODUCT_CATEGORY_CHOICES]
-    try:
-        from shop import categories
-        with get_db_connection() as conn:
-            nav_categories = categories.menu(conn) or nav_categories
-    except Exception as e:
-        current_app.logger.error(f"Error fetching categories for navbar: {e}")
-
-    # Products already in the user's wishlist (so cards can show a filled heart)
     wishlist_ids = set()
-    if hasattr(current_user, 'is_authenticated') and current_user.is_authenticated:
+    logged_in = getattr(current_user, 'is_authenticated', False)
+    if logged_in:
         try:
             with get_db_connection() as conn:
+                cart_item_count = conn.execute('SELECT COALESCE(SUM(quantity), 0) FROM carts WHERE user_id = ?',
+                                               (current_user.id,)).fetchone()[0] or 0
+                # Products already in the wishlist (so cards can show a filled heart)
                 wishlist_ids = {r['product_id'] for r in conn.execute(
                     'SELECT product_id FROM wishlists WHERE user_id = ?', (current_user.id,)).fetchall()}
-        except Exception as e:
-            current_app.logger.error(f"Error fetching wishlist ids: {e}")
+        except DatabaseError as e:
+            current_app.logger.error(f"Error fetching cart count and wishlist: {e}")
+    else:
+        cart_item_count = guest_cart.count()      # visitor: the cart is in their session
+
+    # Categories for navbar: the owner's order (Admin > Categories), only ones with something on sale
+    try:
+        nav_categories = shop_cache('menu', lambda: _load_menu(categories)) or [c[0] for c in PRODUCT_CATEGORY_CHOICES]
+    except DatabaseError as e:
+        current_app.logger.error(f"Error fetching categories for navbar: {e}")
+        nav_categories = [c[0] for c in PRODUCT_CATEGORY_CHOICES]
 
     from shop.images import data_saver_on
     return dict(
@@ -272,7 +264,43 @@ SHOP_SETTING_DEFAULTS = {
 }
 
 
-def get_shop_settings():
+def shop_cache(name, load):
+    """A value that rarely changes (shop settings, the category menu): read once per request, and shared
+    for SHOP_CACHE_SECONDS (default 60, 0 in tests) by the requests of this server process.
+    forget_cached() clears it when staff save a change; other server processes catch up within that time."""
+    from flask import g, has_request_context
+    import time
+    per_request = g.setdefault('_shop_cache', {}) if has_request_context() else {}
+    if name in per_request:
+        return per_request[name]
+    seconds = current_app.config.get('SHOP_CACHE_SECONDS', 0 if current_app.testing else 60)
+    shared = current_app.extensions.setdefault('shop_cache', {})
+    hit = shared.get(name)
+    if seconds and hit and time.monotonic() - hit[0] < seconds:
+        value = hit[1]
+    else:
+        value = load()
+        shared[name] = (time.monotonic(), value)
+    per_request[name] = value
+    return value
+
+
+def forget_cached(*names):
+    """Staff changed settings/categories/products: the next read loads fresh values."""
+    from flask import g, has_request_context
+    shared = current_app.extensions.setdefault('shop_cache', {})
+    per_request = g.get('_shop_cache', {}) if has_request_context() else {}
+    for name in names or list(shared) + list(per_request):
+        shared.pop(name, None)
+        per_request.pop(name, None)
+
+
+def _load_menu(categories):
+    with get_db_connection() as conn:
+        return categories.menu(conn)
+
+
+def _load_settings():
     values = dict(SHOP_SETTING_DEFAULTS)
     try:
         with get_db_connection() as conn:
@@ -286,6 +314,10 @@ def get_shop_settings():
         wa = '254' + wa[1:]
     values['whatsapp_link'] = f'https://wa.me/{wa}' if wa else ''
     return values
+
+
+def get_shop_settings():
+    return dict(shop_cache('settings', _load_settings))     # a copy: callers may change it
 
 
 def active_delivery_zones():

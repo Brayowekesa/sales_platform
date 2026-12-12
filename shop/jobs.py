@@ -73,7 +73,8 @@ def run_once():
     from shop.deals import close_due_deals
     from shop.reminders import send_cart_reminders
     jobs = [('deals_closed', close_due_deals), ('payments', follow_up_payments),
-            ('cart_reminders', send_cart_reminders), ('messages_sent', outbox.drain)]
+            ('cart_reminders', send_cart_reminders), ('messages_sent', outbox.drain),
+            ('old_logs_deleted', delete_old_logs)]
     results = {}
     for name, job in jobs:
         try:
@@ -82,6 +83,14 @@ def run_once():
             current_app.logger.error(f'Job {name} failed: {e}', exc_info=True)
             results[name] = 'error'
     return results
+
+
+def delete_old_logs():
+    """Customer activity entries older than LOG_KEEP_DAYS go; staff entries ("Admin ...") are kept."""
+    from shop.security import LOG_KEEP_DAYS
+    with get_db_connection() as conn:
+        return conn.execute("DELETE FROM activity_logs WHERE timestamp < ? AND action NOT LIKE 'Admin %'",
+                            (utc_minutes_ago(LOG_KEEP_DAYS * 24 * 60),)).rowcount
 
 
 def take_lock(conn):

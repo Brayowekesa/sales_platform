@@ -185,7 +185,7 @@ def test_run_once_does_every_job_and_one_failure_doesnt_stop_the_rest(app, monke
     with app.app_context():
         results = jobs.run_once()
     assert results['deals_closed'] == 'error'
-    assert set(results) == {'deals_closed', 'payments', 'cart_reminders', 'messages_sent'}
+    assert set(results) == {'deals_closed', 'payments', 'cart_reminders', 'messages_sent', 'old_logs_deleted'}
 
 
 def test_cli_run_jobs_once(app):
