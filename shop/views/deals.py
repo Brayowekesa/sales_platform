@@ -2,8 +2,9 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
+from shop.jobs import close_deals_from_web
 from shop.db import get_db_connection
-from shop.deals import close_due_deals, deal_info, open_deals, utc_now_str
+from shop.deals import deal_info, open_deals, utc_now_str
 from shop.variants import load_variants, options_of, resolve_choice
 
 bp = Blueprint('deals', __name__)
@@ -11,7 +12,7 @@ bp = Blueprint('deals', __name__)
 
 @bp.route('/deals')
 def deal_list():
-    close_due_deals()
+    close_deals_from_web()
     uid = current_user.id if current_user.is_authenticated else None
     with get_db_connection() as conn:
         deals = []
@@ -24,7 +25,7 @@ def deal_list():
 
 @bp.route('/deals/<int:deal_id>')
 def deal_page(deal_id):
-    close_due_deals()
+    close_deals_from_web()
     uid = current_user.id if current_user.is_authenticated else None
     with get_db_connection() as conn:
         row = conn.execute('''SELECT d.*, p.name AS product_name, p.image AS product_image, p.price AS normal_price,

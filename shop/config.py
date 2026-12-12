@@ -73,6 +73,10 @@ class Config:
     MAIL_PASSWORD = env('MAIL_APP_PASSWORD', '')
     MAIL_DEFAULT_SENDER = env('MAIL_DEFAULT_SENDER') or env('MAIL_USERNAME') or None
 
+    # Background jobs: 1 = busy pages also close deals and send cart reminders (for shops without the jobs runner);
+    # set 0 once `flask --app app run-jobs` runs (docker-compose.yml does this)
+    RUN_JOBS_IN_WEB = env('RUN_JOBS_IN_WEB', '1') == '1'
+
     # M-Pesa (Daraja)
     MPESA_ENV = env('MPESA_ENV', 'sandbox').strip().lower()   # 'sandbox' (test) or 'production' (real money)
     MPESA_TILL_NUMBER = env('MPESA_TILL_NUMBER', '').strip()   # set only for a Buy Goods till; empty = paybill

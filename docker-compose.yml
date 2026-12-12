@@ -42,6 +42,7 @@ services:
       SESSION_COOKIE_SECURE: "1"   # cookies only over HTTPS
       AUTO_MIGRATE: "0"            # the entrypoint migrates once before starting workers
       REQUIRE_ADMIN_2FA: "1"       # admins must use two-step login
+      RUN_JOBS_IN_WEB: "0"         # the jobs service below does the background work
       FLASK_DEBUG: "0"
     volumes:
       - uploads:/app/static/uploads
@@ -58,6 +59,34 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # Background work every minute: end Pamoja deals, follow up M-Pesa prompts with no answer (and free their
+  # stock after 30 minutes), cart reminders, and sending/retrying emails and SMS. Same image as web.
+  jobs:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://shop:${POSTGRES_PASSWORD}@db:5432/shop
+      PUBLIC_URL: https://${DOMAIN}
+      AUTO_MIGRATE: "0"
+      FLASK_DEBUG: "0"
+    entrypoint: ["flask", "--app", "app", "run-jobs"]
+    healthcheck:
+      disable: true                # no web server in this container
+    read_only: true
+    tmpfs:
+      - /tmp:size=20m,mode=1777
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 256m
+    pids_limit: 100
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started   # web migrates the database first
 
   caddy:
     image: caddy:2.11.9-alpine

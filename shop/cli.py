@@ -6,6 +6,7 @@
     flask --app app reset-2fa USERNAME            turn off two-step login for someone who lost their phone
     flask --app app close-deals                   end Pamoja deals whose time is up (run every few minutes from cron)
     flask --app app send-cart-reminders           remind customers about items left in their cart (run every 30 minutes)
+    flask --app app run-jobs                      background work every minute: deals, M-Pesa follow-up, reminders, messages
 """
 import os
 import re
@@ -188,3 +189,30 @@ def copy_to_postgres_command(sqlite_file):
     finally:
         src.close()
         dst.close()
+
+
+@click.command('run-jobs')
+@click.option('--once', is_flag=True, help='Run every job once and exit (e.g. from cron).')
+@click.option('--every', default=60, show_default=True, help='Seconds between passes.')
+@with_appcontext
+def run_jobs_command(once, every):
+    """Background work: close due deals, follow up M-Pesa prompts, send cart reminders and saved messages."""
+    import time
+    from shop import jobs
+    lock_conn = direct_connection(current_app.config.get('DATABASE_URL') or '', current_app.config.get('DATABASE_PATH'))
+    try:
+        while not jobs.take_lock(lock_conn):      # another runner is working (e.g. during a deploy): wait for it
+            if once:
+                click.echo('Another jobs runner is working; nothing to do.')
+                return
+            time.sleep(every)
+        click.echo('Jobs runner started.' if not once else 'Running jobs once.')
+        while True:
+            results = jobs.run_once()
+            if once or any(v not in (0, None, {'settled': 0, 'expired': 0}) for v in results.values()):
+                click.echo(f'Jobs: {results}')
+            if once:
+                return
+            time.sleep(every)
+    finally:
+        lock_conn.close()

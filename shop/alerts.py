@@ -12,7 +12,6 @@ admin page still get them.
 """
 import os
 import re
-import threading
 from datetime import datetime, timezone
 
 import requests
@@ -117,9 +116,9 @@ def send_whatsapp(phone, text):
 
 
 def deliver(subject, text, settings=None, force=False, wait=False):
-    """Send one alert on every channel that is set up. Returns {channel: number sent}.
-    Runs in the background (synchronously in tests). force=True ignores quiet hours (test button);
-    wait=True sends before returning (command-line tools, which exit straight after)."""
+    """Send one alert on every channel that is set up. Returns {channel: number sent (or queued)}.
+    Goes through the outbox (sent in the background, retried on failure). force=True sends now and ignores
+    quiet hours (test button); wait=True sends now (command-line tools, which exit straight after)."""
     from shop.notifications import mail_configured, send_sms
     settings = settings or get_shop_settings()
     to_phones = [] if (is_quiet(settings) and not force) else phones(settings)
@@ -140,10 +139,21 @@ def deliver(subject, text, settings=None, force=False, wait=False):
                 except Exception as e:
                     current_app.logger.error(f'Alert email failed: {e}')
 
-    if current_app.config.get('TESTING') or force or wait:
-        run()
-    else:
-        threading.Thread(target=run, daemon=True).start()
+    if force or wait:
+        run()                                   # test button / command line: send now and report what went out
+        return result
+    # Saved first, then sent (and retried if a send fails): see shop/outbox.py
+    from shop import outbox
+    from shop.notifications import sms_enabled
+    ids = []
+    for p in to_phones:
+        if sms_enabled():
+            ids.append(outbox.queue('sms', p, text, send_now=False)); result['sms'] += 1
+        if whatsapp_enabled():
+            ids.append(outbox.queue('whatsapp', p, text, send_now=False)); result['whatsapp'] += 1
+    if email and mail_configured():
+        ids.append(outbox.queue('email', email, text, subject=subject, send_now=False)); result['email'] = 1
+    outbox.send_soon(ids)
     return result
 
 

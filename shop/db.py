@@ -687,6 +687,27 @@ def _migration_22_payments(conn):
                     FROM orders WHERE payment_method = 'Lipa na M-Pesa' AND transaction_id IS NOT NULL""")
 
 
+def _migration_23_outbox_and_jobs(conn):
+    """Messages are saved before they are sent (and retried); M-Pesa prompts remember when we last asked Safaricom."""
+    t = _TYPES[conn.dialect]
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS outbox (
+        id {t['ID']},
+        channel TEXT NOT NULL,                     -- email, sms, whatsapp
+        recipient TEXT NOT NULL,
+        subject TEXT,
+        body TEXT NOT NULL,
+        html TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',    -- pending, sending, sent, failed
+        attempts INTEGER NOT NULL DEFAULT 0,
+        last_error TEXT,
+        send_after {t['TS']},
+        claimed_at {t['TS']},
+        sent_at {t['TS']},
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_outbox_due ON outbox(status, send_after)')
+    conn.execute(f'ALTER TABLE payments ADD COLUMN checked_at {t["TS"]}')     # last STK Push Query
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -711,6 +732,7 @@ MIGRATIONS = [
     (20, 'checkout token (no duplicate orders on a double tap)', _migration_20_checkout_token),
     (21, 'payment status apart from order status, refund due', _migration_21_payment_status),
     (22, 'M-Pesa payments record', _migration_22_payments),
+    (23, 'message outbox; M-Pesa follow-up checks', _migration_23_outbox_and_jobs),
 ]
 
 
