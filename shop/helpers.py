@@ -254,6 +254,7 @@ SHOP_SETTING_FIELDS = [
     ('cart_reminder_hours', 'Remind after (hours)', 'Customers who leave items in their cart get one email/SMS after this many hours (at most one a week). 0 turns reminders off. Default 6.'),
     ('referral_reward', 'Invite reward (KSh)', 'A friend who joins with an invite link gets this much credit, and so does the person who invited them once the friend\'s first order is delivered. 0 turns invites off. Default 200.'),
     ('referral_min_order', 'Minimum order to use credit (KSh)', 'Credit can be used on orders whose items add up to at least this. Default 1000.'),
+    ('wallet_max_balance', 'Most a wallet can hold (KSh)', 'Top-ups that would take a customer\'s wallet above this are refused. 0 stops new top-ups (customers can still spend or get back what they have). Default 50000.'),
     ('cart_reminder_code', 'Promo code in the reminder', 'Optional, e.g. KARIBU10 - mentioned in the reminder to win them back. Only shown while the code is active.'),
     ('alert_phones', 'Staff phones for order alerts', 'Up to 3 numbers, separated by commas, e.g. 0712 345 678, 0733 000 111. They get an SMS (and WhatsApp, if set up) for each alert.'),
     ('alert_email', 'Email for order alerts', 'Optional. Gets every alert by email too.'),
@@ -268,6 +269,7 @@ SHOP_SETTING_DEFAULTS = {
     'cart_reminder_hours': '6',
     'referral_reward': '200',
     'referral_min_order': '1000',
+    'wallet_max_balance': '50000',
 }
 
 

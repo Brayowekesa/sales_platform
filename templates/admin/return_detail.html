@@ -54,7 +54,7 @@
             {% call card_head('What to do', 'fa-tasks') %}{% endcall %}
             <div class="card-body">
                 {% if not r.next %}
-                    <p class="mb-0"><strong>{{ r.message }}</strong>{% if r.status == 'refunded' %} {{ r.refund_amount|money }}{% if r.refund_ref %} · M-Pesa {{ r.refund_ref }}{% endif %}{% endif %}</p>
+                    <p class="mb-0"><strong>{{ r.message }}</strong>{% if r.status == 'refunded' %} {{ r.refund_amount|money }}{% if r.refund_ref == 'WALLET' %} · into their wallet{% elif r.refund_ref %} · M-Pesa {{ r.refund_ref }}{% endif %}{% endif %}</p>
                     {% if r.restocked %}<p class="small text-muted mb-0 mt-2"><i class="fas fa-box mr-1" aria-hidden="true"></i>The items were put back in stock.</p>{% endif %}
                 {% else %}
                 <div class="d-flex flex-wrap mb-3" style="gap:.5rem">
@@ -91,7 +91,11 @@
                         <div class="col-6"><label for="refund_ref" class="form-label">M-Pesa code <span class="text-muted">(optional)</span></label>
                             <input type="text" id="refund_ref" name="refund_ref" class="form-control text-uppercase" maxlength="30" placeholder="e.g. SLK4H7X2PQ"></div>
                     </div>
-                    <small class="form-text text-muted">Send the money first (M-Pesa reversal or B2C/send money), then record it here. Order total was {{ r.order_total|money }}.</small>
+                    <div class="mt-2">
+                        <div class="custom-control custom-radio custom-control-inline"><input type="radio" id="refund_to_mpesa" name="refund_to" value="mpesa" class="custom-control-input" checked><label class="custom-control-label" for="refund_to_mpesa">I sent it to their M-Pesa</label></div>
+                        <div class="custom-control custom-radio custom-control-inline"><input type="radio" id="refund_to_wallet" name="refund_to" value="wallet" class="custom-control-input"><label class="custom-control-label" for="refund_to_wallet">Put it in their wallet</label></div>
+                    </div>
+                    <small class="form-text text-muted">M-Pesa: send the money first (M-Pesa reversal or B2C/send money), then record it here. Wallet: it's added to their wallet straight away, to spend or ask back later. Order total was {{ r.order_total|money }}.</small>
                     <label for="note-refunded" class="form-label mt-2">Note <span class="text-muted">(optional)</span></label>
                     <textarea id="note-refunded" name="note" class="form-control" rows="2" maxlength="1000"></textarea>
                     <button type="submit" class="btn btn-success btn-sm mt-2">Record the refund</button>

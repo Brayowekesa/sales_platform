@@ -1,0 +1,94 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head, empty %}
+
+{% block admin_title %}Wallet - {{ customer.username }}{% endblock %}
+
+{% block admin_content %}
+{% call page_head(customer.username ~ "'s wallet", 'Wallets', (customer.email or '') ~ ((' · ' ~ customer.phone) if customer.phone else '')) %}
+    <a href="{{ url_for('admin.admin_wallets') }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> All wallets</a>
+{% endcall %}
+
+<div class="row">
+    <div class="col-lg-5">
+        <div class="card">
+            {% call card_head('Balance', 'fa-wallet') %}{% endcall %}
+            <div class="card-body">
+                <p class="h3 mb-1" id="wallet-balance">{{ balance|money }}</p>
+                <p class="text-muted small mb-0">Limit for top-ups: {{ limit|money }}.</p>
+            </div>
+        </div>
+
+        <div class="card">
+            {% call card_head('Record a top-up', 'fa-plus-circle') %}{% endcall %}
+            <form method="POST" class="card-body">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="topup">
+                <p class="text-muted small">Check the money arrived on the shop's M-Pesa first. Each M-Pesa code can only be added once.</p>
+                <div class="form-row">
+                    <div class="col-5"><label for="topup-amount" class="form-label">Amount (KSh)</label>
+                        <input type="number" id="topup-amount" name="amount" class="form-control" min="1" step="1" required></div>
+                    <div class="col-7"><label for="topup-ref" class="form-label">M-Pesa code</label>
+                        <input type="text" id="topup-ref" name="reference" class="form-control text-uppercase" maxlength="30" placeholder="e.g. SLK4H7X2PQ" required></div>
+                </div>
+                <small class="form-text text-muted">For cash at the shop, write CASH- and the receipt number, e.g. CASH-0412.</small>
+                <button type="submit" class="btn btn-success btn-sm mt-2">Add to wallet</button>
+            </form>
+        </div>
+
+        <div class="card">
+            {% call card_head('Pay money back', 'fa-hand-holding-usd') %}{% endcall %}
+            <form method="POST" class="card-body">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="payback">
+                <p class="text-muted small">The customer asked for their money. Send it to their M-Pesa first, then record it here.</p>
+                <div class="form-row">
+                    <div class="col-5"><label for="payback-amount" class="form-label">Amount (KSh)</label>
+                        <input type="number" id="payback-amount" name="amount" class="form-control" min="1" max="{{ balance }}" step="0.01" value="{{ '%g'|format(balance) if balance > 0 else '' }}" required></div>
+                    <div class="col-7"><label for="payback-ref" class="form-label">M-Pesa code of what you sent</label>
+                        <input type="text" id="payback-ref" name="reference" class="form-control text-uppercase" maxlength="30" required></div>
+                </div>
+                <button type="submit" class="btn btn-outline-primary btn-sm mt-2"{% if balance <= 0 %} disabled{% endif %}>Record pay-back</button>
+            </form>
+        </div>
+
+        <div class="card">
+            {% call card_head('Correct a mistake', 'fa-pen') %}{% endcall %}
+            <form method="POST" class="card-body">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="fix">
+                <div class="form-row">
+                    <div class="col-5"><label for="fix-amount" class="form-label">Amount (KSh)</label>
+                        <input type="number" id="fix-amount" name="amount" class="form-control" step="0.01" placeholder="-500 or 500" required></div>
+                    <div class="col-7"><label for="fix-note" class="form-label">What it's for</label>
+                        <input type="text" id="fix-note" name="note" class="form-control" maxlength="200" placeholder="Shown to the customer" required></div>
+                </div>
+                <button type="submit" class="btn btn-outline-secondary btn-sm mt-2">Save correction</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card">
+            {% call card_head('History', 'fa-list') %}<span class="text-muted">newest first</span>{% endcall %}
+            <div class="card-body p-0">
+                {% if history %}
+                <div class="table-responsive">
+                <table class="table admin-table stack-table">
+                    <thead><tr><th>When</th><th>What</th><th>Reference</th><th class="col-money">Amount</th></tr></thead>
+                    <tbody>
+                    {% for h in history %}
+                    <tr>
+                        <td data-label="When">{{ h.created_at|localtime('%d %b %Y %H:%M') }}</td>
+                        <td data-label="What"><strong>{{ h.label }}</strong><span class="cell-sub">{{ h.note or '' }}{% if h.order_id %} · <a href="{{ url_for('admin.admin_order_details', order_id=h.order_id) }}">order #{{ h.order_id }}</a>{% endif %}{% if h.staff %} · by {{ h.staff }}{% endif %}</span></td>
+                        <td data-label="Reference">{{ h.reference or '-' }}</td>
+                        <td class="col-money text-nowrap {{ 'text-success' if h.amount > 0 else '' }}" data-label="Amount">{{ '+' if h.amount > 0 else '-' }} {{ h.amount|abs|money }}</td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+                {% else %}
+                {{ empty('fa-wallet', 'Nothing yet', 'Record their first top-up on the left.') }}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

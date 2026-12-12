@@ -18,9 +18,9 @@
                 {% if sms_on %}<p>We'll text <strong>{{ order.contact_name }}</strong> ({{ order.contact_phone }}) that a parcel from you is coming, and keep them updated. No prices are shown to them{% if order.payment_method == 'Cash on Delivery' %}, except the amount to pay on delivery{% endif %}.</p>
                 {% else %}<p>We'll call <strong>{{ order.contact_name }}</strong> ({{ order.contact_phone }}) to deliver it. Send them their tracking link with the WhatsApp button below - it shows no prices{% if order.payment_method == 'Cash on Delivery' %}, except the amount to pay on delivery{% endif %}.</p>{% endif %}
             {% elif order.delivery_method == 'pickup' %}
-                <p>We'll call <strong>{{ order.contact_phone }}</strong> when it's ready to collect. Pay when you pick it up.</p>
+                <p>We'll call <strong>{{ order.contact_phone }}</strong> when it's ready to collect.{% if order.payment_method == 'Cash on Delivery' %} Pay {{ order.total_amount|money }} when you pick it up.{% elif order.payment_method == 'Wallet' %} It's paid from your wallet.{% endif %}</p>
             {% else %}
-                <p>We'll call <strong>{{ order.contact_phone }}</strong> to arrange delivery.{% if order.payment_method == 'Cash on Delivery' %} Pay when it arrives.{% endif %}</p>
+                <p>We'll call <strong>{{ order.contact_phone }}</strong> to arrange delivery.{% if order.payment_method == 'Cash on Delivery' %} Pay when it arrives.{% elif order.payment_method == 'Wallet' %} It's paid from your wallet.{% endif %}</p>
             {% endif %}
             <div class="order-thanks-actions">
                 <a href="{{ url_for('store.index') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-shopping-bag mr-1" aria-hidden="true"></i> Continue shopping</a>
@@ -51,7 +51,7 @@
         <form method="POST" action="{{ url_for('orders.cancel_order', order_id=order.id) }}" class="cancel-form"
               onsubmit="return confirm('Cancel order #{{ order.id }}? This can\'t be undone.');">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <p class="small text-muted mb-2">You can cancel until we send it. {% if order.payment_method == 'Cash on Delivery' %}Nothing has been paid, so there's nothing to refund.{% endif %}</p>
+            <p class="small text-muted mb-2">You can cancel until we send it. {% if order.wallet_used %}Money paid from your wallet goes straight back into it.{% elif order.payment_method == 'Cash on Delivery' %}Nothing has been paid, so there's nothing to refund.{% endif %}</p>
             <label for="cancel-reason" class="form-label small">Why are you cancelling? <span class="text-muted">(helps us improve)</span></label>
             <select name="reason" id="cancel-reason" class="form-control form-control-sm mb-2">
                 {% for key, label in cancel_reasons.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
@@ -74,7 +74,7 @@
                 <strong>Return #{{ r.id }}: {% for i in r['items'] %}{{ i.name }}{% if i.variant_label %} ({{ i.variant_label }}){% endif %} × {{ i.quantity }}{{ ', ' if not loop.last }}{% endfor %}</strong>
                 <span class="status-badge {{ r.badge }}">{{ r.label }}</span>
             </div>
-            <p class="mb-1 mt-1">{{ r.message }}{% if r.status == 'refunded' %} <strong>{{ r.refund_amount|money }}</strong>{% if r.refund_ref %} (M-Pesa {{ r.refund_ref }}){% endif %}.{% endif %}</p>
+            <p class="mb-1 mt-1">{{ r.message }}{% if r.status == 'refunded' %} <strong>{{ r.refund_amount|money }}</strong>{% if r.refund_ref == 'WALLET' %} (into your wallet){% elif r.refund_ref %} (M-Pesa {{ r.refund_ref }}){% endif %}.{% endif %}</p>
             {% if r.staff_note %}<p class="return-note mb-1"><strong>From us:</strong> {{ r.staff_note }}</p>{% endif %}
             <small class="text-muted">{{ r.reason_label }} · you asked for: {{ r.wants_label|lower }} · sent {{ r.created_at|localtime }}</small>
         </div>
@@ -235,7 +235,8 @@
                     <div><dt>Delivery</dt><dd>{{ 'Free' if not order.delivery_fee else order.delivery_fee|money }}</dd></div>
                     {% if order.discount %}<div class="summary-discount"><dt>Promo code{% if order.promo_code %} {{ order.promo_code }}{% endif %}</dt><dd>- {{ order.discount|money }}</dd></div>{% endif %}
                     {% if order.credit_used %}<div class="summary-discount"><dt>Credit used</dt><dd>- {{ order.credit_used|money }}</dd></div>{% endif %}
-                    <div class="summary-total"><dt>Total</dt><dd>{{ order.total_amount|money }}</dd></div>
+                    {% if order.wallet_used %}<div class="summary-discount"><dt>Paid from wallet</dt><dd>- {{ order.wallet_used|money }}</dd></div>{% endif %}
+                    <div class="summary-total"><dt>{{ 'Still to pay' if order.wallet_used and order.total_amount else 'Total' }}</dt><dd>{{ order.total_amount|money }}</dd></div>
                 </dl>
             </div>
         </div>

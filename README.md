@@ -20,6 +20,7 @@ Staff run everything from the admin panel at `/admin`.
 | **Tuma kwa Mama (gift orders)** | Send an order to someone else. The receiver gets SMS updates and a tracking link without prices (except the amount to pay for cash on delivery). |
 | **M-Pesa + cash on delivery** | STK push to the customer's phone, with a protected callback. Or pay when the parcel arrives. |
 | **Delivery zones and pickup points** | Each zone has its own fee, optional free-delivery amount and delivery time. Pickup points have no address form. |
+| **Wallet (shop coins)** | Customers send money to the shop and keep it as coins (1 coin = KSh 1) until they choose to spend it at checkout, in full or in part. Cancelled orders, wallet refunds on returns and Pamoja deal savings go back in. It never expires, has a top-up limit, and staff record top-ups and pay-backs with the M-Pesa code. |
 | **Admin two-step login** | Authenticator-app codes and recovery codes. On the Docker setup admins must turn it on. |
 
 Also included: product photo galleries, categories, search, reviews, wishlist, order tracking,

@@ -9,6 +9,7 @@ from flask import current_app
 
 
 ALLOWED_PAYMENT_METHODS = ('Cash on Delivery', 'Lipa na M-Pesa')
+WALLET_PAYMENT = 'Wallet'          # set by checkout when the wallet pays the whole order (never chosen directly)
 
 # Placeholder values from config.py / .env.example - not a real Daraja setup
 _MPESA_PLACEHOLDERS = ('', 'your_consumer_key', 'your_consumer_secret', 'your_mpesa_passkey')
@@ -82,6 +83,8 @@ def release_order_stock(conn, order_id):
     from shop.referrals import give_back
     give_back_use(conn, order_id)                 # a promo code use comes back too
     give_back(conn, order_id)                     # and any store credit it used
+    from shop import wallet
+    wallet.give_back(conn, order_id)              # and the customer's wallet money
 
 
 def reserve_order_stock(conn, order_id):
@@ -93,6 +96,8 @@ def reserve_order_stock(conn, order_id):
     from shop.referrals import take_again
     retake_use(conn, order_id)
     take_again(conn, order_id)
+    from shop import wallet
+    wallet.take_again(conn, order_id)             # raises CheckoutError if the wallet no longer has it
     from shop.variants import take_stock
     items = conn.execute('''SELECT oi.product_id, oi.variant_id, oi.variant_label, oi.quantity, p.name FROM order_items oi
                             JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?''', (order_id,)).fetchall()
