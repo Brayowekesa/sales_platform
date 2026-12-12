@@ -35,12 +35,13 @@ def on_released(conn, order_id):
     """The order was cancelled (its stock and wallet money already went back): money that came in by
     M-Pesa or cash is now owed back to the customer."""
     o = _order(conn, order_id)
-    if not o or o['payment_status'] != S.PAY_PAID:
+    if not o or o['payment_status'] == S.PAY_REFUNDED:
         return
     owed = money((o['amount_paid'] or 0) - (o['refunded_amount'] or 0))
     if owed > 0:
-        conn.execute(f"UPDATE orders SET payment_status = '{S.REFUND_DUE}', refund_due = ? WHERE id = ?", (owed, order_id))
-    else:                                         # paid only from the wallet: that money is already back
+        conn.execute('UPDATE orders SET payment_status = ?, refund_due = ? WHERE id = ?',
+                     (S.PARTLY_REFUNDED if (o['refunded_amount'] or 0) > 0 else S.REFUND_DUE, owed, order_id))
+    elif o['payment_status'] == S.PAY_PAID:       # paid only from the wallet: that money is already back
         conn.execute(f"UPDATE orders SET payment_status = '{S.PAY_REFUNDED}', refund_due = 0 WHERE id = ?", (order_id,))
 
 
@@ -99,11 +100,14 @@ def record_refund(conn, order_id, amount, method, reference, staff_id):
     elif not REFERENCE_RE.match(reference):
         raise RefundError('Enter the M-Pesa code of the money you sent back (or CASH-... for cash).')
     left = money(due - amount)
+    closed = o['status'] in (S.CANCELLED, S.PAYMENT_FAILED, S.REFUNDED)
+    # An open order that was paid twice keeps its first payment: once the extra is back it is simply paid
+    final = S.PARTLY_REFUNDED if left > 0 else (S.PAY_REFUNDED if closed else S.PAY_PAID)
     # Only one refund wins if two staff press at the same moment (refund_due must still be what we read)
     cur = conn.execute('''UPDATE orders SET refund_due = ?, refunded_amount = COALESCE(refunded_amount, 0) + ?,
                                  payment_status = ?, refund_reference = TRIM(COALESCE(refund_reference, '') || ' ' || ?)
                           WHERE id = ? AND refund_due = ?''',
-                       (left, amount, S.PAY_REFUNDED if left <= 0 else S.PARTLY_REFUNDED,
+                       (left, amount, final,
                         reference or 'WALLET', order_id, o['refund_due']))
     if cur.rowcount == 0:
         raise RefundError('This refund was just changed by someone else - check the order and try again.')

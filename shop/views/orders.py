@@ -16,7 +16,7 @@ from shop.variants import take_stock
 from shop.views.cart import cart_lines
 from shop.gifts import GIFT_ORDERS_PER_DAY, gift_message_problem, order_from_gift_token, recipient_sms
 from shop.notifications import notify_order_event, send_sms, sms_enabled, to_international
-from shop import promos, referrals, wallet
+from shop import payment_records, promos, referrals, wallet
 from shop.reminders import mark_recovered
 from shop.order_money import mark_paid
 from shop.payments import WALLET_PAYMENT, CheckoutError, mpesa_enabled, payment_methods, confirm_delivery_with_pin, lipa_na_mpesa_stk_push, mpesa_callback_signature, order_progress, record_order_status, release_order_stock
@@ -326,6 +326,7 @@ def checkout():
                     if mpesa_response.get('ResponseCode') == '0': # STK Push initiated successfully
                         transaction_id = mpesa_response.get('CheckoutRequestID')
                         conn.execute("UPDATE orders SET transaction_id = ?, status = 'Pending Payment' WHERE id = ?", (transaction_id, order_id))
+                        payment_records.record_request(conn, order_id, transaction_id, mpesa_phone, total_amount)
                         record_order_status(conn, order_id, 'Pending Payment', 'M-Pesa payment prompt sent to your phone')
                     else:
                         error_desc = mpesa_response.get('ResponseDescription', 'M-Pesa payment initiation failed.')
@@ -441,6 +442,22 @@ def promo_link(code):
     return redirect(url_for('store.index'))
 
 
+def after_payment_result(order_id, user_id, outcome, receipt, amount, desc):
+    """Messages once an M-Pesa result is saved (callback, or asking Safaricom)."""
+    if outcome == 'paid':
+        notify_order_event(order_id, 'status')
+        alerts.order_event(order_id, 'paid')
+        log_activity("M-Pesa payment successful", user_id=user_id, details=f"Order ID: {order_id}, Receipt: {receipt}, Amount: {amount}")
+    elif outcome == 'failed':
+        notify_order_event(order_id, 'status')
+        log_activity("M-Pesa payment failed/cancelled", user_id=user_id, details=f"Order ID: {order_id}, Reason: {desc}")
+    elif outcome in ('mismatch', 'late'):
+        what = ('paid less than the order total' if outcome == 'mismatch'
+                else 'paid after the order stopped waiting - a refund is owed')
+        alerts.payment_problem(order_id, f'M-Pesa {receipt or ""} KSh {float(amount or 0):,.0f} {what}')
+        log_activity(f"M-Pesa payment {outcome}", user_id=user_id, details=f"Order ID: {order_id}, Receipt: {receipt}, Amount: {amount}")
+
+
 @bp.route('/mpesa_callback', methods=['POST'])
 @csrf.exempt # M-Pesa callbacks won't have CSRF token
 def mpesa_callback():
@@ -471,48 +488,24 @@ def mpesa_callback():
     current_app.logger.info(f"M-Pesa callback for order {order_id_ref}: ResultCode {_cb.get('ResultCode')}")   # no phone numbers in logs
 
     try:
-        result_code = callback_data['Body']['stkCallback']['ResultCode']
-        checkout_request_id = callback_data['Body']['stkCallback']['CheckoutRequestID']
-
+        cb = callback_data['Body']['stkCallback']
+        result_code = int(cb['ResultCode'])
+        checkout_request_id = cb['CheckoutRequestID']
+        meta = {i.get('Name'): i.get('Value') for i in (cb.get('CallbackMetadata') or {}).get('Item', [])}
+        receipt = meta.get('MpesaReceiptNumber')
+        try:
+            order_id = int(order_id_ref)
+        except ValueError:
+            order_id = 0
         with get_db_connection() as conn:
-            order = conn.execute("SELECT * FROM orders WHERE transaction_id = ? AND id = ?",
-                                 (checkout_request_id, order_id_ref)).fetchone()
-            if not order:
-                current_app.logger.error(f"M-Pesa Callback: Order not found for CheckoutRequestID {checkout_request_id} and Order Ref {order_id_ref}")
-                return jsonify({"ResultCode": 1, "ResultDesc": "Order not found"}), 404 # Or 200 for M-Pesa
-
-            if order['status'] != 'Pending Payment':
-                # Already handled (Safaricom retries) or changed by an admin: don't overwrite it
-                return jsonify({"ResultCode": 0, "ResultDesc": "Accepted"}), 200
-
-            if result_code == 0:
-                # Payment successful: check the amount actually paid before marking the order paid
-                items = callback_data['Body']['stkCallback'].get('CallbackMetadata', {}).get('Item', [])
-                meta = {i.get('Name'): i.get('Value') for i in items}
-                paid_amount = float(meta.get('Amount') or 0)
-                if paid_amount + 0.5 < round(order['total_amount']):
-                    current_app.logger.error(f"M-Pesa amount mismatch for order {order['id']}: paid {paid_amount}, expected {order['total_amount']}")
-                    log_activity("M-Pesa amount mismatch", user_id=order['user_id'], details=f"Order ID: {order['id']}, Paid: {paid_amount}, Expected: {order['total_amount']}")
-                    return jsonify({"ResultCode": 0, "ResultDesc": "Accepted"}), 200
-
-                conn.execute("UPDATE orders SET status = 'Paid' WHERE id = ?", (order['id'],))
-                mark_paid(conn, order['id'], paid_amount)
-                record_order_status(conn, order['id'], 'Paid', f"M-Pesa receipt {meta.get('MpesaReceiptNumber') or ''}".strip())
-                conn.commit()
-                notify_order_event(order['id'], 'status')
-                alerts.order_event(order['id'], 'paid')
-                log_activity("M-Pesa payment successful", user_id=order['user_id'], details=f"Order ID: {order['id']}, Receipt: {meta.get('MpesaReceiptNumber')}, Amount: {paid_amount}")
-                # TODO: Send order confirmation email to user
-            else:
-                # Payment failed or cancelled
-                error_desc = callback_data['Body']['stkCallback'].get('ResultDesc', 'Payment failed.')
-                conn.execute("UPDATE orders SET status = 'Payment Failed' WHERE id = ?", (order['id'],))
-                release_order_stock(conn, order['id'])  # the items go back on sale
-                record_order_status(conn, order['id'], 'Payment Failed', error_desc)
-                conn.commit()
-                notify_order_event(order['id'], 'status')
-                log_activity("M-Pesa payment failed/cancelled", user_id=order['user_id'], details=f"Order ID: {order['id']}, Reason: {error_desc}")
-                # TODO: Notify user of payment failure
+            outcome = payment_records.settle(conn, order_id, checkout_request_id, result_code, cb.get('ResultDesc'),
+                                             meta.get('Amount'), receipt)
+            if outcome == 'unknown':
+                current_app.logger.error(f"M-Pesa callback: no prompt {checkout_request_id} for order {order_id_ref}")
+                return jsonify({"ResultCode": 1, "ResultDesc": "Order not found"}), 404
+            conn.commit()
+            user_id = conn.execute('SELECT user_id FROM orders WHERE id = ?', (order_id,)).fetchone()['user_id']
+        after_payment_result(order_id, user_id, outcome, receipt, meta.get('Amount'), cb.get('ResultDesc'))
 
         # Acknowledge receipt to M-Pesa
         return jsonify({"ResultCode": 0, "ResultDesc": "Accepted"}), 200
