@@ -88,7 +88,8 @@ def test_every_template_compiles_and_every_link_exists(app):
 
 
 def test_dashboard_today_at_a_glance(login, db):
-    """Top of the admin dashboard: today's orders and sales (shop time zone; cash on delivery counts, cancelled doesn't)."""
+    """Top of the admin dashboard: orders placed and money received today (shop time zone; a cash order counts as
+    placed but isn't money until delivered; cancelled and waiting-for-M-Pesa orders aren't placed)."""
     from datetime import datetime, timezone
     from shop.admin.dashboard import today_start_utc
     # 22:30 UTC is already 01:30 next day in Nairobi, so "today" started at 21:00 UTC
@@ -97,7 +98,12 @@ def test_dashboard_today_at_a_glance(login, db):
     for status, amount in [('Pending', 1000), ('Processing', 2000), ('Cancelled', 500)]:
         c.execute("INSERT INTO orders(user_id,total_amount,status,payment_method) VALUES(2,?,?,'Cash on Delivery')", (amount, status))
     c.execute("INSERT INTO orders(user_id,order_date,total_amount,status) VALUES(2,'2020-01-01 10:00:00',9999,'Delivered')")
+    c.execute("INSERT INTO orders(user_id,total_amount,status,payment_method) VALUES(2,800,'Pending Payment','Lipa na M-Pesa')")
+    # paid by M-Pesa today for an order placed last week: money received today, not an order placed today
+    c.execute("""INSERT INTO orders(user_id,order_date,total_amount,status,payment_method,payment_status,amount_paid,paid_at)
+                 VALUES(2,'2020-01-01 10:00:00',700,'Paid','Lipa na M-Pesa','paid',700,CURRENT_TIMESTAMP)""")
     c.commit()
     page = login('admin', 'adminpass').get('/admin/dashboard').data.decode()
     kpi = dict(re.findall(r'kpi-label">([^<]+)</span>.*?kpi-value">([^<]+)</span>', page, re.S))
-    assert kpi == {'Orders today': '3', 'Sales today': 'KSh 3,000', 'Awaiting action': '2', 'Low stock': '2'}
+    assert kpi == {'Orders placed today': '2', 'Money received today': 'KSh 700', 'Awaiting action': '3', 'Low stock': '2'}
+    assert 'KSh 3,000 since midnight' in page

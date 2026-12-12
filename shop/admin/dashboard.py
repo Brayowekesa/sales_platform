@@ -1,9 +1,9 @@
 """Admin dashboard, reports and activity log."""
-import json
 import re
 from datetime import datetime, time, timedelta, timezone
 from flask import current_app, flash, render_template, request
 from flask_login import login_required
+from shop import revenue
 from shop.db import DatabaseError, get_db_connection
 from shop.helpers import SHOP_TZ
 from shop.security import admin_required
@@ -11,8 +11,8 @@ from shop.variants import variant_label
 
 from shop.admin import bp
 
-# Order statuses that are not money coming in (everything else counts towards "sales today")
-NOT_A_SALE = ('Cancelled', 'Payment Failed', 'Refunded')
+# Orders that are not "placed" (see shop/revenue.py): the same rule everywhere
+NOT_A_SALE = revenue.NOT_PLACED
 
 
 def today_start_utc(now=None):
@@ -47,7 +47,7 @@ def report_range(default_days=30):
 
 
 def not_a_sale_sql(column='status'):
-    """SQL condition (and its values) for orders that count as sales - the same rule as "Sales today"."""
+    """SQL condition (and its values) for orders that count as placed (shop/revenue.py)."""
     return f"{column} NOT IN ({','.join('?' * len(NOT_A_SALE))})", list(NOT_A_SALE)
 
 
@@ -75,12 +75,7 @@ def admin_dashboard():
         # Money in over the last 30 days: delivered orders (cash collected) and M-Pesa payments that came through
         # (money paid from a wallet counts on the order, not at top-up: a top-up is the customer's money held, not a sale)
         since_30 = local_day_start_utc(datetime.now(timezone.utc).astimezone(SHOP_TZ).date() - timedelta(days=29))
-        cond, vals = not_a_sale_sql()
-        total_sales = conn.execute(
-            f"""SELECT SUM(total_amount + COALESCE(wallet_used, 0)) FROM orders WHERE order_date >= ? AND {cond}
-                AND (status = 'Delivered' OR status = 'Paid' OR (payment_method = 'Lipa na M-Pesa' AND transaction_id IS NOT NULL))""",
-            (since_30, *vals)).fetchone()[0] or 0
-        total_sales = max(0, total_sales - sum(float(r['refund_amount'] or 0) for r in refunds_between(conn, since_30)))
+        total_sales = revenue.money_received(conn, since_30)          # "Money received (30 days)"
 
         # Total Users
         total_users_data = conn.execute('SELECT COUNT(id) FROM users').fetchone()
@@ -112,13 +107,8 @@ def admin_dashboard():
         # Sales count every order that is still going ahead: cash on delivery orders are never
         # marked 'Paid', so only cancelled / failed / refunded orders are left out.
         since = today_start_utc()
-        today_row = conn.execute(
-            f"""SELECT COUNT(id) AS orders,
-                       SUM(CASE WHEN status NOT IN ({','.join('?' * len(NOT_A_SALE))}) THEN total_amount + COALESCE(wallet_used, 0) ELSE 0 END) AS sales
-                FROM orders WHERE order_date >= ?""",
-            (*NOT_A_SALE, since)).fetchone()
-        today_orders = today_row['orders'] or 0
-        today_sales = max(0, (today_row['sales'] or 0) - sum(float(r['refund_amount'] or 0) for r in refunds_between(conn, since)))
+        today_orders, today_placed_value = revenue.orders_placed(conn, since)
+        today_sales = revenue.money_received(conn, since)
         out_of_stock_count = conn.execute('SELECT COUNT(id) FROM products WHERE stock <= 0').fetchone()[0] or 0
 
 
@@ -246,7 +236,7 @@ def admin_dashboard():
         low_stock_threshold=low_stock_threshold,
         processed_recent_activities=processed_recent_activities,
         today_orders=today_orders,
-        today_sales=today_sales,
+        today_sales=today_sales, today_placed_value=today_placed_value,
         out_of_stock_count=out_of_stock_count,
     )
 
@@ -329,58 +319,56 @@ def admin_activity_logs():
 @login_required
 @admin_required
 def report_sales_over_time():
-    """Daily sales, counted like "Sales today" on the dashboard: every order except cancelled, failed and
-    refunded ones (cash on delivery orders are never marked 'Paid'). Days are Nairobi days."""
+    """Day by day (Nairobi days): orders placed (by the day they were placed) and money received
+    (by the day it came in, minus refunds by the day they were sent). Both defined in shop/revenue.py."""
     from shop.helpers import to_local
     start_date, end_date = report_range()
-    labels, data_points = [], []
-    total_sales_period = 0
-    total_orders_period = 0
+    start, end = local_day_start_utc(start_date), local_day_start_utc(end_date + timedelta(days=1))
+    placed_by_day, received_by_day = {}, {}
     total_refunds = 0
     try:
         with get_db_connection() as conn:
-            cond, vals = not_a_sale_sql()
-            rows = conn.execute(
-                f"SELECT order_date, total_amount + COALESCE(wallet_used, 0) AS total_amount FROM orders WHERE order_date >= ? AND order_date < ? AND {cond}",
-                (local_day_start_utc(start_date), local_day_start_utc(end_date + timedelta(days=1)), *vals)).fetchall()
-            refunds = refunds_between(conn, local_day_start_utc(start_date), local_day_start_utc(end_date + timedelta(days=1)))
-        by_day = {}
-        for row in refunds:                       # money given back on returns comes off that day's sales
-            local = to_local(row['updated_at'])
-            if local:
-                by_day.setdefault(local.date(), [0, 0])[0] -= float(row['refund_amount'] or 0)
-                total_refunds += float(row['refund_amount'] or 0)
+            cond, vals = revenue.placed_sql()
+            rows = conn.execute(f"""SELECT o.order_date, o.total_amount + COALESCE(o.wallet_used, 0) AS value FROM orders o
+                                    WHERE {cond} AND o.order_date >= ? AND o.order_date < ?""", (*vals, start, end)).fetchall()
+            moves = revenue.received_rows(conn, start, end)
         for row in rows:
             local = to_local(row['order_date'])
             if local:
-                day = by_day.setdefault(local.date(), [0, 0])
-                day[0] += float(row['total_amount'] or 0)
+                day = placed_by_day.setdefault(local.date(), [0, 0])
+                day[0] += float(row['value'] or 0)
                 day[1] += 1
-        day = start_date
-        while day <= end_date:
-            total, count = by_day.get(day, (0, 0))
-            labels.append(day.strftime('%d %b'))
-            data_points.append(round(total, 2))
-            total_sales_period += total
-            total_orders_period += count
-            day += timedelta(days=1)
+        for when, amount in moves:
+            local = to_local(when)
+            if local:
+                received_by_day[local.date()] = received_by_day.get(local.date(), 0) + amount
+                if amount < 0:
+                    total_refunds -= amount
     except DatabaseError as e:
         current_app.logger.error(f"Database error fetching sales report: {e}")
         flash("Error fetching sales report data.", "danger")
-
+    labels, placed_points, received_points = [], [], []
+    day = start_date
+    while day <= end_date:
+        labels.append(day.strftime('%d %b'))
+        placed_points.append(round(placed_by_day.get(day, (0, 0))[0], 2))
+        received_points.append(round(received_by_day.get(day, 0), 2))
+        day += timedelta(days=1)
+    total_placed = sum(placed_points)
+    total_orders = sum(v[1] for v in placed_by_day.values())
     return render_template(
         'admin/report_sales_over_time.html',
         title='Sales over time',
-        labels=json.dumps(labels),
-        data_points=json.dumps(data_points),
+        labels=labels, data_points=placed_points, received_points=received_points,
         start_date=start_date.isoformat(),
         end_date=end_date.isoformat(),
         days=(end_date - start_date).days + 1,
         quick_starts={n: (end_date - timedelta(days=n - 1)).isoformat() for n in (7, 30, 90)},
         period_label=f"{start_date:%d %b %Y} – {end_date:%d %b %Y}",
-        total_sales_period=total_sales_period,
-        total_orders_period=total_orders_period,
-        average_order_value=(total_sales_period / total_orders_period) if total_orders_period > 0 else 0,
+        total_sales_period=total_placed,
+        total_received=round(sum(received_points), 2),
+        total_orders_period=total_orders,
+        average_order_value=(total_placed / total_orders) if total_orders else 0,
         total_refunds=total_refunds,
     )
 

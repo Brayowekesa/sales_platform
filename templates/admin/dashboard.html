@@ -46,14 +46,14 @@
     <!-- Today: the four numbers that matter -->
     <section class="kpi-grid" aria-label="Today at a glance">
         <a href="{{ url_for('admin.admin_orders') }}" class="kpi-card">
-            <span class="kpi-top"><span class="kpi-label">Orders today</span><span class="kpi-icon"><i class="fas fa-shopping-bag" aria-hidden="true"></i></span></span>
+            <span class="kpi-top"><span class="kpi-label">Orders placed today</span><span class="kpi-icon"><i class="fas fa-shopping-bag" aria-hidden="true"></i></span></span>
             <span class="kpi-value">{{ today_orders }}</span>
-            <span class="kpi-note">since midnight</span>
+            <span class="kpi-note">{{ today_placed_value|money }} since midnight</span>
         </a>
         <a href="{{ url_for('admin.report_sales_over_time') }}" class="kpi-card">
-            <span class="kpi-top"><span class="kpi-label">Sales today</span><span class="kpi-icon is-ok"><i class="fas fa-coins" aria-hidden="true"></i></span></span>
+            <span class="kpi-top"><span class="kpi-label">Money received today</span><span class="kpi-icon is-ok"><i class="fas fa-coins" aria-hidden="true"></i></span></span>
             <span class="kpi-value">{{ today_sales|money }}</span>
-            <span class="kpi-note">all orders except cancelled or refunded, minus refunds on returns</span>
+            <span class="kpi-note">M-Pesa, cash collected and wallet spent, minus refunds</span>
         </a>
         <a href="{{ url_for('admin.admin_orders', status='Pending') }}" class="kpi-card {{ 'is-alert' if pending_orders_count }}">
             <span class="kpi-top"><span class="kpi-label">Awaiting action</span><span class="kpi-icon is-accent"><i class="fas fa-hourglass-half" aria-hidden="true"></i></span></span>
@@ -81,7 +81,7 @@
 
     <!-- Shop totals -->
     <section class="mini-stats" aria-label="Shop totals">
-        <a class="mini-stat" href="{{ url_for('admin.report_sales_over_time') }}" title="Delivered orders and M-Pesa payments received in the last 30 days"><i class="fas fa-money-bill-wave" aria-hidden="true"></i><span><small>Money in (30 days)</small><strong>{{ total_sales|money }}</strong></span></a>
+        <a class="mini-stat" href="{{ url_for('admin.report_sales_over_time') }}" title="M-Pesa payments, cash collected and wallet money spent in the last 30 days, minus refunds"><i class="fas fa-money-bill-wave" aria-hidden="true"></i><span><small>Money received (30 days)</small><strong>{{ total_sales|money }}</strong></span></a>
         <a class="mini-stat" href="{{ url_for('admin.admin_members') }}"><i class="fas fa-users" aria-hidden="true"></i><span><small>Members</small><strong>{{ total_users }}</strong></span></a>
         <a class="mini-stat" href="{{ url_for('admin.admin_products') }}"><i class="fas fa-boxes" aria-hidden="true"></i><span><small>Products</small><strong>{{ total_products }}</strong></span></a>
         <a class="mini-stat" href="{{ url_for('admin.admin_promotions') }}"><i class="fas fa-bullhorn" aria-hidden="true"></i><span><small>Promotions</small><strong>{{ active_promos_count }} active</strong></span></a>

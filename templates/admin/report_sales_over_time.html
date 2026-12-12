@@ -29,16 +29,16 @@
     </div>
 </div>
 
-<section class="kpi-grid is-3" aria-label="Totals for this period">
+<section class="kpi-grid" aria-label="Totals for this period">
     <div class="kpi-card">
-        <span class="kpi-top"><span class="kpi-label">Sales</span><span class="kpi-icon is-ok"><i class="fas fa-coins" aria-hidden="true"></i></span></span>
-        <span class="kpi-value">{{ total_sales_period|money }}</span>
-        <span class="kpi-note">{{ days }} day{{ '' if days == 1 else 's' }}{% if total_refunds %} · after {{ total_refunds|money }} refunded on returns{% endif %}</span>
+        <span class="kpi-top"><span class="kpi-label">Money received</span><span class="kpi-icon is-ok"><i class="fas fa-coins" aria-hidden="true"></i></span></span>
+        <span class="kpi-value">{{ total_received|money }}</span>
+        <span class="kpi-note">M-Pesa, cash collected and wallet spent{% if total_refunds %} · after {{ total_refunds|money }} refunded{% endif %}</span>
     </div>
     <div class="kpi-card">
-        <span class="kpi-top"><span class="kpi-label">Orders</span><span class="kpi-icon"><i class="fas fa-shopping-bag" aria-hidden="true"></i></span></span>
-        <span class="kpi-value">{{ total_orders_period }}</span>
-        <span class="kpi-note">not cancelled or refunded</span>
+        <span class="kpi-top"><span class="kpi-label">Orders placed</span><span class="kpi-icon"><i class="fas fa-shopping-bag" aria-hidden="true"></i></span></span>
+        <span class="kpi-value">{{ total_sales_period|money }}</span>
+        <span class="kpi-note">{{ total_orders_period }} order{{ '' if total_orders_period == 1 else 's' }} in {{ days }} day{{ '' if days == 1 else 's' }}, not waiting for payment, cancelled or refunded</span>
     </div>
     <div class="kpi-card">
         <span class="kpi-top"><span class="kpi-label">Average order</span><span class="kpi-icon is-accent"><i class="fas fa-receipt" aria-hidden="true"></i></span></span>
@@ -48,9 +48,9 @@
 </section>
 
 <div class="card">
-    {% call card_head('Daily sales', 'fa-chart-line') %}<span class="text-muted">{{ period_label }}</span>{% endcall %}
+    {% call card_head('Orders placed and money received, by day', 'fa-chart-line') %}<span class="text-muted">{{ period_label }}</span>{% endcall %}
     <div class="card-body">
-        {% if total_orders_period %}
+        {% if total_orders_period or total_received %}
         <div class="chart-box"><canvas id="salesOverTimeChart" role="img" aria-label="Daily sales from {{ start_date }} to {{ end_date }}, {{ total_sales_period|money }} in total"></canvas></div>
         {% else %}
             {% call empty('fa-chart-line', 'No sales in this period', 'Try a longer period, or check back after your next order.') %}
@@ -62,22 +62,22 @@
 {% endblock %}
 
 {% block admin_scripts_extra %}
-{% if total_orders_period %}
+{% if total_orders_period or total_received %}
 {# Chart.js is served from our own static/vendor folder (no CDN) #}
 <script src="{{ url_for('static', filename='vendor/chartjs-4.6.1/chart.umd.min.js') }}"></script>
 <script>
 (function () {
-    var labels = {{ labels|tojson }}, points = {{ data_points|tojson }};
-    if (typeof labels === 'string') labels = JSON.parse(labels);
-    if (typeof points === 'string') points = JSON.parse(points);
+    var labels = {{ labels|tojson }}, points = {{ data_points|tojson }}, received = {{ received_points|tojson }};
     var cur = {{ CURRENCY_SYMBOL|tojson }};
     var fmt = function (v) { return cur + ' ' + Number(v).toLocaleString('en-KE', { maximumFractionDigits: 0 }); };
     new Chart(document.getElementById('salesOverTimeChart'), {
         type: 'bar',
-        data: { labels: labels, datasets: [{ label: 'Sales', data: points, backgroundColor: '#1d8fd6', hoverBackgroundColor: '#0b2545', borderRadius: 4, maxBarThickness: 28 }] },
+        data: { labels: labels, datasets: [
+            { label: 'Orders placed', data: points, backgroundColor: '#1d8fd6', borderRadius: 4, maxBarThickness: 22 },
+            { label: 'Money received', data: received, backgroundColor: '#1f9d6b', borderRadius: 4, maxBarThickness: 22 }] },
         options: {
             responsive: true, maintainAspectRatio: false,
-            plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return fmt(c.parsed.y); } } } },
+            plugins: { legend: { display: true, position: 'bottom' }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + fmt(c.parsed.y); } } } },
             scales: {
                 y: { beginAtZero: true, suggestedMax: 1000, ticks: { precision: 0, callback: fmt, color: '#5b6b82' }, grid: { color: '#e1e8f0' } },
                 x: { grid: { display: false }, ticks: { color: '#5b6b82', autoSkip: true, maxRotation: 0 } }
