@@ -31,7 +31,7 @@
                         <label class="file-drop">
                             {{ form.image(class="js-file-names" + (" is-invalid" if form.image.errors else ""), accept="image/png,image/jpeg,image/gif,image/webp") }}
                             <span class="file-drop-icon"><i class="fas fa-cloud-upload-alt" aria-hidden="true"></i></span>
-                            <span><strong>{{ 'Choose a new image' if promotion and promotion.image_path else 'Choose an image' }}</strong><small>Best size: 1200 × 750 (16:10, landscape). Keep the important part in the middle. PNG, JPG, GIF or WebP, up to {{ max_upload_mb }} MB.{% if promotion and promotion.image_path %} Leave empty to keep the current image.{% endif %}</small><span class="file-drop-names"></span></span>
+                            <span><strong>{{ 'Choose a new image' if promotion and promotion.image_path else 'Choose an image' }}</strong><small>Best size: 1200 × 750 (16:10, landscape). Keep the important part in the middle. No image? If the banner links to a product or Pamoja deal, that product's photo is used. PNG, JPG, GIF or WebP, up to {{ max_upload_mb }} MB.{% if promotion and promotion.image_path %} Leave empty to keep the current image.{% endif %}</small><span class="file-drop-names"></span></span>
                         </label>
                         {{ errors(form.image) }}
                     </div>
