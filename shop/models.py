@@ -1,6 +1,6 @@
 """The logged-in user."""
 from flask import current_app, request
-from flask_login import UserMixin, login_user
+from flask_login import UserMixin, login_user, user_logged_in
 from werkzeug.security import check_password_hash
 from shop.db import get_db_connection
 from shop.extensions import login_manager
@@ -56,6 +56,22 @@ def load_user_from_session(token):
         return None                      # old-style or tampered value: log in again
     user = load_user(user_id)
     return user if user and user.session_version == version else None
+
+
+@user_logged_in.connect
+def _bring_guest_cart(app, user):
+    """Whatever a visitor put in their cart before logging in (or signing up) joins their account cart."""
+    from shop import guest_cart
+    if not guest_cart.items():
+        return
+    try:
+        with get_db_connection() as conn:
+            moved = guest_cart.merge_into(conn, user.id)
+        if moved:
+            from flask import flash
+            flash('The items you added before logging in are in your cart.', 'info')
+    except Exception:
+        app.logger.exception('Could not move the guest cart into the account cart')
 
 
 def end_other_sessions(conn, user_id):

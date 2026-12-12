@@ -5,16 +5,17 @@ import shop.views.cart as cart_view
 from conftest import fake_png
 
 
-def test_guests_can_browse_but_not_buy(app):
+def test_guests_can_browse_and_fill_a_cart_but_log_in_to_buy(app):
     g = app.test_client()
     r = g.get('/'); assert r.status_code == 200 and b'product-card' in r.data
     assert g.get('/search?query=note').status_code == 200
     assert g.get('/product/1').status_code == 200
-    assert g.get('/cart').headers['Location'].endswith('/login?next=/cart')
+    assert g.get('/wishlist').headers['Location'].endswith('/login?next=/wishlist')
     r = g.post('/wishlist/add/1', headers={'Referer': 'http://localhost/product/1'})
     assert r.headers['Location'].endswith('/login?next=/product/1')           # back to the product, not the POST url
     r = g.post('/cart/add/1', headers={'X-Requested-With': 'XMLHttpRequest'})
-    assert r.status_code == 401 and r.get_json()['login_required']
+    assert r.status_code == 200 and r.get_json()['count'] == 1               # guest cart (critique H3)
+    assert g.get('/cart').status_code == 200
     assert '/login' in g.get('/checkout').headers['Location']
 
 

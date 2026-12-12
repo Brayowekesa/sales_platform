@@ -38,4 +38,4 @@ def test_own_cookie_names_so_other_local_projects_dont_log_you_out(app, login):
     assert app.config['SESSION_COOKIE_NAME'] == 'esa_session'
     assert not names or 'esa_session' in names
     client.set_cookie('session', 'value-from-another-flask-project')   # another app on 127.0.0.1
-    assert client.get('/cart').status_code == 200                       # still logged in
+    assert client.get('/wishlist').status_code == 200                       # still logged in

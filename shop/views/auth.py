@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from werkzeug.security import check_password_hash, generate_password_hash
-from shop import referrals
+from shop import guest_cart, referrals
 from shop.db import IntegrityError, get_db_connection
 from shop.extensions import token_serializer
 from shop.forms import LoginForm, RegistrationForm, RequestResetForm, ResetPasswordForm, VerifyEmailForm
@@ -52,6 +52,8 @@ def is_allowed_registration_email(email):
 def register():
     if current_user.is_authenticated:
         return redirect(url_for('store.index'))
+    if is_safe_next_url(request.args.get('next')):
+        session[guest_cart.SIGNUP_KEY] = request.args['next']      # e.g. back to checkout once verified
     form = RegistrationForm()
     if form.validate_on_submit():
         email_value = form.email.data.strip().lower()
@@ -88,6 +90,7 @@ def register():
                     referrals.welcome_new_customer(conn, cur.lastrowid, inviter['id'])
                 conn.commit()
             session.pop('ref', None)
+            session['signup_email'] = email_value      # this browser may log straight in once the code is right
             record_rate_event('register_ip', client_ip())
             sent = send_verification_email(email_value, code)
             if sent:
@@ -185,8 +188,15 @@ def verify_email():
             )
             conn.commit()
 
-        flash('Your account has been verified! You can now log in.', 'success')
         log_activity("Email verified", details=f"Email: {email}")
+        if (session.get('signup_email') or '').lower() == user['email'].lower():
+            # Signed up in this browser a moment ago: log them in and carry on (e.g. back to checkout)
+            session.pop('signup_email', None)
+            next_page = session.pop(guest_cart.SIGNUP_KEY, None)
+            login_user(load_user(user['id']))
+            flash('Your account is verified and you are logged in.', 'success')
+            return redirect(next_page if is_safe_next_url(next_page) else url_for('store.index'))
+        flash('Your account has been verified! You can now log in.', 'success')
         return redirect(url_for('auth.login'))
 
     return render_template('verify_email.html', title='Verify Email', form=form)

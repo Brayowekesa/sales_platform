@@ -120,6 +120,9 @@ def utility_processor():
         except Exception as e:
             current_app.logger.error(f"Error fetching cart count for context processor: {e}")
             pass # Default to 0 if error
+    else:
+        from shop import guest_cart
+        cart_item_count = guest_cart.count()      # visitor: the cart is in their session
     
     # Categories for navbar: the owner's order (Admin > Categories), only ones with something on sale
     nav_categories = [choice[0] for choice in PRODUCT_CATEGORY_CHOICES]
