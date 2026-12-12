@@ -26,6 +26,7 @@ from datetime import date, datetime
 from flask import current_app
 from werkzeug.utils import secure_filename
 
+from shop import categories as shop_categories
 from shop.helpers import PRODUCT_CATEGORY_CHOICES
 from shop.pricing import apply_price_change
 from shop.variants import MAX_OPTION_LENGTH, MAX_STOCK, MAX_VARIANTS, sync_product_stock, variant_label
@@ -401,9 +402,7 @@ def _check_row(row, categories, upload_folder):
 
 
 def _known_categories(conn):
-    names = [c[0] for c in PRODUCT_CATEGORY_CHOICES] + [DEFAULT_CATEGORY]
-    names += [row['category'] for row in conn.execute(
-        "SELECT DISTINCT category FROM products WHERE category IS NOT NULL AND category != ''").fetchall()]
+    names = [c[0] for c in PRODUCT_CATEGORY_CHOICES] + [DEFAULT_CATEGORY] + shop_categories.names(conn)
     out = {}
     for n in names:
         out.setdefault(n.lower(), n)
@@ -639,6 +638,7 @@ def run_import(conn, plan):
     alerts = []
     for g in plan['groups']:
         if g['product_id'] is None:
+            shop_categories.ensure(conn, g['category'])     # a new category from the sheet joins Admin > Categories
             cur = conn.execute('''INSERT INTO products (name, price, original_price, description, category, stock, image, added_at)
                                   VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)''',
                                (g['name'], g['price'], g['original_price'], g['description'] or '', g['category'],

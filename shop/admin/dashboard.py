@@ -3,7 +3,7 @@ import re
 from datetime import datetime, time, timedelta, timezone
 from flask import current_app, flash, render_template, request
 from flask_login import login_required
-from shop import revenue
+from shop import categories as shop_categories, revenue
 from shop.db import DatabaseError, get_db_connection
 from shop.helpers import SHOP_TZ
 from shop.security import admin_required
@@ -82,7 +82,7 @@ def admin_dashboard():
         total_users = total_users_data[0] if total_users_data else 0
 
         # Total Products
-        total_products_data = conn.execute('SELECT COUNT(id) FROM products').fetchone()
+        total_products_data = conn.execute("SELECT COUNT(id) FROM products WHERE status = 'active'").fetchone()
         total_products = total_products_data[0] if total_products_data else 0
 
         # Pending Orders Count (includes 'Pending', 'Pending Payment', 'Processing')
@@ -109,7 +109,7 @@ def admin_dashboard():
         since = today_start_utc()
         today_orders, today_placed_value = revenue.orders_placed(conn, since)
         today_sales = revenue.money_received(conn, since)
-        out_of_stock_count = conn.execute('SELECT COUNT(id) FROM products WHERE stock <= 0').fetchone()[0] or 0
+        out_of_stock_count = conn.execute("SELECT COUNT(id) FROM products WHERE stock <= 0 AND status = 'active'").fetchone()[0] or 0
 
 
         # Recent Orders (Last 5)
@@ -165,12 +165,12 @@ def admin_dashboard():
         # Low Stock Alerts
         low_stock_threshold = current_app.config.get('LOW_STOCK_THRESHOLD', 5)
         low_stock_products_count_data = conn.execute(
-            'SELECT COUNT(id) FROM products WHERE stock > 0 AND stock <= ?', (low_stock_threshold,)
+            "SELECT COUNT(id) FROM products WHERE stock > 0 AND stock <= ? AND status = 'active'", (low_stock_threshold,)
         ).fetchone()
         low_stock_products_count = low_stock_products_count_data[0] if low_stock_products_count_data else 0
         
         low_stock_products_list = conn.execute(
-           'SELECT id, name, stock FROM products WHERE stock > 0 AND stock <= ? ORDER BY stock ASC LIMIT 3',
+           "SELECT id, name, stock FROM products WHERE stock > 0 AND stock <= ? AND status = 'active' ORDER BY stock ASC LIMIT 3",
            (low_stock_threshold,)
         ).fetchall()
 
@@ -406,8 +406,7 @@ def report_sales_by_product():
     try:
         with get_db_connection() as conn:
             # Fetch categories for filter dropdown
-            cat_rows = conn.execute("SELECT DISTINCT category FROM products WHERE category IS NOT NULL AND category != '' ORDER BY category").fetchall()
-            categories.extend([row['category'] for row in cat_rows])
+            categories.extend(shop_categories.names(conn))
 
             base_query = """
                 SELECT 
@@ -511,11 +510,11 @@ def report_low_stock():
             query = """
                 SELECT id, name, category, stock, price, NULL AS size, NULL AS colour
                 FROM products
-                WHERE stock > 0 AND stock <= ? AND COALESCE(has_variants, 0) = 0
+                WHERE stock > 0 AND stock <= ? AND COALESCE(has_variants, 0) = 0 AND status = 'active'
                 UNION ALL
                 SELECT p.id, p.name, p.category, v.stock, p.price, v.size, v.colour
                 FROM product_variants v JOIN products p ON p.id = v.product_id
-                WHERE v.is_active = 1 AND v.stock <= ?
+                WHERE v.is_active = 1 AND v.stock <= ? AND p.status = 'active'
                 ORDER BY 4 ASC, 2 ASC
             """
             low_stock_products = [dict(r, variant_label=variant_label(r['size'], r['colour']))

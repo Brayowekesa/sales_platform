@@ -31,7 +31,7 @@ def admin_deals():
             'ends_at': to_local(default_end().strftime('%Y-%m-%d %H:%M:%S')).strftime('%Y-%m-%dT%H:%M')}
     errors = []
     with get_db_connection() as conn:
-        products = conn.execute('SELECT id, name, price, stock FROM products ORDER BY name').fetchall()
+        products = conn.execute("SELECT id, name, price, stock FROM products WHERE status = 'active' ORDER BY name").fetchall()
         if request.method == 'POST':
             form.update({k: (request.form.get(k) or '').strip() for k in form})
             product = next((p for p in products if str(p['id']) == form['product_id']), None)

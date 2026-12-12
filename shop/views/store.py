@@ -5,8 +5,9 @@ from shop.reminders import maybe_send_in_background
 from shop.deals import deal_info, open_deal_for_product, open_deals
 from shop.pricing import price_chart
 from datetime import datetime
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
+from shop.categories import ACTIVE, DRAFT, ON_SALE
 from shop.db import DatabaseError, IntegrityError, get_db_connection
 from shop.forms import ReviewForm
 from shop.helpers import active_delivery_zones, product_photos
@@ -77,7 +78,7 @@ def index():
             base_products_query_from = 'FROM products'
             base_count_query = 'SELECT COUNT(id) FROM products'
             
-            filter_conditions = []
+            filter_conditions = [ON_SALE]     # drafts and archived products aren't in the shop
             query_values = []
 
             if category_filter != 'All':
@@ -123,7 +124,7 @@ def index():
             # Customize this query (e.g., WHERE is_featured = 1) as needed.
             featured_products_raw = conn.execute(
                 '''SELECT * FROM products
-                   WHERE stock > 0
+                   WHERE stock > 0 AND status = 'active'
                    ORDER BY (was_price_verified = 1 AND original_price IS NOT NULL AND original_price > price) DESC, added_at DESC
                    LIMIT 8'''  # deals first, then newest in-stock items
             ).fetchall()
@@ -201,9 +202,12 @@ def product_details(product_id):
     try:
         with get_db_connection() as conn:
             product_raw = conn.execute('SELECT * FROM products WHERE id = ?', (product_id,)).fetchone()
-            if not product_raw:
+            staff = current_user.is_authenticated and current_user.is_admin
+            if not product_raw or (product_raw['status'] == DRAFT and not staff):
                 flash('Product not found.', 'danger')
                 return redirect(url_for('store.index'))
+            if product_raw['status'] != ACTIVE:
+                g.noindex = True          # archived or a draft preview: keep it off Google
             
             # Process product data (e.g., if it also has dates that need parsing for this page)
             product_data_for_template = dict(product_raw) # Convert to dict
@@ -363,8 +367,9 @@ def search():
     with get_db_connection() as conn:
         search_term = f'%{query}%'
         # Adjusted to search only in name and description for more relevance usually
-        count_query_sql = "SELECT COUNT(id) FROM products WHERE lower(name) LIKE lower(?) OR lower(description) LIKE lower(?)"
-        results_query_sql = "SELECT * FROM products WHERE lower(name) LIKE lower(?) OR lower(description) LIKE lower(?) ORDER BY name LIMIT ? OFFSET ?"
+        match = f"{ON_SALE} AND (lower(name) LIKE lower(?) OR lower(description) LIKE lower(?))"
+        count_query_sql = f"SELECT COUNT(id) FROM products WHERE {match}"
+        results_query_sql = f"SELECT * FROM products WHERE {match} ORDER BY name LIMIT ? OFFSET ?"
         
         params = (search_term, search_term)
         

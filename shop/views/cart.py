@@ -16,13 +16,14 @@ def cart_lines(conn, user_id):
     """The customer's cart: one line per product and size/colour, with deal prices applied.
 
     Each line has 'stock' (of that size/colour if it has one) and 'problem':
-    None, 'choose' (the product now comes in sizes/colours - pick one) or 'gone' (that size/colour was removed).
+    None, 'choose' (the product now comes in sizes/colours - pick one), 'gone' (that size/colour was removed)
+    or 'unavailable' (the product itself is no longer sold).
     """
     rows = conn.execute('''
         SELECT c.id AS line_id, p.id, p.id AS product_id, p.name, p.price, p.image, p.stock AS product_stock,
                c.quantity, c.deal_id, c.variant_id, COALESCE(p.has_variants, 0) AS has_variants,
                p.original_price, p.was_price_verified, p.discount_started_at,
-               v.size, v.colour, v.stock AS variant_stock, v.is_active AS variant_active
+               v.size, v.colour, v.stock AS variant_stock, v.is_active AS variant_active, p.status AS product_status
         FROM carts c
         JOIN products p ON c.product_id = p.id
         LEFT JOIN product_variants v ON v.id = c.variant_id AND v.product_id = c.product_id
@@ -33,7 +34,9 @@ def cart_lines(conn, user_id):
     for item in items:
         item['variant_label'] = variant_label(item['size'], item['colour']) or None
         item['problem'] = None
-        if item['variant_id']:
+        if item['product_status'] != 'active':
+            item['problem'], item['stock'] = 'unavailable', 0
+        elif item['variant_id']:
             if not item['variant_active'] or item['variant_stock'] is None:
                 item['problem'], item['stock'] = 'gone', 0
             else:
@@ -96,9 +99,11 @@ def add_to_cart(product_id):
 
     try:
         with get_db_connection() as conn:
-            product = conn.execute("SELECT id, name, stock FROM products WHERE id = ?", (product_id,)).fetchone()
+            product = conn.execute("SELECT id, name, stock, status FROM products WHERE id = ?", (product_id,)).fetchone()
             if not product:
                 return jsonify({'success': False, 'message': 'Product not found.'}), 404
+            if product['status'] != 'active':
+                return _refuse('Sorry, this product is no longer sold.', product_id=product_id)
 
             # Sizes/colours: the customer must pick one, and it must be this product's, on sale and in stock
             variant, problem = resolve_choice(conn, product_id, request.form)
@@ -264,7 +269,7 @@ def reminders_off(token):
 def view_wishlist():
     with get_db_connection() as conn:
         wishlist_items = conn.execute('''
-            SELECT p.id, p.name, p.price, p.original_price, p.category, p.image, p.stock, p.has_variants
+            SELECT p.id, p.name, p.price, p.original_price, p.category, p.image, p.stock, p.has_variants, p.status
             FROM wishlists w
             JOIN products p ON w.product_id = p.id
             WHERE w.user_id = ?
@@ -278,7 +283,7 @@ def add_to_wishlist(product_id):
     try:
         with get_db_connection() as conn:
             # Check if product exists
-            product = conn.execute("SELECT id FROM products WHERE id = ?", (product_id,)).fetchone()
+            product = conn.execute("SELECT id FROM products WHERE id = ? AND status = 'active'", (product_id,)).fetchone()
             if not product:
                 flash('Product not found.', 'danger')
                 return redirect(same_site_referrer() or url_for('store.index'))

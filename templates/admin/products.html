@@ -4,7 +4,8 @@
 {% block admin_title %}Products{% endblock %}
 
 {% block admin_content %}
-{% call page_head('Products', 'Catalogue', total_count ~ ' product' ~ ('' if total_count == 1 else 's') ~ (' found' if q or category or stock_filter else ' in the shop')) %}
+{% call page_head('Products', 'Catalogue', total_count ~ ' product' ~ ('' if total_count == 1 else 's') ~ (' found' if q or category or stock_filter or status else ' in the shop')) %}
+    <a href="{{ url_for('admin.admin_product_categories') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-tags mr-1" aria-hidden="true"></i> Categories</a>
     <a href="{{ url_for('admin.admin_import_products') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-file-import mr-1" aria-hidden="true"></i> Import from Excel/CSV</a>
     <a href="{{ url_for('admin.admin_export_products') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-file-excel mr-1" aria-hidden="true"></i> Products &amp; stock (Excel)</a>
     <a href="{{ url_for('admin.admin_add_product') }}" class="btn btn-cart"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Add product</a>
@@ -20,6 +21,12 @@
             <option value="">All categories</option>
             {% for c in categories %}<option value="{{ c }}" {% if c == category %}selected{% endif %}>{{ c }}</option>{% endfor %}
         </select>
+        <label for="product-status" class="sr-only">Status</label>
+        <select id="product-status" name="status" class="form-control form-control-sm js-autosubmit">
+            <option value="">On sale and drafts</option>
+            {% for value, label in status_labels.items() %}<option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}{% if value == 'archived' %} ({{ archived_count }}){% endif %}</option>{% endfor %}
+            <option value="all" {% if status == 'all' %}selected{% endif %}>Everything</option>
+        </select>
         <label for="product-stock" class="sr-only">Stock</label>
         <select id="product-stock" name="stock" class="form-control form-control-sm js-autosubmit">
             <option value="">Any stock</option>
@@ -27,7 +34,7 @@
             <option value="out" {% if stock_filter == 'out' %}selected{% endif %}>Sold out</option>
         </select>
         <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-search" aria-hidden="true"></i><span class="sr-only">Search</span></button>
-        {% if q or category or stock_filter %}<a href="{{ url_for('admin.admin_products') }}" class="btn btn-sm btn-link">Clear</a>{% endif %}
+        {% if q or category or stock_filter or status %}<a href="{{ url_for('admin.admin_products') }}" class="btn btn-sm btn-link">Clear</a>{% endif %}
     </form>
     {% endcall %}
     <div class="card-body p-0">
@@ -50,7 +57,7 @@
                         <td class="col-thumb"><span class="cell-thumb"><img src="{{ product_img(product.image, 'thumb') }}" alt="" loading="lazy"></span></td>
                         <td class="col-name">
                             <a href="{{ url_for('admin.admin_edit_product', product_id=product.id) }}" class="cell-title" title="{{ product.name }}">{{ product.name }}</a>
-                            <span class="cell-sub">{{ product.category }} · #{{ product.id }}</span>
+                            <span class="cell-sub">{{ product.category }} · #{{ product.id }}{% if product.status == 'draft' %} · <span class="text-warning font-weight-bold">Draft</span>{% elif product.status == 'archived' %} · <span class="text-muted font-weight-bold">Archived</span>{% endif %}</span>
                             {% set vi = variant_info.get(product.id) %}
                             {% if vi %}<a href="{{ url_for('admin.admin_edit_product', product_id=product.id) }}#variants" class="variant-summary"><i class="fas fa-tshirt" aria-hidden="true"></i> {{ vi.text }}{% if vi.sold_out %} <span class="text-danger">· {{ vi.sold_out }} sold out</span>{% endif %}</a>{% endif %}
                         </td>
@@ -65,10 +72,27 @@
                         <td class="col-actions">
                             <span class="row-actions">
                                 <a href="{{ url_for('admin.admin_edit_product', product_id=product.id) }}" class="btn btn-outline-primary" aria-label="Edit {{ product.name }}"><i class="fas fa-pen mr-1" aria-hidden="true"></i>Edit</a>
+                                {% if product.status != 'active' %}
+                                <form action="{{ url_for('admin.admin_product_status', product_id=product.id) }}" method="POST">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                                    <input type="hidden" name="status" value="active"><input type="hidden" name="back" value="{{ request.full_path }}">
+                                    <button type="submit" class="btn btn-outline-success" aria-label="Put {{ product.name }} on sale">{{ 'Restore' if product.status == 'archived' else 'Put on sale' }}</button>
+                                </form>
+                                {% endif %}
+                                {% if product.id in in_orders %}
+                                {% if product.status != 'archived' %}
+                                <form action="{{ url_for('admin.admin_product_status', product_id=product.id) }}" method="POST" onsubmit="return confirm('Archive this product? Customers will no longer see it. You can restore it later.');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                                    <input type="hidden" name="status" value="archived"><input type="hidden" name="back" value="{{ request.full_path }}">
+                                    <button type="submit" class="btn btn-outline-secondary" aria-label="Archive {{ product.name }}" title="Stop selling (it's in past orders, so it's kept)"><i class="fas fa-archive" aria-hidden="true"></i></button>
+                                </form>
+                                {% endif %}
+                                {% else %}
                                 <form action="{{ url_for('admin.admin_delete_product', product_id=product.id) }}" method="POST" onsubmit="return confirm('Delete this product? This cannot be undone.');">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                                     <button type="submit" class="btn btn-outline-danger" aria-label="Delete {{ product.name }}"><i class="fas fa-trash" aria-hidden="true"></i></button>
                                 </form>
+                                {% endif %}
                             </span>
                         </td>
                     </tr>
@@ -76,7 +100,7 @@
                 </tbody>
             </table>
         </div>
-        {% elif q or category or stock_filter %}
+        {% elif q or category or stock_filter or status %}
             {% call empty('fa-search', 'No products match', 'Try another word, or clear the filters.') %}
                 <a href="{{ url_for('admin.admin_products') }}" class="btn btn-outline-secondary">Clear filters</a>
             {% endcall %}

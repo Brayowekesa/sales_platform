@@ -125,13 +125,14 @@ def deal_info(conn, deal, user_id=None):
 
 
 def open_deal_for_product(conn, product_id):
-    return conn.execute('''SELECT * FROM group_deals WHERE product_id = ? AND status = 'active' AND ends_at > ?
-                           ORDER BY ends_at LIMIT 1''', (product_id, utc_now_str())).fetchone()
+    return conn.execute('''SELECT d.* FROM group_deals d JOIN products p ON p.id = d.product_id AND p.status = 'active'
+                           WHERE d.product_id = ? AND d.status = 'active' AND d.ends_at > ?
+                           ORDER BY d.ends_at LIMIT 1''', (product_id, utc_now_str())).fetchone()
 
 
 def open_deals(conn, limit=None):
     sql = '''SELECT d.*, p.name AS product_name, p.image AS product_image, p.price AS normal_price, p.stock
-             FROM group_deals d JOIN products p ON p.id = d.product_id
+             FROM group_deals d JOIN products p ON p.id = d.product_id AND p.status = 'active'
              WHERE d.status = 'active' AND d.ends_at > ? ORDER BY d.ends_at'''
     if limit:
         sql += f' LIMIT {int(limit)}'

@@ -6,6 +6,8 @@ from datetime import datetime
 from flask import current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
+from shop import categories as shop_categories
+from shop.categories import ACTIVE, PRODUCT_STATUS_LABELS, PRODUCT_STATUSES
 from shop.db import DatabaseError, IntegrityError, get_db_connection
 from shop.forms import ProductForm, PromotionForm
 from shop.helpers import (MAX_PRODUCT_PHOTOS, _delete_upload, max_upload_mb, product_category_choices, product_photos,
@@ -28,7 +30,15 @@ def admin_products():
     q = (request.args.get('q') or '').strip()[:100]
     category = request.args.get('category') or ''
     stock_filter = request.args.get('stock') or ''
+    status = request.args.get('status') or ''
+    if status not in PRODUCT_STATUSES + ('all',):
+        status = ''
     conditions, params = [], []
+    if status in PRODUCT_STATUSES:
+        conditions.append('status = ?')
+        params.append(status)
+    elif status != 'all':
+        conditions.append("status != 'archived'")     # archived products only show when asked for
     if q:
         conditions.append('lower(name) LIKE lower(?)')
         params.append(f'%{q}%')
@@ -45,12 +55,12 @@ def admin_products():
     with get_db_connection() as conn:
         total_products_data = conn.execute(f'SELECT COUNT(id) FROM products{where}', params).fetchone()
         total_products_count = total_products_data[0] if total_products_data else 0
-        categories = [r['category'] for r in conn.execute(
-            "SELECT DISTINCT category FROM products WHERE category IS NOT NULL AND category != '' ORDER BY category").fetchall()]
+        categories = shop_categories.names(conn)
+        archived_count = conn.execute("SELECT COUNT(*) FROM products WHERE status = 'archived'").fetchone()[0]
 
         offset = (page - 1) * per_page
         raw_products = conn.execute(
-            f'SELECT id, name, category, price, original_price, stock, added_at, image FROM products{where} ORDER BY added_at DESC, id DESC LIMIT ? OFFSET ?',
+            f'SELECT id, name, category, price, original_price, stock, added_at, image, status FROM products{where} ORDER BY added_at DESC, id DESC LIMIT ? OFFSET ?',
             (*params, per_page, offset)
         ).fetchall()
 
@@ -70,9 +80,14 @@ def admin_products():
                     # product_dict['added_at'] = None # Or keep as string and handle in template
             products.append(product_dict)
         variant_info = summaries(conn, [p['id'] for p in products])
+        ids = [p['id'] for p in products]
+        in_orders = {r[0] for r in conn.execute(
+            f"SELECT DISTINCT product_id FROM order_items WHERE product_id IN ({', '.join('?' * len(ids))})", ids
+        ).fetchall()} if ids else set()
 
         total_pages = (total_products_count + per_page - 1) // per_page if total_products_count > 0 else 0
-        pagination_query_params = {k: v for k, v in (('q', q), ('category', category), ('stock', stock_filter)) if v}
+        pagination_query_params = {k: v for k, v in (('q', q), ('category', category), ('stock', stock_filter),
+                                                     ('status', status)) if v}
 
     return render_template(
         'admin/products.html',
@@ -80,6 +95,7 @@ def admin_products():
         variant_info=variant_info,
         title='Products',
         q=q, category=category, stock_filter=stock_filter, categories=categories,
+        status=status, status_labels=PRODUCT_STATUS_LABELS, archived_count=archived_count, in_orders=in_orders,
         total_count=total_products_count,
         low_stock_threshold=current_app.config.get('LOW_STOCK_THRESHOLD', 5),
         current_page=page,
@@ -106,6 +122,7 @@ def admin_add_product():
             description = form.description.data
             category = form.category.data
             stock_val = form.stock.data # Already an int due to IntegerField
+            status = form.status.data
             
             image_filename = None # To store the filename for the database
             default_image_path_segment = 'uploads/default.jpg'
@@ -140,10 +157,11 @@ def admin_add_product():
                     flash('Original price cannot be less than the current (sale) price. Original price not saved.', 'warning')
             
             with get_db_connection() as conn:
+                shop_categories.ensure(conn, category)
                 cur = conn.execute('''
-                    INSERT INTO products (name, price, original_price, description, category, stock, image, added_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                ''', (name, current_price_val, db_original_price, description, category, stock_val, image_filename))
+                    INSERT INTO products (name, price, original_price, description, category, stock, image, status, added_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                ''', (name, current_price_val, db_original_price, description, category, stock_val, image_filename, status))
                 new_product_id = cur.lastrowid
                 if variant_rows:   # sizes/colours: the product's stock is their total
                     stock_val = save_admin_variants(conn, new_product_id, variant_rows, set())
@@ -193,7 +211,8 @@ def admin_edit_product(product_id):
             description = form.description.data
             category = form.category.data
             stock_val = form.stock.data
-            
+            status = form.status.data
+
             image_filename = product['image'] # Keep old image by default
 
             if form.image.data and form.image.data.filename: # Check if a new file was actually uploaded
@@ -229,10 +248,12 @@ def admin_edit_product(product_id):
                     db_original_price = product.get('original_price') # Revert to product's current original_price or None
 
             with get_db_connection() as conn:
+                shop_categories.ensure(conn, category)
                 conn.execute('''
                     UPDATE products SET name = ?, price = ?, original_price = ?, description = ?,
-                    category = ?, stock = ?, image = ? WHERE id = ?
-                ''', (name, current_price_val, db_original_price, description, category, stock_val, image_filename, product_id))
+                    category = ?, stock = ?, image = ?, status = ? WHERE id = ?
+                ''', (name, current_price_val, db_original_price, description, category, stock_val, image_filename,
+                      status, product_id))
                 # Sizes/colours: saved with the product; when there are any, stock is their total
                 variant_total = save_admin_variants(conn, product_id, variant_rows, removed_variants)
                 if variant_total is not None:
@@ -240,7 +261,8 @@ def admin_edit_product(product_id):
                 alerts = apply_price_change(conn, product_id, product, current_price_val, db_original_price, stock_val)
                 conn.commit()
             save_product_photos(product_id)
-            send_wishlist_alerts(product_id, alerts)
+            if status == ACTIVE:      # no "back in stock" or price-drop emails for hidden products
+                send_wishlist_alerts(product_id, alerts)
             flash('Product updated successfully!', 'success')
             log_activity("Admin edited product", user_id=current_user.id, details=f"Product ID: {product_id}")
             return redirect(url_for('admin.admin_products'))
@@ -258,6 +280,7 @@ def admin_edit_product(product_id):
         form.description.data = product['description']
         form.category.data = product['category']
         form.stock.data = product['stock']
+        form.status.data = product.get('status') or ACTIVE
         # form.image.data is not set for FileField on GET
 
     with get_db_connection() as conn:
@@ -287,7 +310,11 @@ def admin_delete_product(product_id):
             # Past orders reference this product, so it can't be removed (check before touching the image file)
             in_orders = conn.execute("SELECT 1 FROM order_items WHERE product_id = ? LIMIT 1", (product_id,)).fetchone()
             if in_orders:
-                flash('This product appears in past orders and cannot be deleted. Set its stock to 0 to stop selling it.', 'warning')
+                # Past orders need it, so it's archived instead: gone from the shop, history kept
+                conn.execute("UPDATE products SET status = 'archived' WHERE id = ?", (product_id,))
+                flash('This product is in past orders, so it was archived instead of deleted: customers no longer see it, '
+                      'and you can restore it from the Archived list.', 'info')
+                log_activity("Admin archived product", user_id=current_user.id, details=f"Product ID: {product_id}")
                 return redirect(url_for('admin.admin_products'))
             product_data = conn.execute("SELECT image FROM products WHERE id = ?", (product_id,)).fetchone()
             for extra in conn.execute('SELECT path FROM product_images WHERE product_id = ?', (product_id,)).fetchall():
@@ -320,6 +347,28 @@ def admin_delete_product(product_id):
     return redirect(url_for('admin.admin_products'))
 
 
+@bp.route('/products/<int:product_id>/status', methods=['POST'])
+@login_required
+@admin_required
+def admin_product_status(product_id):
+    """Quick buttons on the product list: archive (stop selling), restore, or put a draft on sale."""
+    status = request.form.get('status')
+    if status not in PRODUCT_STATUSES:
+        flash('Choose a status.', 'warning')
+        return redirect(url_for('admin.admin_products'))
+    with get_db_connection() as conn:
+        row = conn.execute('SELECT name, status FROM products WHERE id = ?', (product_id,)).fetchone()
+        if not row:
+            flash('Product not found.', 'danger')
+            return redirect(url_for('admin.admin_products'))
+        conn.execute('UPDATE products SET status = ? WHERE id = ?', (status, product_id))
+    log_activity('Admin changed product status', user_id=current_user.id,
+                 details=f'Product ID: {product_id}, {row["status"]} -> {status}')
+    flash(f'"{row["name"]}" is now {PRODUCT_STATUS_LABELS[status].lower()}.', 'success')
+    return redirect(request.form.get('back') if (request.form.get('back') or '').startswith('/admin/')
+                    else url_for('admin.admin_products'))
+
+
 @bp.route('/promotions')
 @login_required
 @admin_required
@@ -347,9 +396,9 @@ def promotion_link_choices():
     from shop.deals import open_deals
     from shop.helpers import money_filter
     with get_db_connection() as conn:
-        products = conn.execute('SELECT id, name, price, stock FROM products ORDER BY lower(name)').fetchall()
-        categories = [r[0] for r in conn.execute(
-            "SELECT DISTINCT category FROM products WHERE category IS NOT NULL AND category <> '' ORDER BY category").fetchall()]
+        products = conn.execute("SELECT id, name, price, stock FROM products WHERE status = 'active' "
+                                'ORDER BY lower(name)').fetchall()
+        categories = shop_categories.menu(conn, limit=1000)
         open_now = [dict(d) for d in open_deals(conn)]
     groups = [('Pages', [(url_for('store.index'), 'Home page: all products'), (url_for('deals.deal_list'), 'All Pamoja deals')])]
     if categories:

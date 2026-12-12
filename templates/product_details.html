@@ -13,7 +13,7 @@
 {% block og_extra %}
     <meta property="product:price:amount" content="{{ '%.2f'|format(product.price|float) }}">
     <meta property="product:price:currency" content="{{ CURRENCY_CODE }}">
-    <meta property="product:availability" content="{{ 'in stock' if product.stock and product.stock > 0 else 'out of stock' }}">
+    <meta property="product:availability" content="{{ 'discontinued' if product.status == 'archived' else 'in stock' if product.stock and product.stock > 0 else 'out of stock' }}">
     <meta property="product:condition" content="new">
 {% endblock %}
 {% block structured_data %}
@@ -22,7 +22,8 @@
 {% endblock %}
 
 {% block content %}
-{% set in_stock = product.stock is not none and product.stock > 0 %}
+{% set gone = product.status == 'archived' %}
+{% set in_stock = product.status == 'active' and product.stock is not none and product.stock > 0 %}
 {% set in_wishlist = product.id in wishlist_ids %}
 {% set pct = honest_discount(product) %}
 <div class="container product-page mt-3 mt-md-4">
@@ -80,7 +81,11 @@
             {% endif %}
 
             {# One stock message, one threshold (5, like the cards and the dashboard) #}
-            {% if not in_stock %}
+            {% if product.status == 'draft' %}
+                <p class="stock-line is-out"><span class="stock-pill"><i class="fas fa-eye-slash" aria-hidden="true"></i> Draft: only staff can see this page</span></p>
+            {% elif gone %}
+                <p class="stock-line is-out"><span class="stock-pill"><i class="fas fa-ban" aria-hidden="true"></i> No longer sold</span></p>
+            {% elif not in_stock %}
                 <p class="stock-line is-out"><span class="stock-pill"><i class="fas fa-ban" aria-hidden="true"></i> Sold out</span></p>
             {% elif product.stock <= 5 %}
                 <p class="stock-line is-low"><i class="fas fa-fire" aria-hidden="true"></i> Only {{ product.stock }} left</p>
@@ -110,6 +115,8 @@
                         <i class="fas fa-cart-plus mr-1" aria-hidden="true"></i> Add to cart
                     </button>
                 </form>
+                {% elif gone or product.status == 'draft' %}
+                <p class="mb-0">{% if gone %}We've stopped selling this item. <a href="{{ url_for('store.index', category=product.category) if product.category else url_for('store.index') }}">See similar products</a>{% else %}Customers can't buy it until it's set to "On sale".{% endif %}</p>
                 {% elif in_wishlist %}
                 <div class="notify-on"><i class="fas fa-bell" aria-hidden="true"></i><span><strong>We'll tell you when it's back.</strong> You'll get an email as soon as it's in stock again.</span></div>
                 {% else %}
@@ -140,6 +147,7 @@
                 </div>
                 {% if in_wishlist and in_stock %}<small class="text-muted d-block mt-2"><i class="far fa-bell" aria-hidden="true"></i> We'll tell you if the price drops.</small>{% endif %}
 
+                {% if not gone %}
                 <ul class="buy-perks">
                     {% if delivery_hint and delivery_hint.cheapest %}
                     <li><i class="fas fa-truck" aria-hidden="true"></i><span><strong>Delivery from {{ delivery_hint.cheapest.fee|money if delivery_hint.cheapest.fee else 'free' }}</strong>{% if delivery_hint.cheapest.eta %} · {{ delivery_hint.cheapest.eta|lower }} in {{ delivery_hint.cheapest.name }}{% endif %}{% if delivery_hint.pickup %} · or pick up free{% endif %}. <a href="{{ url_for('pages.page_delivery') }}">All areas</a></span></li>
@@ -147,6 +155,7 @@
                     <li><i class="fas fa-mobile-alt" aria-hidden="true"></i><span><strong>Pay with M-Pesa or cash on delivery</strong></span></li>
                     <li><i class="fas fa-key" aria-hidden="true"></i><span><strong>Delivery confirmed with your PIN</strong> · {{ SHOP.returns_days }}-day <a href="{{ url_for('pages.page_returns') }}">returns</a></span></li>
                 </ul>
+                {% endif %}
             </div>
 
             {% if product.description %}

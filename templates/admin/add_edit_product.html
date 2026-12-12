@@ -158,6 +158,11 @@
                         </div>
                     </div>
                     <small class="form-text text-muted mt-n2 mb-3" id="stock-from-variants" {% if not variant_rows %}hidden{% endif %}><i class="fas fa-tshirt mr-1" aria-hidden="true"></i> Stock is the total of the <a href="#variants">sizes &amp; colours</a>. They all sell at this price.</small>
+                    <div class="form-group">
+                        {{ form.status.label(class="form-label") }}
+                        {{ form.status(class="form-control", **{'aria-describedby': 'status-help'}) }}
+                        <small class="form-text text-muted" id="status-help">Draft: only staff can see it, to prepare it before launch. Archived: no longer sold; old links and past orders still work.{% if product and product.status != 'active' %} <a href="{{ url_for('store.product_details', product_id=product.id) }}" target="_blank">Preview the page</a>{% endif %}</small>
+                    </div>
                     <div class="form-actions">
                         {{ form.submit(class="btn btn-primary btn-block", value=('Add product' if action == 'Add' else 'Save changes')) }}
                         <a href="{{ url_for('admin.admin_products') }}" class="btn btn-link btn-block">Cancel</a>

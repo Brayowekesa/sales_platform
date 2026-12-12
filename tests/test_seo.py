@@ -101,12 +101,14 @@ def test_product_json_ld(site, db, photo):
     assert 'aggregateRating' not in product
 
 
-def test_sale_end_date_becomes_price_valid_until(site, db):
+def test_archived_product_is_discontinued_and_kept_off_google(site, db):
     c = db()
-    c.execute("UPDATE products SET was_price_verified = 1, sale_end_date = '2099-03-01 00:00:00' WHERE id = 1")
+    c.execute("UPDATE products SET status = 'archived' WHERE id = 1")
     c.commit()
-    product = next(d for d in json_ld(site.test_client().get('/product/1').get_data(as_text=True)) if d['@type'] == 'Product')
-    assert product['offers']['priceValidUntil'] == '2099-03-01'
+    resp = site.test_client().get('/product/1')
+    product = next(d for d in json_ld(resp.get_data(as_text=True)) if d['@type'] == 'Product')
+    assert product['offers']['availability'] == 'https://schema.org/Discontinued'
+    assert 'noindex' in resp.headers.get('X-Robots-Tag', '')
 
 
 def test_long_product_title_stays_short(site, db):

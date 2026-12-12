@@ -727,6 +727,42 @@ def _migration_24_refunds(conn):
                     FROM orders WHERE refunded_amount > 0""")
 
 
+def _migration_25_product_status_and_categories(conn):
+    """Products can be drafts or archived (not just "stock 0"); categories get their own table and menu order;
+    the never-used sale date columns go."""
+    t = _TYPES[conn.dialect]
+    conn.execute("ALTER TABLE products ADD COLUMN status TEXT NOT NULL DEFAULT 'active'")   # active, draft, archived
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_products_status ON products(status)')
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS categories (
+        id {t['ID']},
+        name TEXT NOT NULL UNIQUE,
+        slug TEXT NOT NULL UNIQUE,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,       -- shown in the shop menu
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    # The standard list first (in this order), then every other category products already use
+    names = ['Electronics', 'Home & Kitchen', 'Fashion & Wear', 'Beauty & Personal Care',
+             'Health & Wellness', 'Sports & Outdoors', 'Office & School']
+    for r in conn.execute("SELECT DISTINCT category FROM products WHERE category IS NOT NULL AND category != '' "
+                          "ORDER BY category").fetchall():
+        if r[0].strip() and r[0] not in names:
+            names.append(r[0])
+    slugs = set()
+    for i, name in enumerate(names):
+        base = re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-') or 'category'
+        slug, n = base, 2
+        while slug in slugs:
+            slug, n = f'{base}-{n}', n + 1
+        slugs.add(slug)
+        conn.execute('INSERT INTO categories (name, slug, sort_order) VALUES (?, ?, ?)', (name, slug, (i + 1) * 10))
+    for col in ('sale_start_date', 'sale_end_date', 'is_on_sale'):
+        if conn.dialect == 'sqlite':
+            if col in _sqlite_columns(conn, 'products'):
+                conn.execute(f'ALTER TABLE products DROP COLUMN {col}')
+        else:
+            conn.execute(f'ALTER TABLE products DROP COLUMN IF EXISTS {col}')
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -753,6 +789,7 @@ MIGRATIONS = [
     (22, 'M-Pesa payments record', _migration_22_payments),
     (23, 'message outbox; M-Pesa follow-up checks', _migration_23_outbox_and_jobs),
     (24, 'refunds record', _migration_24_refunds),
+    (25, 'product status (draft, archived), categories table', _migration_25_product_status_and_categories),
 ]
 
 
