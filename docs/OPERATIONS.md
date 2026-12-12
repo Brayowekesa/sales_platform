@@ -140,17 +140,19 @@ Until then the shop runs on Cash on Delivery and pickup, and Admin -> Shop setti
 
 | Name | Required? | What it does | Example |
 |---|---|---|---|
-| `MPESA_CONSUMER_KEY` | For M-Pesa | From your Daraja app. | (secret) |
+| `MPESA_ENV` | No | `sandbox` (default: Safaricom's test system, no real money) or `production` (real payments via `api.safaricom.co.ke`). Any other value makes M-Pesa checkout fail with an error in the logs. | `production` |
+| `MPESA_CONSUMER_KEY` | For M-Pesa | From your Daraja app. Sandbox and live apps have different keys. | (secret) |
 | `MPESA_CONSUMER_SECRET` | For M-Pesa | From your Daraja app. | (secret) |
-| `MPESA_BUSINESS_SHORT_CODE` | For M-Pesa | Your paybill number. Default `174379` (Safaricom's test paybill). | `174379` |
-| `MPESA_PASSKEY` | For M-Pesa | The Lipa na M-Pesa Online passkey. | (secret) |
+| `MPESA_BUSINESS_SHORT_CODE` | For M-Pesa | Paybill: your paybill number. Till: your **store number** (head office), not the till. Default `174379` (Safaricom's test paybill). | `174379` |
+| `MPESA_TILL_NUMBER` | Till only | Your Buy Goods till number. When set, payments are sent as `CustomerBuyGoodsOnline` to this till. Leave empty for a paybill. | `5123456` |
+| `MPESA_PASSKEY` | For M-Pesa | The Lipa na M-Pesa Online passkey. Safaricom emails the live one after Go Live. | (secret) |
 | `MPESA_CALLBACK_URL` | For M-Pesa | Public HTTPS address Safaricom calls with the result. The shop adds `?order_id=...&sig=...` itself. | `https://shop.example.co.ke/mpesa_callback` |
 | `MPESA_CALLBACK_ALLOWED_IPS` | No | Comma-separated IPs or ranges. If set, callbacks from any other IP are refused (403). Use the list in Safaricom's Daraja documentation. | `203.0.113.10,203.0.113.0/24` (placeholder - use Safaricom's list) |
 
-**Important - sandbox only for now.** The code in `shop/payments.py` always calls Safaricom's
-**sandbox** addresses (`sandbox.safaricom.co.ke`) and sends `CustomerPayBillOnline`. Real
-payments need a code change to use the live addresses (and `CustomerBuyGoodsOnline` for a till
-number). Test with the sandbox credentials until that is done.
+**Switching to real payments.** After Daraja "Go Live", set `MPESA_ENV=production` and replace the
+key, secret, short code and passkey with the live ones (all four change together - sandbox keys do
+not work on the live system, and live keys do not work on the sandbox). For a till, also set
+`MPESA_TILL_NUMBER`. Restart the shop, then pay for one small order yourself to check it.
 
 ---
 
@@ -567,8 +569,8 @@ Do these once on a new server, as your sudo user:
 
 - **"M-Pesa is not reachable right now"** at checkout: the shop could not get a token or start the
   payment. Check the consumer key/secret, short code and passkey, and look for
-  `M-Pesa RequestException` in the logs. Remember the code uses the **sandbox** (see
-  [M-Pesa settings](#m-pesa-daraja)).
+  `M-Pesa RequestException` in the logs. Check that `MPESA_ENV` matches the keys: sandbox keys
+  need `sandbox`, live keys need `production` (see [M-Pesa settings](#m-pesa-daraja)).
 - **Prompt arrives but the order stays "Pending Payment":** Safaricom could not reach the callback.
   - `MPESA_CALLBACK_URL` must be public HTTPS, e.g. `https://YOUR_DOMAIN/mpesa_callback`
     (not `localhost`). For testing on your own computer, use a tunnel.

@@ -74,6 +74,8 @@ class Config:
     MAIL_DEFAULT_SENDER = env('MAIL_DEFAULT_SENDER') or env('MAIL_USERNAME') or None
 
     # M-Pesa (Daraja)
+    MPESA_ENV = env('MPESA_ENV', 'sandbox').strip().lower()   # 'sandbox' (test) or 'production' (real money)
+    MPESA_TILL_NUMBER = env('MPESA_TILL_NUMBER', '').strip()   # set only for a Buy Goods till; empty = paybill
     MPESA_CONSUMER_KEY = env('MPESA_CONSUMER_KEY', 'your_consumer_key')
     MPESA_CONSUMER_SECRET = env('MPESA_CONSUMER_SECRET', 'your_consumer_secret')
     MPESA_BUSINESS_SHORT_CODE = env('MPESA_BUSINESS_SHORT_CODE', '174379')

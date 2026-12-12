@@ -78,9 +78,12 @@ def test_every_template_compiles_and_every_link_exists(app):
     endpoints = {r.endpoint for r in app.url_map.iter_rules()}
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     for path in glob.glob(os.path.join(root, 'templates', '**', '*.*'), recursive=True):
-        name = os.path.relpath(path, os.path.join(root, 'templates'))
+        # Jinja template names always use '/', even on Windows
+        name = os.path.relpath(path, os.path.join(root, 'templates')).replace(os.sep, '/')
         app.jinja_env.get_template(name)
-        for ep in re.findall(r"url_for\(\s*'([\w.]+)'", open(path).read()):
+        with open(path, encoding='utf-8') as f:
+            source = f.read()
+        for ep in re.findall(r"url_for\(\s*'([\w.]+)'", source):
             assert ep in endpoints, f'{name}: unknown page {ep}'
 
 

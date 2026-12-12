@@ -28,7 +28,8 @@ def test_local_secret_key_is_kept_between_restarts(tmp_path):
     fake_app = SimpleNamespace(instance_path=str(tmp_path / 'instance'))
     first = _local_secret_key(fake_app)
     assert len(first) == 64 and _local_secret_key(fake_app) == first
-    assert oct(os.stat(tmp_path / 'instance' / 'secret_key').st_mode)[-3:] == '600'
+    if os.name != 'nt':                                       # Windows has no Unix file permissions (always reports 666)
+        assert oct(os.stat(tmp_path / 'instance' / 'secret_key').st_mode)[-3:] == '600'
 
 
 def test_own_cookie_names_so_other_local_projects_dont_log_you_out(app, login):
