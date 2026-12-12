@@ -4,11 +4,9 @@ Rule: a crossed-out "was" price is shown only if the product really sold at that
 higher) for at least VERIFY_DAYS days in the last LOOKBACK_DAYS days, and a discount stops
 showing after MAX_SALE_DAYS (a sale that never ends is just the normal price).
 """
-import threading
 from datetime import datetime, timedelta, timezone
 
 from flask import current_app, render_template
-from flask_mail import Message
 
 from shop.db import get_db_connection
 from shop.helpers import public_url
@@ -160,9 +158,8 @@ def send_wishlist_alerts(product_id, alerts):
     """Email (and SMS) everyone who has this product in their wishlist. At most one alert per product per person per day."""
     if not alerts:
         return
-    from shop.notifications import mail_configured, send_sms
+    from shop.notifications import mail_configured
     from shop.security import rate_limited, record_rate_event
-    from shop.extensions import mail
     with get_db_connection() as conn:
         product = conn.execute('SELECT * FROM products WHERE id = ?', (product_id,)).fetchone()
         people = conn.execute('''SELECT u.id, u.email, u.username, u.phone FROM wishlists w JOIN users u ON u.id = w.user_id
@@ -187,19 +184,13 @@ def send_wishlist_alerts(product_id, alerts):
         record_rate_event('wishlist_alert', key)
         html = render_template('emails/wishlist_alert.html', name=p['username'], headline=headline, message=message, url=url, product=product)
         jobs.append((p['email'], p['phone'], html))
-    app = current_app._get_current_object()
-
-    def deliver():
-        with app.app_context():
-            for email, phone, html in jobs:
-                if mail_configured() and email:
-                    try:
-                        mail.send(Message(f'{headline} - {site}', recipients=[email], html=html, body=f'{message}\n\n{url}',
-                                          sender=app.config['MAIL_DEFAULT_SENDER']))
-                    except Exception as e:
-                        app.logger.error(f'Wishlist alert email failed: {e}')
-                send_sms(phone, f'{site}: {message} {url}')
-    if app.config.get('TESTING'):
-        deliver()
-    else:
-        threading.Thread(target=deliver, daemon=True).start()
+    # Saved first, then sent (and retried if a send fails): see shop/outbox.py
+    from shop import outbox
+    from shop.notifications import sms_enabled
+    ids = []
+    for email, phone, html in jobs:
+        if mail_configured() and email:
+            ids.append(outbox.queue('email', email, f'{message}\n\n{url}', subject=f'{headline} - {site}', html=html, send_now=False))
+        if sms_enabled():
+            ids.append(outbox.queue('sms', phone, f'{site}: {message} {url}', send_now=False))
+    outbox.send_soon(ids)

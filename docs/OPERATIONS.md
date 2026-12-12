@@ -304,25 +304,31 @@ Add to `crontab -e`:
   `BACKUP_PING_URL=https://hc-ping.com/...`. The script pings it after every good backup and
   reports failures to it, so healthchecks.io warns you if a night is missed.
 
-### Ending Pamoja deals on time
+### Background jobs (deals, M-Pesa follow-up, reminders, messages)
 
-Deals end by themselves when someone opens a deal, order or admin page after the end time. To end
-them exactly on time even when nobody is browsing, also add:
+The `jobs` service in `docker-compose.yml` runs `flask --app app run-jobs`, which every minute:
+
+- ends Pamoja deals whose time is up;
+- asks Safaricom about M-Pesa prompts that got no callback after 2 minutes (STK Push Query), and after
+  30 minutes with no answer marks the payment failed and puts the stock back on sale. A payment that still
+  arrives later is recorded as late, with a refund owed (Admin > Payments);
+- sends cart reminders (customers get one, after the hours set in **Admin > Shop settings > Cart reminders**,
+  default 6, `0` turns them off);
+- sends saved emails, SMS and WhatsApp messages that couldn't go out straight away, retrying after 1, 5
+  and 30 minutes. Sent messages are kept 30 days in the `outbox` table, failed ones until you clear them.
+
+`docker compose up -d` starts it with the rest; check it with `docker compose logs jobs`. Only one runner
+works at a time (a PostgreSQL lock), so a second copy during a deploy just waits.
+
+**Without Docker**, run `flask --app app run-jobs` under systemd or supervisor, or from cron every minute:
 
 ```
-*/5 * * * * cd /opt/shop && docker compose exec -T web flask --app app close-deals >> backups/deals.log 2>&1
+* * * * * cd /opt/shop && flask --app app run-jobs --once >> backups/jobs.log 2>&1
 ```
 
-### Cart reminders
-
-Customers who leave items in their cart get one reminder (email, plus SMS if Africa's Talking is
-set up) after the number of hours set in **Admin > Shop settings > Cart reminders** (default 6,
-`0` turns them off). They're sent in the background while people browse the shop; to send them
-on time even when the shop is quiet, also add:
-
-```
-*/30 * * * * cd /opt/shop && docker compose exec -T web flask --app app send-cart-reminders >> backups/reminders.log 2>&1
-```
+Until a jobs runner is in place, keep `RUN_JOBS_IN_WEB=1` (the default): busy pages then also end deals
+and send reminders, as before. The Docker setup sets it to `0`. The single commands `close-deals` and
+`send-cart-reminders` still work.
 
 Set `PUBLIC_URL` (e.g. `https://esa-shop.co.ke`) so the links in reminders point at your shop.
 

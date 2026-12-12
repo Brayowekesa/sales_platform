@@ -7,11 +7,12 @@ import secrets
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user, login_required
 from shop import addresses, alerts, returns
+from shop.jobs import close_deals_from_web
 from shop.db import IntegrityError, get_db_connection
 from shop.extensions import csrf
 from shop.forms import CheckoutForm
 from shop.helpers import active_delivery_zones, delivery_fee_for, localtime_filter, public_url
-from shop.deals import close_due_deals, deal_info
+from shop.deals import deal_info
 from shop.variants import take_stock
 from shop.views.cart import cart_lines
 from shop.gifts import GIFT_ORDERS_PER_DAY, gift_message_problem, order_from_gift_token, recipient_sms
@@ -550,7 +551,7 @@ def order_history():
 @bp.route('/orders/<int:order_id>') # This is order_details for the user
 @login_required
 def order_details(order_id): # Renamed from order_details_user to match your existing route
-    close_due_deals()
+    close_deals_from_web()
     with get_db_connection() as conn:
         # Ensure user can only see their own order
         order = conn.execute('''
