@@ -1,5 +1,8 @@
 # Putting the shop online
 
+**First time? Follow [docs/GO_LIVE.md](docs/GO_LIVE.md)**: hosting, server setup, domain, launch checks
+and the security scan, step by step.
+
 The full guide is **[docs/OPERATIONS.md](docs/OPERATIONS.md)**: settings, first deployment with
 Docker, managed platforms (Render, Railway, Fly.io), updating, backups and restore, moving from
 SQLite to PostgreSQL, monitoring, the security checklist and troubleshooting.

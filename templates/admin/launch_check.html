@@ -1,0 +1,30 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head %}
+
+{% block admin_title %}Launch check{% endblock %}
+
+{% block admin_content %}
+{{ page_head('Launch check', 'Shop settings', 'Is the shop set up safely for real customers? Fix every red line before you open. The same list is printed on the server by: flask --app app preflight') }}
+
+<div class="launch-summary {{ 'is-bad' if fails else ('is-warn' if warns else 'is-ok') }}" role="status">
+    {% if fails %}<i class="fas fa-times-circle" aria-hidden="true"></i> {{ fails }} thing{{ 's' if fails != 1 }} to fix before going live{% if warns %}, {{ warns }} to look at{% endif %}.
+    {% elif warns %}<i class="fas fa-check-circle" aria-hidden="true"></i> Ready to go live. {{ warns }} thing{{ 's' if warns != 1 }} worth looking at.
+    {% else %}<i class="fas fa-check-circle" aria-hidden="true"></i> Everything checked is ready.{% endif %}
+</div>
+
+<div class="card">
+    {{ card_head('Checklist', 'fa-clipboard-check') }}
+    <ul class="launch-list">
+        {% for c in checks %}
+        <li class="launch-item is-{{ c.level }}">
+            <span class="launch-icon" aria-hidden="true"><i class="fas {{ {'ok': 'fa-check', 'warn': 'fa-exclamation', 'fail': 'fa-times'}[c.level] }}"></i></span>
+            <span class="sr-only">{{ {'ok': 'Ready:', 'warn': 'Worth checking:', 'fail': 'Must fix:'}[c.level] }}</span>
+            <div>
+                <strong>{{ c.title }}</strong>
+                {% if c.fix and c.level != 'ok' %}<p>{{ c.fix }}</p>{% endif %}
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endblock %}

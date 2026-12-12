@@ -74,7 +74,7 @@ def cached_copy(path, size):
     rel = os.path.relpath(src, static).replace(os.sep, '/')
     if path != rel or rel.startswith('uploads/_cache/') or os.path.splitext(rel)[1].lower() not in RASTER:
         return None
-    key = hashlib.sha1(f'{rel}:{os.path.getmtime(src)}:{size}'.encode()).hexdigest()
+    key = hashlib.sha1(f'{rel}:{os.path.getmtime(src)}:{size}'.encode(), usedforsecurity=False).hexdigest()   # a file name, not security
     folder = os.path.join(current_app.config['UPLOAD_FOLDER'], '_cache', size)
     out = os.path.join(folder, key + ('.jpg' if size in JPEG_SIZES else '.webp'))
     if os.path.isfile(out):

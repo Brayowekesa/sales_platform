@@ -439,3 +439,15 @@ tr.is-clickable{cursor:pointer}
 .backup-alert.is-none,.backup-alert.is-warn{background:#f8fafc;border-color:#e2e8f0}
 .backup-alert.is-none p,.backup-alert.is-warn p{color:#334155}
 .backup-ok{font-size:.85rem;color:#64748b;margin:.25rem 0 1rem}
+/* Launch check (shop/preflight.py) */
+.launch-summary{border-radius:12px;padding:.85rem 1rem;margin-bottom:1rem;font-weight:600}
+.launch-summary.is-bad{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
+.launch-summary.is-warn{background:#fffbeb;color:#92400e;border:1px solid #fde68a}
+.launch-summary.is-ok{background:#f0fdf4;color:#166534;border:1px solid #bbf7d0}
+.launch-list{list-style:none;margin:0;padding:0}
+.launch-item{display:flex;gap:.85rem;align-items:flex-start;padding:.8rem 1.25rem;border-top:1px solid #eef2f7}
+.launch-item p{margin:.15rem 0 0;color:#475569;font-size:.9rem}
+.launch-icon{width:28px;height:28px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.8rem;color:#fff}
+.launch-item.is-ok .launch-icon{background:#16a34a}
+.launch-item.is-warn .launch-icon{background:#d97706}
+.launch-item.is-fail .launch-icon{background:#dc2626}

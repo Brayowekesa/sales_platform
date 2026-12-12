@@ -104,6 +104,24 @@ def send_alert_command(subject, text):
         raise click.ClickException('Nothing was sent: set alert phones or an alert email in Admin > Shop settings.')
 
 
+@click.command('preflight')
+@with_appcontext
+def preflight_command():
+    """Go-live check: is the shop set up safely for real customers? Exit code 1 if anything must be fixed."""
+    from shop.preflight import run_checks, summary
+    checks = run_checks()
+    marks = {'ok': click.style('  OK  ', fg='green'), 'warn': click.style(' WARN ', fg='yellow'),
+             'fail': click.style(' FIX  ', fg='red', bold=True)}
+    for x in checks:
+        click.echo(f"{marks[x['level']]} {x['title']}")
+        if x['fix'] and x['level'] != 'ok':
+            click.echo(f"       -> {x['fix']}")
+    fails, warns = summary(checks)
+    click.echo(f'\n{fails} to fix, {warns} warning(s).')
+    if fails:
+        raise SystemExit(1)
+
+
 # Parents before children, so foreign keys are satisfied while copying
 # (order_items and carts point at group_deals through deal_id and at product_variants through
 # variant_id, so deals and variants come first)
