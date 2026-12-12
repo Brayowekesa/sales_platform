@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from xml.sax.saxutils import escape
 
 from flask import Blueprint, current_app, g, request
+from werkzeug.routing import BuildError
 
 from shop import categories as shop_categories
 from shop.db import DatabaseError, get_db_connection
@@ -70,7 +71,7 @@ def canonical_url():
             values['page'] = page
     try:
         return public_url(endpoint, **values)
-    except Exception:          # endpoint needs values we don't have: no canonical rather than an error
+    except BuildError:          # endpoint needs values we don't have: no canonical rather than an error
         return None
 
 

@@ -28,7 +28,6 @@ def admin_members():
             (per_page, offset)
         ).fetchall()
 
-        # ---- START MODIFICATION ----
         members = []
         for row in raw_members:
             member_dict = dict(row) # Convert the row to a mutable dictionary
@@ -41,7 +40,6 @@ def admin_members():
                     current_app.logger.warning(f"Could not parse created_at string: {member_dict['created_at']} for user ID: {member_dict['id']}")
                     # member_dict['created_at'] = None # Or keep as string
             members.append(member_dict)
-        # ---- END MODIFICATION ----
 
         total_pages = (total_members_count + per_page - 1) // per_page if total_members_count > 0 else 0
         pagination_query_params = {}
@@ -84,8 +82,8 @@ def admin_add_member():
             except IntegrityError:
                 flash('Username or email already exists.', 'danger')
             except Exception as e:
-                current_app.logger.error(f"Error adding member: {e}")
-                flash(f'Error adding member: {str(e)}', 'danger')
+                current_app.logger.exception(f"Error adding member: {e}")
+                flash('Could not add member. Please try again; the details are in the server log.', 'danger')
                 log_activity("Admin add member failed", user_id=current_user.id, details=f"Error: {str(e)}")
     return render_template('admin/add_edit_member.html', form=form, title='Add Member', action='Add')
 
@@ -141,8 +139,8 @@ def admin_edit_member(user_id):
         except IntegrityError:
             flash('Username or email already exists for another user.', 'danger')
         except Exception as e:
-            current_app.logger.error(f"Error updating member {user_id}: {e}")
-            flash(f'Error updating member: {str(e)}', 'danger')
+            current_app.logger.exception(f"Error updating member {user_id}: {e}")
+            flash('Could not update member. Please try again; the details are in the server log.', 'danger')
             log_activity("Admin edit member failed", user_id=current_user.id, details=f"User ID: {user_id}, Error: {str(e)}")
     elif request.method == 'GET':
         # For GET, clear password fields from pre-population as they are not the actual passwords
@@ -179,8 +177,8 @@ def admin_delete_member(user_id):
         flash('Member deleted successfully.', 'success')
         log_activity("Admin deleted member", user_id=current_user.id, details=f"Deleted User ID: {user_id}")
     except Exception as e:
-        current_app.logger.error(f"Error deleting member {user_id}: {e}")
-        flash(f'Error deleting member: {str(e)}', 'danger')
+        current_app.logger.exception(f"Error deleting member {user_id}: {e}")
+        flash('Could not delete member. Please try again; the details are in the server log.', 'danger')
         log_activity("Admin delete member failed", user_id=current_user.id, details=f"Deleted User ID: {user_id}, Error: {str(e)}")
     return redirect(url_for('admin.admin_members'))
 
@@ -188,7 +186,7 @@ def admin_delete_member(user_id):
 @bp.route('/members/reset-password/<int:user_id>', methods=['GET', 'POST'])
 @login_required
 @admin_required
-def admin_reset_user_password(user_id): # Renamed from original if it was admin_reset_password
+def admin_reset_user_password(user_id):
     form = AdminResetPasswordForm() # AdminResetPasswordForm from app.py (Part 3)
     with get_db_connection() as conn:
         user = conn.execute("SELECT id, username FROM users WHERE id = ?", (user_id,)).fetchone()
@@ -208,7 +206,7 @@ def admin_reset_user_password(user_id): # Renamed from original if it was admin_
             log_activity("Admin reset user password", user_id=current_user.id, details=f"Reset password for User ID: {user_id}")
             return redirect(url_for('admin.admin_edit_member', user_id=user_id)) # Or back to admin_members
         except Exception as e:
-            current_app.logger.error(f"Error resetting password for user {user_id}: {e}")
-            flash(f"Error resetting password: {str(e)}", "danger")
+            current_app.logger.exception(f"Error resetting password for user {user_id}: {e}")
+            flash('Could not reset password. Please try again; the details are in the server log.', 'danger')
             log_activity("Admin reset user password failed", user_id=current_user.id, details=f"User ID: {user_id}, Error: {str(e)}")
     return render_template('admin/reset_user_password.html', form=form, user=user, title=f"Reset Password for {user['username']}")

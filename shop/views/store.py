@@ -5,7 +5,7 @@ from shop.reminders import maybe_send_in_background
 from shop.deals import deal_info, open_deal_for_product, open_deals, utc_now_str
 from shop.pricing import price_chart
 from datetime import datetime
-from flask import Blueprint, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from shop import search as product_search
 from shop.analytics import local_today
@@ -125,14 +125,7 @@ def index():
                     try:
                         prod_dict['added_at'] = datetime.strptime(prod_dict['added_at'], '%Y-%m-%d %H:%M:%S')
                     except ValueError:
-                        # Ensure current_app.logger is correctly accessed (e.g., from current_app or app instance)
-                        # For example, using current_app:
-                        # from flask import current_app
-                        # current_app.logger.warning(...)
-                        # Or if 'app' is your Flask instance:
-                        # current_app.logger.warning(...)
-                        # For now, using print as a fallback if logger isn't set up in this snippet's context
-                        print(f"Warning: Could not parse added_at string: {prod_dict['added_at']} for product ID {prod_dict['id']} on index page")
+                        current_app.logger.warning(f"Could not read added_at {prod_dict['added_at']!r} of product {prod_dict['id']}")
                 products.append(prod_dict)
             # --- End Main Product Fetching Logic ---
 
@@ -153,7 +146,7 @@ def index():
                     try:
                         prod_dict_featured['added_at'] = datetime.strptime(prod_dict_featured['added_at'], '%Y-%m-%d %H:%M:%S')
                     except ValueError:
-                        print(f"Warning: Could not parse added_at for featured product ID {prod_dict_featured['id']}")
+                        current_app.logger.warning(f"Could not read added_at of product {prod_dict_featured['id']}")
                 featured_products.append(prod_dict_featured)
             # --- END NEW ---
 
@@ -161,7 +154,7 @@ def index():
             # No need to redefine if your context_processor handles 'categories_for_navbar'
 
     except DatabaseError as e: # Catch potential database errors
-        print(f"Database error in index route: {e}") # Log this properly in a real app
+        current_app.logger.exception(f"Database error on the home page: {e}")
         # Initialize to empty lists if DB error occurs, so template doesn't break
         active_promotions = []
         products = []
@@ -253,7 +246,6 @@ def product_details(product_id):
                 ORDER BY r.created_at DESC
             ''', (product_id,)).fetchall()
 
-            # ---- START MODIFICATION for reviews ----
             for review_row in reviews_raw:
                 review_dict = dict(review_row) # Convert the row to a mutable dictionary
                 if review_dict.get('created_at') and isinstance(review_dict['created_at'], str):
@@ -262,17 +254,13 @@ def product_details(product_id):
                         # Common SQLite DATETIME format is '%Y-%m-%d %H:%M:%S'
                         review_dict['created_at'] = datetime.strptime(review_dict['created_at'], '%Y-%m-%d %H:%M:%S')
                     except ValueError:
-                        # Log the error and decide how to handle (e.g., keep as string, set to None)
-                        # current_app.logger.warning(f"Could not parse created_at string for review: {review_dict['created_at']}")
-                        print(f"Warning: Could not parse created_at string for review: {review_dict['created_at']}") # Fallback
+                        current_app.logger.warning(f"Could not read created_at {review_dict['created_at']!r} of a review")
                         # review_dict['created_at'] = None # Or keep as string and let template handle N/A
                 processed_reviews.append(review_dict)
-            # ---- END MODIFICATION for reviews ----
             
     except DatabaseError as e:
         flash("A database error occurred while fetching product details.", "danger")
-        # Log the error: current_app.logger.error(f"DB error in product_details for {product_id}: {e}")
-        print(f"DB error in product_details for {product_id}: {e}") # Fallback
+        current_app.logger.exception(f"Database error on product page {product_id}: {e}")
         return redirect(url_for('store.index')) # Or an error page
 
     if not product_data_for_template: # Should have been caught by 'if not product_raw' but as a safeguard
@@ -366,6 +354,7 @@ def add_review(product_id):
         except IntegrityError: # Should be handled by ON CONFLICT now
             flash('You have already reviewed this product. Your review has been updated.', 'info')
         except Exception as e:
+            current_app.logger.exception('Request failed')
             flash('Sorry, your review could not be saved. Please try again.', 'danger')
             log_activity("Review submission failed", user_id=current_user.id, details=f"Product ID: {product_id}, Error: {str(e)}")
     else:

@@ -1,17 +1,21 @@
 """Accounts: register, verify email, login/logout, password reset."""
 from shop.views.account import start_two_factor_login
+import hashlib
+import hmac
 import secrets
+import time
 from datetime import datetime, timedelta
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
+from itsdangerous import BadSignature
 from werkzeug.security import check_password_hash, generate_password_hash
 from shop import guest_cart, referrals
 from shop.db import IntegrityError, get_db_connection
 from shop.extensions import token_serializer
-from shop.forms import LoginForm, RegistrationForm, RequestResetForm, ResetPasswordForm, VerifyEmailForm
+from shop.forms import LoginCodeForm, LoginCodeRequestForm, LoginForm, RegistrationForm, RequestResetForm, ResetPasswordForm, VerifyEmailForm
 from shop.models import end_other_sessions, load_user
-from shop.notifications import _password_fingerprint, send_account_exists_email, send_password_reset_email, send_verification_email
-from shop.security import LOGIN_LOCK_MINUTES, LOGIN_MAX_FAILS_PER_ACCOUNT, LOGIN_MAX_FAILS_PER_IP, clear_rate_events, client_ip, is_safe_next_url, log_activity, rate_limited, record_rate_event
+from shop.notifications import _password_fingerprint, send_account_exists_email, send_login_code_email, send_password_reset_email, send_verification_email
+from shop.security import LOGIN_LOCK_MINUTES, LOGIN_MAX_FAILS_PER_ACCOUNT, LOGIN_MAX_FAILS_PER_ACCOUNT_ALL, LOGIN_MAX_FAILS_PER_IP, clear_rate_events, client_ip, is_safe_next_url, log_activity, rate_limited, record_rate_event
 
 
 bp = Blueprint('auth', __name__)
@@ -111,6 +115,7 @@ def register():
                 flash('Registration successful! Check your email for the 6-digit verification code.', 'success')
                 return redirect(url_for('auth.verify_email', email=email_value))
         except Exception as e:
+            current_app.logger.exception('Request failed')
             flash('Sorry, something went wrong. Please try again.', 'danger')
             log_activity("User registration failed", details=f"Username: {form.username.data}, Error: {str(e)}")
     return render_template('register.html', title='Register', form=form)
@@ -233,7 +238,7 @@ def resend_verification_code():
 def confirm_email(token):
     try:
         email = token_serializer().loads(token, salt='email-confirm', max_age=3600) # 1 hour expiry
-    except Exception: # Catches SignatureExpired, BadTimeSignature etc.
+    except BadSignature:   # expired or tampered link
         flash('The confirmation link is invalid or has expired.', 'danger')
         return redirect(url_for('auth.register'))
 
@@ -284,19 +289,22 @@ def login():
             else:
                 user_data = conn.execute("SELECT * FROM users WHERE username = ?", (login_identifier,)).fetchone()
 
-            # Too many wrong passwords for this account or from this network? Make them wait.
+            # Too many wrong passwords? The tight limit is per account *and* network, so someone
+            # else typing a customer's username can't lock the customer out; a much higher limit
+            # covers guessing from many networks. Either way an emailed code still gets them in.
             account_key = f"user:{user_data['id']}" if user_data else f"name:{login_identifier.strip().lower()}"
             ip = client_ip()
-            if (rate_limited('login_fail_account', account_key, LOGIN_MAX_FAILS_PER_ACCOUNT, LOGIN_LOCK_MINUTES)
+            if (rate_limited('login_fail_account_ip', f'{account_key}|{ip}', LOGIN_MAX_FAILS_PER_ACCOUNT, LOGIN_LOCK_MINUTES)
+                    or rate_limited('login_fail_account', account_key, LOGIN_MAX_FAILS_PER_ACCOUNT_ALL, LOGIN_LOCK_MINUTES)
                     or rate_limited('login_fail_ip', ip, LOGIN_MAX_FAILS_PER_IP, LOGIN_LOCK_MINUTES)):
                 log_activity('Login blocked (too many failed attempts)', user_id=user_data['id'] if user_data else None, details=f"IP: {ip}")
-                flash(f'Too many failed login attempts. Please wait {LOGIN_LOCK_MINUTES} minutes, or reset your password.', 'danger')
-                return render_template('login.html', title='Login', form=form)
+                flash(f'Too many failed login attempts. Please wait {LOGIN_LOCK_MINUTES} minutes, or get a sign-in code by email.', 'danger')
+                return render_template('login.html', title='Login', form=form, locked=True)
 
             if user_data:
                 user_obj = load_user(user_data['id'])      # full user, incl. its current login version
                 if user_obj.verify_password(password):
-                    clear_rate_events('login_fail_account', account_key)
+                    clear_rate_events('login_fail_account_ip', f'{account_key}|{ip}')
                     if user_obj.confirmed and user_data['totp_enabled']:
                         # Password is right; now ask for the authenticator code before logging in
                         start_two_factor_login(user_obj.id, form.remember.data, request.args.get('next'))
@@ -318,11 +326,94 @@ def login():
                 check_password_hash(_DUMMY_HASH, password)        # same time as a real check
                 flash('Invalid username/email or password.', 'danger')
             # Only reached on a failed login
+            record_rate_event('login_fail_account_ip', f'{account_key}|{ip}')
             record_rate_event('login_fail_account', account_key)
             record_rate_event('login_fail_ip', ip)
             if user_data:
                 log_activity('Failed login', user_id=user_data['id'], details=f"IP: {ip}")
     return render_template('login.html', title='Login', form=form)
+
+
+LOGIN_CODE_KEY = 'login_mail_code'
+LOGIN_CODE_SECONDS = 10 * 60
+
+
+def _login_code_mac(uid, code, expires):
+    """Only a keyed hash goes in the (readable) session cookie, never the code itself."""
+    key = current_app.config['SECRET_KEY'].encode()
+    return hmac.new(key, f'login-code:{uid}:{code}:{expires}'.encode(), hashlib.sha256).hexdigest()
+
+
+@bp.route('/login/email', methods=['GET', 'POST'])
+def login_email_code():
+    """Step 1 of logging in with an emailed one-time code (the way in while a login is locked)."""
+    if current_user.is_authenticated:
+        return redirect(url_for('store.index'))
+    form = LoginCodeRequestForm()
+    if request.method == 'GET' and request.args.get('who'):
+        form.login_identifier.data = request.args['who'][:120]
+    if form.validate_on_submit():
+        ident = form.login_identifier.data.strip()
+        ip = client_ip()
+        if rate_limited('login_code_ip', ip, 5, 60):
+            flash('Too many code requests. Please try again in an hour.', 'warning')
+            return redirect(url_for('auth.login'))
+        record_rate_event('login_code_ip', ip)
+        with get_db_connection() as conn:
+            if '@' in ident:
+                user = conn.execute('SELECT id, email, confirmed FROM users WHERE lower(email) = lower(?)', (ident,)).fetchone()
+            else:
+                user = conn.execute('SELECT id, email, confirmed FROM users WHERE username = ?', (ident,)).fetchone()
+        code = generate_verification_code()
+        expires = int(time.time()) + LOGIN_CODE_SECONDS
+        uid = user['id'] if user and user['confirmed'] else None
+        nxt = request.args.get('next')
+        # Same answer whether or not the account exists, so this can't be used to find accounts.
+        session[LOGIN_CODE_KEY] = {'uid': uid, 'exp': expires, 'mac': _login_code_mac(uid, code, expires),
+                                   'next': nxt if is_safe_next_url(nxt) else None}
+        if uid and not rate_limited('login_code_mail', str(uid), 3, 60):
+            record_rate_event('login_code_mail', str(uid))
+            send_login_code_email(user['email'], code)
+            log_activity('Sign-in code emailed', user_id=uid, details=f'IP: {ip}')
+        flash('If that account exists, we have emailed it a 6-digit sign-in code.', 'info')
+        return redirect(url_for('auth.login_email_enter'))
+    return render_template('login_email.html', form=form, title='Log in with an emailed code')
+
+
+@bp.route('/login/email/code', methods=['GET', 'POST'])
+def login_email_enter():
+    """Step 2: enter the emailed code."""
+    pending = session.get(LOGIN_CODE_KEY)
+    if not pending or time.time() > pending['exp']:
+        session.pop(LOGIN_CODE_KEY, None)
+        flash('That code has expired. Please ask for a new one.', 'info')
+        return redirect(url_for('auth.login_email_code'))
+    form = LoginCodeForm()
+    if form.validate_on_submit():
+        uid, mac = pending['uid'], pending['mac']
+        fail_key = f'user:{uid}' if uid else f'ip:{client_ip()}'
+        if rate_limited('login_code_fail', fail_key, 5, 15):
+            session.pop(LOGIN_CODE_KEY, None)
+            flash('Too many wrong codes. Please wait 15 minutes and ask for a new one.', 'danger')
+            return redirect(url_for('auth.login'))
+        right = uid and hmac.compare_digest(mac, _login_code_mac(uid, form.code.data.strip(), pending['exp']))
+        if right and not rate_limited('login_code_used', mac, 1, 24 * 60):     # each code works once
+            record_rate_event('login_code_used', mac)
+            session.pop(LOGIN_CODE_KEY, None)
+            clear_rate_events('login_code_fail', fail_key)
+            clear_rate_events('login_fail_account_ip', f'user:{uid}|{client_ip()}')
+            with get_db_connection() as conn:
+                totp = conn.execute('SELECT totp_enabled FROM users WHERE id = ?', (uid,)).fetchone()['totp_enabled']
+            if totp:     # the email replaces the password, not the authenticator
+                start_two_factor_login(uid, False, pending['next'])
+                return redirect(url_for('account.login_code'))
+            login_user(load_user(uid))
+            log_activity('Logged in (emailed code)', user_id=uid, details=f'IP: {client_ip()}')
+            flash('Logged in successfully.', 'success')
+            return redirect(pending['next'] or url_for('store.index'))
+        record_rate_event('login_code_fail', fail_key)
+        flash('That code is not right. Check the email and try again.', 'danger')
+    return render_template('login_email.html', form=form, entering=True, title='Enter your sign-in code')
 
 
 @bp.route('/logout', methods=['POST']) # CORRECTED: Use POST for logout
@@ -362,7 +453,7 @@ def reset_token(token):
         return redirect(url_for('store.index'))
     try:
         email, fingerprint = token_serializer().loads(token, salt='password-reset', max_age=3600) # 1 hour expiry
-    except Exception:
+    except (BadSignature, ValueError, TypeError):   # expired, tampered or old-format link
         flash('That reset link is invalid or has expired.', 'warning')
         return redirect(url_for('auth.reset_request'))
     with get_db_connection() as conn:

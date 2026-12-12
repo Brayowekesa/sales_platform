@@ -35,6 +35,8 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - name: Code check (pyflakes)
         run: python -m pyflakes shop tests app.py
+      - name: Code rules (ruff)
+        run: python -m ruff check shop app.py
       - name: Tests on SQLite
         run: python -m pytest -q
       - name: Tests on PostgreSQL

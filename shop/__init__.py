@@ -3,6 +3,7 @@
 create_app() builds the application; app.py at the project root calls it, so
 `flask --app app run` keeps working.
 """
+import logging
 import os
 import secrets
 from importlib import import_module
@@ -34,9 +35,9 @@ def _local_secret_key(app):
         with open(path, 'w') as f:
             f.write(key)
         os.chmod(path, 0o600)
-        print(f"Note: FLASK_SECRET_KEY is not set - using a local key saved in {path}. Set FLASK_SECRET_KEY on the live server.")
+        logging.getLogger(__name__).warning(f"Note: FLASK_SECRET_KEY is not set - using a local key saved in {path}. Set FLASK_SECRET_KEY on the live server.")
     except OSError:
-        print("WARNING: FLASK_SECRET_KEY is not set - using a temporary random key (sessions reset on restart).")
+        logging.getLogger(__name__).warning("FLASK_SECRET_KEY is not set - using a temporary random key (sessions reset on restart).")
     return key
 
 
@@ -62,7 +63,7 @@ def create_app(overrides=None):
             sentry_sdk.init(dsn=app.config['SENTRY_DSN'], integrations=[FlaskIntegration()],
                             send_default_pii=False, traces_sample_rate=0.0)
         except ImportError:
-            print('WARNING: SENTRY_DSN is set but sentry-sdk is not installed.')
+            app.logger.warning('SENTRY_DSN is set but sentry-sdk is not installed.')
 
     os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
     os.makedirs(app.config['PROMOTIONS_UPLOAD_FOLDER'], exist_ok=True)

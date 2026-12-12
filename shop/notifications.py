@@ -26,7 +26,7 @@ def send_confirmation_email(user_email):
         log_activity("Confirmation email sent", details=f"To: {user_email}")
     except Exception as e:
         log_activity("Failed to send confirmation email", details=f"To: {user_email}, Error: {str(e)}")
-        current_app.logger.error(f"Failed to send email: {e}") # Log to Flask logger
+        current_app.logger.exception(f"Failed to send email: {e}") # Log to Flask logger
 
 
 def send_verification_email(user_email, code):
@@ -39,9 +39,23 @@ def send_verification_email(user_email, code):
         return True
     except Exception as e:
         log_activity("Failed to send verification code", details=f"To: {user_email}, Error: {str(e)}")
-        current_app.logger.error(f"Failed to send verification email: {e}")
+        current_app.logger.exception(f"Failed to send verification email: {e}")
         if current_app.debug:
             current_app.logger.warning(f"DEBUG MODE: verification code for {user_email} is {code}")
+        return False
+
+
+def send_login_code_email(user_email, code):
+    """A one-time sign-in code, for when the account is locked after wrong passwords."""
+    body = (f"Your sign-in code is: {code}\n\nIt works once, for 10 minutes. "
+            "If you didn't ask for it, someone may be guessing your password: please change it.")
+    try:
+        mail.send(Message("Your sign-in code", recipients=[user_email], body=body))
+        return True
+    except Exception as e:
+        current_app.logger.exception(f"Sign-in code email failed: {e}")
+        if current_app.debug:
+            current_app.logger.warning(f"DEBUG MODE: sign-in code for {user_email} is {code}")
         return False
 
 
@@ -57,7 +71,7 @@ def send_account_exists_email(user_email):
         mail.send(Message(f"You already have a {SITE_NAME} account", recipients=[user_email], body=body))
         return True
     except Exception as e:
-        current_app.logger.error(f"Account-exists email failed: {e}")
+        current_app.logger.exception(f"Account-exists email failed: {e}")
         return False
 
 
@@ -77,7 +91,7 @@ def send_password_reset_email(user_email, password_hash=''):
         log_activity("Password reset email sent", details=f"To: {user_email}")
     except Exception as e:
         log_activity("Failed to send password reset email", details=f"To: {user_email}, Error: {str(e)}")
-        current_app.logger.error(f"Failed to send password reset email: {e}")
+        current_app.logger.exception(f"Failed to send password reset email: {e}")
 
 
 def sms_enabled():
@@ -106,7 +120,7 @@ def send_sms(phone, text):
         r.raise_for_status()
         return True
     except Exception as e:
-        current_app.logger.error(f"SMS to {phone} failed: {e}")
+        current_app.logger.exception(f"SMS to {phone} failed: {e}")
         return False
 
 
@@ -187,7 +201,7 @@ def notify_order_event(order_id, event):
             with get_db_connection() as conn:   # the "parcel is coming" text goes out once
                 conn.execute('UPDATE orders SET gift_notified_at = CURRENT_TIMESTAMP WHERE id = ?', (order_id,))
     except Exception as e:
-        current_app.logger.error(f"Could not prepare notification for order {order_id}: {e}", exc_info=True)
+        current_app.logger.exception(f"Could not prepare notification for order {order_id}: {e}")
         return
 
     # Saved first, then sent: a restart or a mail-server hiccup no longer loses the message (see shop/outbox.py)

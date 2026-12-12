@@ -107,7 +107,11 @@ def clear_rate_events(kind, key):
         conn.commit()
 
 
-LOGIN_MAX_FAILS_PER_ACCOUNT = 5     # per username/email, per 15 minutes
+LOGIN_MAX_FAILS_PER_ACCOUNT = 5     # per username/email from one IP, per 15 minutes
+# Wrong passwords for one account from everywhere together. Much higher than the per-IP limit so
+# a stranger can't lock a customer out just by typing their username; the customer can still get
+# in with an emailed sign-in code while this lock is on.
+LOGIN_MAX_FAILS_PER_ACCOUNT_ALL = 50
 
 
 LOGIN_MAX_FAILS_PER_IP = 20         # per visitor IP, per 15 minutes

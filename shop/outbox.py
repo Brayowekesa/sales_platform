@@ -86,7 +86,7 @@ def send_ids(ids):
             row = conn.execute('SELECT * FROM outbox WHERE id = ?', (message_id,)).fetchone()
         try:
             problem = _deliver(row)
-        except Exception as e:                   # a mail server error etc.: try again later
+        except Exception as e:   # noqa: BLE001 - a mail server error etc.: try again later
             problem = str(e)[:300] or e.__class__.__name__
         with get_db_connection() as conn:
             if problem is None:

@@ -160,7 +160,7 @@ def maybe_send_in_background():
             return
         record_rate_event('cart_reminder_run', 'all')
     except Exception as e:                      # never break the page
-        current_app.logger.error(f'Cart reminder check failed: {e}')
+        current_app.logger.exception(f'Cart reminder check failed: {e}')
         return
     app = current_app._get_current_object()
 

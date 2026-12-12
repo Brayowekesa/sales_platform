@@ -299,7 +299,7 @@ def checkout():
             return show_form()
         except Exception as e:
             # conn.rollback() is handled by 'with conn:'
-            current_app.logger.error(f"Checkout failed: {e}", exc_info=True)
+            current_app.logger.exception(f"Checkout failed: {e}")
             flash('Sorry, something went wrong while placing your order. Please try again.', 'danger')
             log_activity("Order placement failed", user_id=current_user.id, details=str(e))
             return show_form()
@@ -338,7 +338,7 @@ def remember_address(form, picked, is_pickup, details):
                 except addresses.AddressError as e:
                     problem = str(e)
     except Exception as e:
-        current_app.logger.error(f'Saving the delivery address failed: {e}', exc_info=True)
+        current_app.logger.exception(f'Saving the delivery address failed: {e}')
         problem = 'please try again from your account page.'
     return saved_as, problem
 
@@ -426,7 +426,7 @@ def mpesa_callback():
         return jsonify({"ResultCode": 0, "ResultDesc": "Accepted"}), 200
 
     except Exception as e:
-        current_app.logger.error(f"M-Pesa callback error for order {order_id_ref}: {e}")
+        current_app.logger.exception(f"M-Pesa callback error for order {order_id_ref}: {e}")
         log_activity("M-Pesa callback processing error", details=str(e))
         # Acknowledge receipt even on error to prevent M-Pesa retries if it's a processing fault on our side
         return jsonify({"ResultCode": 1, "ResultDesc": "Internal Server Error"}), 200 # Or 500 but M-Pesa might prefer 200
@@ -471,7 +471,7 @@ def order_history():
 
 @bp.route('/orders/<int:order_id>') # This is order_details for the user
 @login_required
-def order_details(order_id): # Renamed from order_details_user to match your existing route
+def order_details(order_id):
     close_deals_from_web()
     with get_db_connection() as conn:
         # Ensure user can only see their own order

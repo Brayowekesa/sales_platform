@@ -112,7 +112,7 @@ def record_page_view(response):
             conn.execute('INSERT INTO page_views (day, visitor, kind, product_id, source, device) VALUES (?, ?, ?, ?, ?, ?)',
                          (day, visitor, kind, product_id, source_of(request), 'phone' if PHONE_RE.search(ua) else 'computer'))
     except Exception as e:
-        current_app.logger.error(f'Could not record page view: {e}')
+        current_app.logger.exception(f'Could not record page view: {e}')
     return response
 
 
