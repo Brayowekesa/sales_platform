@@ -1,4 +1,5 @@
 """Shop front: home page, product pages, reviews, search."""
+import re
 from shop.recommend import also_like, recent_ids, recently_viewed, remember_view
 from shop.reminders import maybe_send_in_background
 from shop.deals import deal_info, open_deal_for_product, open_deals
@@ -22,6 +23,27 @@ SORT_ORDERS = {
     'price_high': 'price DESC, id DESC',
 }
 
+
+
+_BANNER_TARGET = re.compile(r'^/(product|deals)/(\d+)(?:[/?#].*)?$')
+
+
+def add_product_photos_to_banners(conn, promotions):
+    """A banner without its own picture that links to a product or a Pamoja deal shows that product's photo."""
+    for promo in promotions:
+        if promo.get('image_path'):
+            continue
+        m = _BANNER_TARGET.match(promo.get('target_url') or '')
+        if not m:
+            continue
+        kind, ref = m.group(1), int(m.group(2))
+        if kind == 'product':
+            row = conn.execute('SELECT image FROM products WHERE id = ?', (ref,)).fetchone()
+        else:
+            row = conn.execute('SELECT p.image FROM group_deals d JOIN products p ON p.id = d.product_id WHERE d.id = ?',
+                               (ref,)).fetchone()
+        if row and row[0]:
+            promo['product_image'] = row[0]
 
 @bp.route('/')  # public: visitors can browse without an account # Keep this if you want the homepage to require login
 def index():
@@ -47,6 +69,7 @@ def index():
             ).fetchall()
             for promo_row in active_promotions_raw:
                 active_promotions.append(dict(promo_row))
+            add_product_photos_to_banners(conn, active_promotions)
 
             # --- Product Fetching Logic (Main paginated list) ---
             # (Your original product fetching logic for the main grid)

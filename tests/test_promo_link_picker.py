@@ -45,3 +45,39 @@ def test_typed_link_still_works_and_shows_as_other(app, login, db):
     assert re.search(r'<option value="__other"\s+selected>', html) and 'value="/search?query=kettle"' in html
     r = adm.post('/admin/promotions/add', data={'title': 'Bad', 'target_url': 'category=Electronics', 'display_order': 0})
     assert 'Use a link that starts with /' in r.data.decode()                 # the check is unchanged
+
+
+def _home_tile(client, title):
+    html = client.get('/').data.decode()
+    tile = re.search(r'<a class="promo-tile"[^>]*' + re.escape(title) + r'.*?</a>', html, re.S)
+    assert tile, 'banner not on the home page'
+    return tile.group(0)
+
+
+def test_banner_without_image_uses_linked_product_photo(app, db):
+    c = db()
+    c.execute("UPDATE products SET image = 'images/og-default.png' WHERE id = 1")
+    c.execute("INSERT INTO group_deals (product_id, title, tiers, max_per_buyer, ends_at) VALUES (1, 'Pamoja headphones', ?, 2, '2099-01-01 00:00:00')",
+              (json.dumps([[1, 2000], [2, 1800]]),))
+    deal_id = c.execute("SELECT id FROM group_deals WHERE title = 'Pamoja headphones'").fetchone()[0]
+    c.execute("INSERT INTO promotions (title, target_url, display_order, is_active) VALUES ('Product banner', '/product/1', 0, 1)")
+    c.execute("INSERT INTO promotions (title, target_url, display_order, is_active) VALUES ('Deal banner', ?, 1, 1)", (f'/deals/{deal_id}',))
+    c.execute("INSERT INTO promotions (title, target_url, display_order, is_active) VALUES ('Category banner', '/?category=Electronics', 2, 1)")
+    c.commit()
+    for title in ('Product banner', 'Deal banner'):
+        tile = _home_tile(app.test_client(), title)
+        assert 'is-product' in tile and 'og-default' in tile and 'fa-tags' not in tile
+    tile = _home_tile(app.test_client(), 'Category banner')                 # nothing to borrow: still the plain tile
+    assert 'is-plain' in tile and 'fa-tags' in tile
+
+
+def test_uploaded_banner_image_wins_and_missing_product_is_ignored(app, db):
+    c = db()
+    c.execute("UPDATE products SET image = 'images/og-default.png' WHERE id = 1")
+    c.execute("INSERT INTO promotions (title, target_url, image_path, display_order, is_active) VALUES ('Own picture', '/product/1', 'images/logo_light.png', 0, 1)")
+    c.execute("INSERT INTO promotions (title, target_url, display_order, is_active) VALUES ('Gone product', '/product/99999', 1, 1)")
+    c.commit()
+    tile = _home_tile(app.test_client(), 'Own picture')
+    assert 'logo_light' in tile and 'is-product' not in tile
+    tile = _home_tile(app.test_client(), 'Gone product')
+    assert 'is-plain' in tile
