@@ -13,6 +13,9 @@
             </div>
             <div class="card-body p-4">
                 {% include 'includes/_flashes.html' %}
+                {% if locked %}
+                <a class="btn btn-outline-primary btn-block mb-3" href="{{ url_for('auth.login_email_code', next=request.args.get('next'), who=form.login_identifier.data) }}">Email me a sign-in code</a>
+                {% endif %}
                 <form method="POST" action="{{ url_for('auth.login', next=request.args.get('next')) }}">
                     {{ form.hidden_tag() }}
 
@@ -49,6 +52,7 @@
 
                     {{ form.submit(class="btn btn-primary btn-lg btn-block mt-4", value="Log in") }}
                 </form>
+                <p class="text-center small mt-3 mb-0"><a href="{{ url_for('auth.login_email_code', next=request.args.get('next')) }}">Log in with an emailed code instead</a></p>
                 <p class="auth-switch">New here? <a href="{{ url_for('auth.register', next=request.args.get('next')) }}">Create an account</a></p>
             </div>
         </div>

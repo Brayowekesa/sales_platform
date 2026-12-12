@@ -123,7 +123,7 @@ def _read_xlsx(data):
     import openpyxl
     try:
         wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-    except Exception:
+    except Exception:   # noqa: BLE001 - openpyxl raises many kinds of error for a broken file
         raise ImportFileError(not_excel)
     try:
         ws = wb['Products'] if 'Products' in wb.sheetnames else wb.worksheets[0]
@@ -135,7 +135,7 @@ def _read_xlsx(data):
         return table
     except ImportFileError:
         raise
-    except Exception:
+    except Exception:   # noqa: BLE001 - same: any read error means a broken file
         raise ImportFileError(not_excel)
     finally:
         wb.close()

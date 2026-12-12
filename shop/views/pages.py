@@ -66,7 +66,7 @@ def healthz():
             conn.execute('SELECT 1').fetchone()
         return {'status': 'ok'}
     except Exception as e:
-        current_app.logger.error(f'Health check failed: {e}')
+        current_app.logger.exception(f'Health check failed: {e}')
         return {'status': 'error'}, 503
 
 

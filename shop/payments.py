@@ -192,7 +192,7 @@ def lipa_na_mpesa_stk_push(amount, phone_number, order_id_ref):
         current_app.logger.error(f"M-Pesa RequestException: {e} - Response: {e.response.text if e.response is not None else 'No response'}")  # a 4xx Response is falsy, so test for None
         return {"ResponseCode": "1", "ResponseDescription": "M-Pesa is not reachable right now. Please try again or choose Cash on Delivery."}
     except Exception as e:
-        current_app.logger.error(f"M-Pesa general error: {e}")
+        current_app.logger.exception(f"M-Pesa general error: {e}")
         return {"ResponseCode": "1", "ResponseDescription": "M-Pesa is not reachable right now. Please try again or choose Cash on Delivery."}
 
 
@@ -219,7 +219,7 @@ def lipa_na_mpesa_query(checkout_request_id):
                                 'Timestamp': timestamp, 'CheckoutRequestID': checkout_request_id})
         data = r.json() if r.content else {}
     except Exception as e:
-        current_app.logger.warning(f'M-Pesa query for {checkout_request_id} failed: {e}')
+        current_app.logger.exception(f'M-Pesa query for {checkout_request_id} failed: {e}')
         return None
     if 'ResultCode' not in data:          # e.g. errorCode 500.001.1001 "The transaction is being processed"
         return None

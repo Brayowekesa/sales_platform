@@ -172,11 +172,12 @@ def admin_add_product():
             flash('Product added successfully!', 'success')
             log_activity("Admin added product", user_id=current_user.id, details=f"Product Name: {name}")
             return redirect(url_for('admin.admin_products'))
-        except ValueError as ve: # Should be less common with typed form fields
-            flash(f'Invalid data format: {str(ve)}', 'danger')
+        except ValueError:
+            current_app.logger.exception("Bad product data")
+            flash('Some of the product details are not in the right format. Please check them and try again.', 'danger')
         except Exception as e:
-            current_app.logger.error(f"Error adding product: {e}", exc_info=True)
-            flash(f'Error adding product: {str(e)}', 'danger')
+            current_app.logger.exception(f"Error adding product: {e}")
+            flash('Could not add product. Please try again; the details are in the server log.', 'danger')
             log_activity("Admin add product failed", user_id=current_user.id, details=str(e))
             
     return render_template('admin/add_edit_product.html', form=form, title='Add Product', action='Add',
@@ -267,11 +268,12 @@ def admin_edit_product(product_id):
             flash('Product updated successfully!', 'success')
             log_activity("Admin edited product", user_id=current_user.id, details=f"Product ID: {product_id}")
             return redirect(url_for('admin.admin_products'))
-        except ValueError as ve:
-            flash(f'Invalid data format: {str(ve)}', 'danger')
+        except ValueError:
+            current_app.logger.exception("Bad product data")
+            flash('Some of the product details are not in the right format. Please check them and try again.', 'danger')
         except Exception as e:
-            current_app.logger.error(f"Error updating product {product_id}: {e}", exc_info=True)
-            flash(f'Error updating product: {str(e)}', 'danger')
+            current_app.logger.exception(f"Error updating product {product_id}: {e}")
+            flash('Could not update product. Please try again; the details are in the server log.', 'danger')
             log_activity("Admin edit product failed", user_id=current_user.id, details=f"Product ID: {product_id}, Error: {str(e)}")
     
     elif request.method == 'GET': # Populate form for GET request
@@ -329,8 +331,8 @@ def admin_delete_product(product_id):
                         try:
                             os.remove(image_file_path)
                         except OSError as e:
-                            current_app.logger.error(f"Error deleting image file {image_file_path}: {e}")
-                            flash(f"Could not delete image file: {e}", "warning")
+                            current_app.logger.exception(f"Error deleting image file {image_file_path}: {e}")
+                            flash('Could not delete image file. Please try again; the details are in the server log.', 'warning')
             
             # The 'ON DELETE CASCADE' or 'ON DELETE SET NULL' in your DB schema 
             # should handle carts, reviews, wishlists. Order_items might be set to SET NULL.
@@ -339,11 +341,11 @@ def admin_delete_product(product_id):
         flash('Product deleted successfully.', 'success')
         log_activity("Admin deleted product", user_id=current_user.id, details=f"Product ID: {product_id}")
     except IntegrityError as e: 
-        current_app.logger.error(f"Integrity error deleting product {product_id}: {e}")
-        flash(f'Error deleting product. It might be referenced in existing orders that prevent deletion. ({str(e)})', 'danger')
+        current_app.logger.exception(f"Integrity error deleting product {product_id}: {e}")
+        flash('Could not delete product. It might be referenced in existing orders that prevent deletion. Please try again; the details are in the server log.', 'danger')
     except Exception as e:
-        current_app.logger.error(f"Error deleting product {product_id}: {e}")
-        flash(f'Error deleting product: {str(e)}', 'danger')
+        current_app.logger.exception(f"Error deleting product {product_id}: {e}")
+        flash('Could not delete product. Please try again; the details are in the server log.', 'danger')
         log_activity("Admin delete product failed", user_id=current_user.id, details=f"Product ID: {product_id}, Error: {str(e)}")
     return redirect(url_for('admin.admin_products'))
 
@@ -433,8 +435,8 @@ def admin_add_promotion():
                     save_clean_image(image_file, save_path)
                     image_filename_for_db = f"uploads/promotions/{filename}" # Path relative to static/
                 except Exception as e_save:
-                    flash(f"Error saving promotion image: {str(e_save)}", "danger")
-                    current_app.logger.error(f"Error saving promotion image: {e_save}")
+                    flash('Could not save promotion image. Please try again; the details are in the server log.', 'danger')
+                    current_app.logger.exception(f"Error saving promotion image: {e_save}")
             else:
                 flash('Invalid image file type for promotion. Image not saved.', 'warning')
         
@@ -463,11 +465,11 @@ def admin_add_promotion():
             # log_activity("Admin added promotion", user_id=current_user.id, details=f"Title: {form.title.data}")
             return redirect(url_for('admin.admin_promotions'))
         except DatabaseError as e_sql:
-            current_app.logger.error(f"Database error adding promotion: {e_sql}")
-            flash(f'Database error adding promotion: {str(e_sql)}', 'danger')
+            current_app.logger.exception(f"Database error adding promotion: {e_sql}")
+            flash('Could not save to the database. Please try again; the details are in the server log.', 'danger')
         except Exception as e_generic:
-            current_app.logger.error(f"Unexpected error adding promotion: {e_generic}", exc_info=True)
-            flash(f'An unexpected error occurred: {str(e_generic)}', 'danger')
+            current_app.logger.exception(f"Unexpected error adding promotion: {e_generic}")
+            flash('Something went wrong. Please try again; the details are in the server log.', 'danger')
 
     return render_template('admin/add_edit_promotion.html', link_choices=promotion_link_choices(), form=form, title='Add Promotion', action='Add', promotion=None,
                            max_upload_mb=max_upload_mb())
@@ -504,7 +506,7 @@ def admin_edit_promotion(promo_id):
                         try:
                             os.remove(old_image_full_path)
                         except OSError as e_remove:
-                            current_app.logger.error(f"Error deleting old promotion image {old_image_full_path}: {e_remove}")
+                            current_app.logger.exception(f"Error deleting old promotion image {old_image_full_path}: {e_remove}")
                 
                 filename = f"{uuid.uuid4().hex[:8]}_{secure_filename(image_file.filename)}"
                 promotions_folder = current_app.config.get('PROMOTIONS_UPLOAD_FOLDER', os.path.join(current_app.static_folder, 'uploads', 'promotions'))
@@ -514,8 +516,8 @@ def admin_edit_promotion(promo_id):
                     save_clean_image(image_file, save_path)
                     new_image_filename_for_db = f"uploads/promotions/{filename}"
                 except Exception as e_save:
-                    flash(f"Error saving new promotion image: {str(e_save)}", "danger")
-                    current_app.logger.error(f"Error saving new promotion image: {e_save}")
+                    flash('Could not save new promotion image. Please try again; the details are in the server log.', 'danger')
+                    current_app.logger.exception(f"Error saving new promotion image: {e_save}")
             else:
                 flash('Invalid new image file type. Current image retained.', 'warning')
         
@@ -545,11 +547,11 @@ def admin_edit_promotion(promo_id):
             # log_activity("Admin edited promotion", user_id=current_user.id, details=f"Promotion ID: {promo_id}")
             return redirect(url_for('admin.admin_promotions'))
         except DatabaseError as e_sql:
-            current_app.logger.error(f"Database error updating promotion {promo_id}: {e_sql}")
-            flash(f'Database error updating promotion: {str(e_sql)}', 'danger')
+            current_app.logger.exception(f"Database error updating promotion {promo_id}: {e_sql}")
+            flash('Could not save to the database. Please try again; the details are in the server log.', 'danger')
         except Exception as e_generic:
-            current_app.logger.error(f"Unexpected error updating promotion {promo_id}: {e_generic}", exc_info=True)
-            flash(f'An unexpected error occurred: {str(e_generic)}', 'danger')
+            current_app.logger.exception(f"Unexpected error updating promotion {promo_id}: {e_generic}")
+            flash('Something went wrong. Please try again; the details are in the server log.', 'danger')
             
     elif request.method == 'GET': # Populate form for GET request
         form.title.data = promotion_data_dict['title']
@@ -595,14 +597,14 @@ def admin_delete_promotion(promo_id):
                     try:
                         os.remove(image_file_path)
                     except OSError as e:
-                        current_app.logger.error(f"Error deleting promotion image file {image_file_path}: {e}")
-                        flash(f"Could not delete image file: {e}", "warning")
+                        current_app.logger.exception(f"Error deleting promotion image file {image_file_path}: {e}")
+                        flash('Could not delete image file. Please try again; the details are in the server log.', 'warning')
             
             conn.execute("DELETE FROM promotions WHERE id = ?", (promo_id,))
             conn.commit()
         flash('Promotion deleted successfully.', 'success')
         log_activity("Admin deleted promotion", user_id=current_user.id, details=f"Promotion ID: {promo_id}")
     except Exception as e:
-        current_app.logger.error(f"Error deleting promotion {promo_id}: {e}")
-        flash(f'Error deleting promotion: {str(e)}', 'danger')
+        current_app.logger.exception(f"Error deleting promotion {promo_id}: {e}")
+        flash('Could not delete promotion. Please try again; the details are in the server log.', 'danger')
     return redirect(url_for('admin.admin_promotions'))

@@ -91,8 +91,6 @@ def admin_orders():
 
             # Execute select query for orders
             raw_orders = conn.execute(final_select_sql, select_query_full_params).fetchall()
-            # if raw_orders: # DEBUG - Print first fetched order if any
-            #     print(f"First raw_order content: {dict(raw_orders[0])}")
 
             for row in raw_orders:
                 order_dict = dict(row)
@@ -100,9 +98,7 @@ def admin_orders():
                     try:
                         order_dict['order_date'] = datetime.strptime(order_dict['order_date'], '%Y-%m-%d %H:%M:%S')
                     except ValueError:
-                        log_msg = f"Could not parse order_date string: {order_dict['order_date']} for order ID: {order_dict['id']}"
-                        if hasattr(current_app, 'logger'): current_app.logger.warning(log_msg)
-                        else: print(f"WARNING: {log_msg}")
+                        current_app.logger.warning(f"Could not read order_date {order_dict['order_date']!r} of order {order_dict['id']}")
                 orders.append(order_dict)
             
             total_pages = (total_orders_count + per_page - 1) // per_page if total_orders_count > 0 else 0
@@ -117,9 +113,7 @@ def admin_orders():
                 "SELECT COUNT(*) FROM orders WHERE payment_status IN ('refund_due', 'partly_refunded') AND refund_due > 0").fetchone()[0]
 
     except DatabaseError as e:
-        error_msg = f"Database error in admin_orders: {e}"
-        if hasattr(current_app, 'logger'): current_app.logger.error(error_msg)
-        else: print(f"ERROR: {error_msg}")
+        current_app.logger.exception(f"Database error in admin_orders: {e}")
         flash("A database error occurred while retrieving orders.", "danger")
         # Fallback to empty lists so template doesn't break
         orders = []
@@ -127,9 +121,7 @@ def admin_orders():
         total_pages = 0
         # distinct_statuses will have 'All'
     except Exception as e: # Catch any other unexpected errors
-        error_msg = f"An unexpected error occurred in admin_orders: {e}"
-        if hasattr(current_app, 'logger'): current_app.logger.error(error_msg, exc_info=True) # Log with traceback
-        else: print(f"ERROR: {error_msg}")
+        current_app.logger.exception(f"An unexpected error occurred in admin_orders: {e}")
         flash("An unexpected error occurred. Please try again.", "danger")
         orders = []
         total_orders_count = 0
@@ -169,7 +161,6 @@ def admin_order_details(order_id):
             flash('Order not found.', 'danger')
             return redirect(url_for('admin.admin_orders'))
 
-        # ---- START MODIFICATION ----
         order = dict(raw_order) # Convert the row to a mutable dictionary
         if order.get('order_date') and isinstance(order['order_date'], str):
             try:
@@ -180,7 +171,6 @@ def admin_order_details(order_id):
                 current_app.logger.warning(f"Could not parse order_date string: {order['order_date']} for order ID: {order['id']}")
                 # Optionally, set to None so the template logic `if order.order_date` still works
                 # order['order_date'] = None # Or keep as string
-        # ---- END MODIFICATION ----
 
         history = conn.execute(
             'SELECT status, note, created_at FROM order_status_history WHERE order_id = ? ORDER BY created_at, id',

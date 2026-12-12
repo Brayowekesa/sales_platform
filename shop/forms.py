@@ -26,6 +26,16 @@ class LoginForm(FlaskForm):
     submit = SubmitField('Login')
 
 
+class LoginCodeRequestForm(FlaskForm):
+    login_identifier = StringField('Username or email', validators=[DataRequired(), Length(max=120)])
+    submit = SubmitField('Email me a code')
+
+
+class LoginCodeForm(FlaskForm):
+    code = StringField('Code', validators=[DataRequired(), Length(min=6, max=6)])
+    submit = SubmitField('Log in')
+
+
 class RequestResetForm(FlaskForm):
     email = StringField('Email', validators=[DataRequired(), Email()])
     submit = SubmitField('Request Password Reset')

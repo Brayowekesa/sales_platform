@@ -111,7 +111,7 @@ def send_whatsapp(phone, text):
         r.raise_for_status()
         return True
     except Exception as e:
-        current_app.logger.error(f'WhatsApp alert to {phone} failed: {e}')
+        current_app.logger.exception(f'WhatsApp alert to {phone} failed: {e}')
         return False
 
 
@@ -137,7 +137,7 @@ def deliver(subject, text, settings=None, force=False, wait=False):
                                       sender=current_app.config['MAIL_DEFAULT_SENDER']))
                     result['email'] = 1
                 except Exception as e:
-                    current_app.logger.error(f'Alert email failed: {e}')
+                    current_app.logger.exception(f'Alert email failed: {e}')
 
     if force or wait:
         run()                                   # test button / command line: send now and report what went out
@@ -224,7 +224,7 @@ def order_event(order_id, event):
                            f"{SITE_NAME}: now sold out: {', '.join(sold_out)} (order #{order_id}). Restock: "
                            + public_url('admin.admin_products'), settings)
     except Exception as e:
-        current_app.logger.error(f'Order alert for #{order_id} failed: {e}', exc_info=True)
+        current_app.logger.exception(f'Order alert for #{order_id} failed: {e}')
     return None
 
 
@@ -239,7 +239,7 @@ def payment_problem(order_id, what):
         return deliver(f'Payment needs checking: order #{order_id} - {SITE_NAME}',
                        f'{SITE_NAME}: order #{order_id}: {what}. Check it: {link}', settings)
     except Exception as e:
-        current_app.logger.error(f'Payment alert for #{order_id} failed: {e}', exc_info=True)
+        current_app.logger.exception(f'Payment alert for #{order_id} failed: {e}')
     return None
 
 

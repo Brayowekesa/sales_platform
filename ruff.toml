@@ -1,0 +1,12 @@
+# Code rules checked in CI next to pyflakes (see .github/workflows/checks.yml).
+#   T20: no print() in app code - use current_app.logger so messages reach the server log.
+#   BLE: no bare "except Exception" that swallows the error - log it with logger.exception,
+#        catch the specific error, or mark a deliberate catch-all with "# noqa: BLE001 - why".
+target-version = "py312"
+
+[lint]
+select = ["T20", "BLE"]
+
+[lint.per-file-ignores]
+"tests/**" = ["T20", "BLE"]
+"shop/cli.py" = ["T20"]

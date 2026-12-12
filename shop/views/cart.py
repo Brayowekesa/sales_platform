@@ -195,7 +195,7 @@ def add_to_cart(product_id):
         return jsonify({'success': False, 'message': 'Error adding item. Product may not exist or conflict.'}), 400
     except Exception as e:
         log_activity("Add to cart failed", user_id=current_user_id(), details=f"Product ID: {product_id}, Error: {str(e)}")
-        current_app.logger.error(f"Error adding to cart: {e}")
+        current_app.logger.exception(f"Error adding to cart: {e}")
         return jsonify({'success': False, 'message': 'Sorry, something went wrong. Please try again.'}), 500
 
 
@@ -212,6 +212,7 @@ def remove_from_cart(line_id):
         flash('Item removed from cart.', 'success')
         log_activity("Removed from cart", user_id=current_user.id, details=f"Cart line: {line_id}")
     except Exception as e:
+        current_app.logger.exception('Request failed')
         flash('Sorry, that item could not be removed. Please try again.', 'danger')
         log_activity("Remove from cart failed", user_id=current_user.id, details=f"Cart line: {line_id}, Error: {str(e)}")
     return redirect(url_for('cart.view_cart'))
@@ -253,6 +254,7 @@ def update_cart_item(line_id):
         except ValueError:
             flash('Invalid quantity.', 'danger')
         except Exception as e:
+            current_app.logger.exception('Request failed')
             flash('Sorry, your cart could not be updated. Please try again.', 'danger')
             log_activity("Cart update failed", user_id=current_user_id(), details=f"Cart line: {line_id}, Error: {str(e)}")
     else:
@@ -273,13 +275,14 @@ def empty_cart():
         flash('Cart emptied successfully.', 'success')
         log_activity("Cart emptied", user_id=current_user.id)
     except Exception as e:
+        current_app.logger.exception('Request failed')
         flash('Sorry, your cart could not be emptied. Please try again.', 'danger')
         log_activity("Cart empty failed", user_id=current_user.id, details=str(e))
     return redirect(url_for('cart.view_cart'))
 
 
 @bp.route('/cart/count', methods=['GET']) # Primarily for AJAX
-def cart_count_api(): # Renamed from original to avoid conflict if you had a template variable named cart_count
+def cart_count_api():
     if not current_user.is_authenticated:
         return jsonify({'count': guest_cart.count()})
     with get_db_connection() as conn:
@@ -340,6 +343,7 @@ def add_to_wishlist(product_id):
     except IntegrityError:
         flash('Item is already in your wishlist.', 'info')
     except Exception as e:
+        current_app.logger.exception('Request failed')
         flash('Sorry, that item could not be added to your wishlist.', 'danger')
         log_activity("Add to wishlist failed", user_id=current_user.id, details=f"Product ID: {product_id}, Error: {str(e)}")
     return redirect(same_site_referrer() or url_for('cart.view_wishlist'))
@@ -355,6 +359,7 @@ def remove_from_wishlist(product_id):
         flash('Item removed from wishlist.', 'success')
         log_activity("Removed from wishlist", user_id=current_user.id, details=f"Product ID: {product_id}")
     except Exception as e:
+        current_app.logger.exception('Request failed')
         flash('Sorry, that item could not be removed from your wishlist.', 'danger')
         log_activity("Remove from wishlist failed", user_id=current_user.id, details=f"Product ID: {product_id}, Error: {str(e)}")
     return redirect(same_site_referrer() or url_for('cart.view_wishlist'))

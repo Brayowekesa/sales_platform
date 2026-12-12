@@ -276,7 +276,6 @@ def admin_activity_logs():
             LIMIT ? OFFSET ?
         ''', (*params, per_page, offset)).fetchall()
 
-        # ---- START MODIFICATION ----
         logs = []
         for row in raw_logs:
             log_dict = dict(row) # Convert the row to a mutable dictionary
@@ -289,7 +288,6 @@ def admin_activity_logs():
                     current_app.logger.warning(f"Could not parse timestamp string: {log_dict['timestamp']} for log ID: {log_dict['id']}")
                     # log_dict['timestamp'] = None # Or keep as string
             logs.append(log_dict)
-        # ---- END MODIFICATION ----
 
         total_pages = (total_logs_count + per_page - 1) // per_page if total_logs_count > 0 else 0
         pagination_query_params = {'kind': kind} if kind else {}
