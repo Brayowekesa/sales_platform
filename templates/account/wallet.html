@@ -1,0 +1,58 @@
+{% extends "layout.html" %}
+{% block title %}My wallet - {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="container page-shell" style="max-width: 760px;">
+    <div class="page-head"><h1 class="page-heading">My wallet</h1></div>
+
+    <div class="info-card invite-hero">
+        <div class="invite-gift" aria-hidden="true"><i class="fas fa-wallet"></i></div>
+        <p class="text-muted mb-1">In your wallet</p>
+        <h2 class="mb-2" id="wallet-balance" style="font-size: 2.25rem; font-weight: 800;">{{ balance|money }}</h2>
+        <p class="text-muted mb-0">1 coin = KSh 1. Your money stays here until you choose to spend it: tick <strong>Pay from my wallet</strong> at checkout. It never expires.</p>
+    </div>
+
+    <div class="info-card">
+        <h2 class="h6 mb-2">Add money</h2>
+        {% if limit %}
+        <ol class="small text-muted mb-2 pl-3">
+            <li>Send the money to our M-Pesa{% if till %} (Buy Goods till <strong>{{ till }}</strong>){% endif %}.</li>
+            <li>Send us the M-Pesa message{% if shop.whatsapp_link %} on WhatsApp{% elif shop.phone %} by SMS to {{ shop.phone }}{% endif %}, with your account name <strong>{{ current_user.username }}</strong>.</li>
+            <li>We add it to your wallet, usually within working hours{% if shop.hours %} ({{ shop.hours }}){% endif %}.</li>
+        </ol>
+        {% if shop.whatsapp_link %}
+        {% set msg = 'Hi, please add my M-Pesa payment to my wallet. Account: ' ~ current_user.username ~ '. M-Pesa message: ' %}
+        <a class="btn btn-whatsapp btn-sm" href="{{ shop.whatsapp_link }}?text={{ msg|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> Send the M-Pesa message</a>
+        {% endif %}
+        <p class="small text-muted mt-2 mb-0">A wallet can hold up to {{ limit|money }}.</p>
+        {% else %}
+        <p class="small text-muted mb-0">Adding money to wallets is paused right now. You can still spend what you have, or ask for it back.</p>
+        {% endif %}
+    </div>
+
+    <div class="info-card">
+        <h2 class="h6 mb-2">Want your money back?</h2>
+        <p class="small text-muted mb-2">You can ask for any unspent money back at any time. We send it to your M-Pesa.</p>
+        {% if shop.whatsapp_link and balance > 0 %}
+        {% set back = 'Hi, please send back the money in my wallet to my M-Pesa. Account: ' ~ current_user.username ~ '. Amount: ' %}
+        <a class="btn btn-outline-secondary btn-sm" href="{{ shop.whatsapp_link }}?text={{ back|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> Ask for it back</a>
+        {% elif shop.phone %}
+        <p class="small mb-0">Call or SMS us on <strong>{{ shop.phone }}</strong>.</p>
+        {% else %}
+        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('pages.page_contact') }}">Contact us</a>
+        {% endif %}
+    </div>
+
+    <div class="info-card">
+        <h2 class="h6 mb-2">History</h2>
+        {% if history %}
+        <ul class="list-unstyled credit-history mb-0">
+            {% for h in history %}
+            <li><span>{{ h.note or h.label }}<small class="d-block text-muted">{{ h.created_at|localtime('%d %b %Y') }}{% if h.order_id %} · <a href="{{ url_for('orders.order_details', order_id=h.order_id) }}">order #{{ h.order_id }}</a>{% endif %}</small></span><strong class="{{ 'text-success' if h.amount > 0 else 'text-muted' }}">{{ '+' if h.amount > 0 else '-' }} {{ h.amount|abs|money }}</strong></li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="small text-muted mb-0">Nothing yet. Money you add, spend or get back shows here.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

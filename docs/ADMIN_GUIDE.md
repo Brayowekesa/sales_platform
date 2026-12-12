@@ -25,6 +25,7 @@ Contents:
 14. [Two-step login for admins](#14-two-step-login-for-admins)
 15. [Pamoja deals (buy together)](#15-pamoja-deals-buy-together)
 16. [Bulk upload and exports](#16-bulk-upload-and-exports)
+17. [Wallets (customers keep money with the shop)](#17-wallets-customers-keep-money-with-the-shop)
 
 ---
 
@@ -577,3 +578,56 @@ The files are safe to open: text that starts like a spreadsheet formula (`=`, `+
 plain text, so a customer can't put a formula into your Excel. (In the CSV such text starts with an
 apostrophe, e.g. `'+254...`.) The files contain customer phone numbers and addresses - keep them private
 and delete them when you are done.
+
+---
+
+## 17. Wallets (customers keep money with the shop)
+
+A customer can send money to the shop and keep it there as coins (1 coin = KSh 1) until they want to
+spend it. Their balance is under **My wallet** in their account menu. Staff see every wallet under
+**Admin > Wallets**.
+
+### Adding a top-up (until online M-Pesa top-ups are live)
+
+1. The customer sends money to the shop's M-Pesa and sends you the M-Pesa message (the wallet page has a
+   WhatsApp button for this).
+2. Check the money really arrived on the shop's M-Pesa.
+3. Open **Wallets**, find the customer (name, email or phone), and under **Record a top-up** enter the
+   amount and the M-Pesa code. For cash at the shop, write `CASH-` and your receipt number.
+
+Each M-Pesa code can only be added once, so the same payment can't be added twice by two staff. A
+top-up that would take a wallet above the limit in **Shop settings > Wallet** (default KSh 50,000) is
+refused. Setting the limit to 0 stops new top-ups; customers can still spend or get back what they have.
+
+### Spending
+
+At checkout the customer ticks **Pay from my wallet**. It is never ticked for them, so the money stays
+until they choose. The wallet pays what's left after any promo code and invite credit, delivery included:
+
+- **Wallet covers everything:** the order is **Paid** straight away (payment shows as *Wallet*). Pack it
+  like an M-Pesa order.
+- **Wallet covers part:** the rest is paid by cash on delivery or M-Pesa as usual. The order page shows
+  *Paid from wallet* and the total you collect is only what's left.
+
+### Money going back into the wallet (automatic)
+
+- An order is cancelled (by the customer or staff) or its M-Pesa payment fails: the wallet part goes back.
+  Customers can cancel an order paid fully from the wallet themselves until it is sent.
+- Staff reopen a cancelled order: the wallet pays again. If the customer has spent the money meanwhile,
+  the order can't be reopened; ask them to order again.
+- A Pamoja deal ends cheaper: on a wallet-paid order the difference goes back into the wallet.
+- A return is refunded: on the return page choose **Put it in their wallet** instead of M-Pesa.
+
+### Paying money back and fixing mistakes
+
+Customers can ask for their unspent money back at any time. Send it to their M-Pesa first, then on their
+wallet page use **Pay money back** with the M-Pesa code of what you sent. **Correct a mistake** adds or
+takes off an amount with a note the customer can see (it can't take a wallet below 0). Every step is kept
+in the wallet history and the activity log, nothing is ever edited or deleted, and a member with wallet
+history can't be deleted.
+
+### Sales numbers
+
+A top-up is the customer's money held by the shop, not a sale. Wallet money counts as a sale on the order
+it pays for, in the dashboard and in **Sales over time**. Before the wallet grows big, check with your
+bank or accountant about holding customer money in Kenya.

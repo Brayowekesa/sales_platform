@@ -147,6 +147,20 @@ def invite():
                            min_order=referrals.min_order(), title='Invite friends')
 
 
+@bp.route('/account/wallet')
+@login_required
+def wallet_page():
+    """The customer's wallet: their balance (1 coin = KSh 1), how to top up or get it back, and the history."""
+    from shop import wallet
+    from shop.helpers import get_shop_settings
+    with get_db_connection() as conn:
+        balance = wallet.balance(conn, current_user.id)
+        history = wallet.history(conn, current_user.id)
+    return render_template('account/wallet.html', balance=balance, history=history, limit=wallet.max_balance(),
+                           shop=get_shop_settings(), till=current_app.config.get('MPESA_TILL_NUMBER') or '',
+                           title='My wallet')
+
+
 @bp.route('/account/two-step/setup', methods=['GET', 'POST'])
 @login_required
 def setup():

@@ -83,6 +83,7 @@
         <div><dt>{{ 'Pickup' if pickup else 'Delivery' }}{% if order.delivery_zone and not pickup %} ({{ order.delivery_zone }}){% endif %}</dt><dd>{{ 'Free' if not order.delivery_fee else order.delivery_fee|money }}</dd></div>
         {% if order.discount %}<div class="summary-discount"><dt>Promo code{% if order.promo_code %} {{ order.promo_code }}{% endif %}</dt><dd>- {{ order.discount|money }}</dd></div>{% endif %}
         {% if order.credit_used %}<div class="summary-discount"><dt>Credit used</dt><dd>- {{ order.credit_used|money }}</dd></div>{% endif %}
+        {% if order.wallet_used %}<div class="summary-discount"><dt>Paid from wallet</dt><dd>- {{ order.wallet_used|money }}</dd></div>{% endif %}
         <div class="grand"><dt>{{ 'Total paid' if order.is_paid else ('Total to pay' if order.status not in ['Cancelled', 'Refunded', 'Payment Failed'] else 'Total') }}</dt><dd>{{ order.total_amount|money }}</dd></div>
     </dl>
 

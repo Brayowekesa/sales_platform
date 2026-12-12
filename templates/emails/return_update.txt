@@ -6,7 +6,7 @@ Hi {{ r.contact_name or r.username }},
 {% if r.staff_note %}
 Note from us: {{ r.staff_note }}
 {% endif %}{% if r.status == 'refunded' %}
-Refund: {{ r.refund_amount|money }}{% if r.refund_ref %} (M-Pesa {{ r.refund_ref }}){% endif %}
+Refund: {{ r.refund_amount|money }}{% if r.refund_ref == 'WALLET' %} (into your wallet){% elif r.refund_ref %} (M-Pesa {{ r.refund_ref }}){% endif %}
 {% endif %}
 Return for order #{{ r.order_id }} - {{ r.reason_label }}, you asked for: {{ r.wants_label|lower }}
 {% for i in r['items'] %}- {{ i.name }}{% if i.variant_label %} ({{ i.variant_label }}){% endif %} x {{ i.quantity }}

@@ -100,7 +100,7 @@ def requests_for_order(conn, order_id):
 
 
 def full(conn, return_id):
-    r = conn.execute('''SELECT r.*, o.contact_name, o.contact_phone, o.total_amount AS order_total, o.payment_method,
+    r = conn.execute('''SELECT r.*, o.contact_name, o.contact_phone, o.total_amount + COALESCE(o.wallet_used, 0) AS order_total, o.payment_method,
                                u.username, u.email
                         FROM return_requests r JOIN orders o ON o.id = r.order_id JOIN users u ON u.id = r.user_id
                         WHERE r.id = ?''', (return_id,)).fetchone()
@@ -138,8 +138,12 @@ def create(conn, order, user_id, picked, reason, wants, details):
     return rid
 
 
-def change_status(conn, return_id, new, note=None, refund_amount=None, refund_ref=None, restock=False):
-    """Staff move a return on. Returns an error message, or None when done."""
+WALLET_REF = 'WALLET'      # refund_ref of a refund put into the customer's wallet instead of sent by M-Pesa
+
+
+def change_status(conn, return_id, new, note=None, refund_amount=None, refund_ref=None, restock=False, to_wallet=False):
+    """Staff move a return on. Returns an error message, or None when done.
+    to_wallet: the refund goes into the customer's wallet (right away) instead of to their M-Pesa."""
     r = full(conn, return_id)
     if not r:
         return 'Return not found.'
@@ -155,6 +159,8 @@ def change_status(conn, return_id, new, note=None, refund_amount=None, refund_re
             return 'Enter the amount refunded.'
         if refund_amount > (r['order_total'] or 0):
             return f"The refund can't be more than the order total ({r['order_total']:,.0f})."
+        if to_wallet:
+            refund_ref = WALLET_REF
         fields += ['refund_amount = ?', 'refund_ref = ?']; values += [refund_amount, refund_ref or None]
     # only one update wins if two staff press at once
     cur = conn.execute(f"UPDATE return_requests SET {', '.join(fields)} WHERE id = ? AND status = ?",
@@ -166,9 +172,13 @@ def change_status(conn, return_id, new, note=None, refund_amount=None, refund_re
         for i in r['items']:
             put_back_stock(conn, i['product_id'], i['variant_id'], i['quantity'])
         conn.execute('UPDATE return_requests SET restocked = 1 WHERE id = ?', (return_id,))
+    if new == 'refunded' and to_wallet:
+        from shop import wallet
+        wallet.refund_return(conn, r['user_id'], r['order_id'], return_id, refund_amount)
     event_note = note
     if new == 'refunded':
-        event_note = f"KSh {refund_amount:,.0f}" + (f' (M-Pesa {refund_ref})' if refund_ref else '') + (f' - {note}' if note else '')
+        where = ' (into your wallet)' if to_wallet else (f' (M-Pesa {refund_ref})' if refund_ref else '')
+        event_note = f"KSh {refund_amount:,.0f}" + where + (f' - {note}' if note else '')
     add_event(conn, return_id, new, event_note)
     return None
 

@@ -183,7 +183,7 @@ def close_deal(deal_id, who='system'):
         buyers = buyer_count(conn, deal_id)
         final = price_for(tiers, buyers)
         conn.execute('UPDATE group_deals SET final_price = ?, final_buyers = ? WHERE id = ?', (final, buyers, deal_id))
-        items = conn.execute(f'''SELECT oi.id, oi.order_id, oi.quantity, oi.price, o.payment_method, o.status
+        items = conn.execute(f'''SELECT oi.id, oi.order_id, oi.quantity, oi.price, o.payment_method, o.status, o.user_id
                                  FROM order_items oi JOIN orders o ON o.id = oi.order_id
                                  WHERE oi.deal_id = ? AND o.status NOT IN ({', '.join('?' for _ in NOT_COUNTED)})''',
                              (deal_id, *NOT_COUNTED)).fetchall()
@@ -191,14 +191,24 @@ def close_deal(deal_id, who='system'):
             saving = round((it['price'] - final) * it['quantity'], 2)
             if saving > 0:
                 conn.execute('UPDATE order_items SET price = ? WHERE id = ?', (final, it['id']))
-                conn.execute('UPDATE orders SET subtotal = subtotal - ?, total_amount = total_amount - ? WHERE id = ?',
-                             (saving, saving, it['order_id']))
-                paid_online = it['payment_method'] == 'Lipa na M-Pesa'
+                # The saving comes off what's still to pay (cash/M-Pesa) first; any part of it that was paid from
+                # the wallet goes straight back into the wallet, so the order total never goes below 0.
+                now = conn.execute('SELECT total_amount, wallet_used FROM orders WHERE id = ?', (it['order_id'],)).fetchone()
+                off_total = round(min(saving, max(0, float(now[0] or 0))), 2)
+                to_wallet = round(min(saving - off_total, max(0, float(now[1] or 0))), 2)
+                conn.execute('''UPDATE orders SET subtotal = subtotal - ?, total_amount = total_amount - ?,
+                                wallet_used = COALESCE(wallet_used, 0) - ? WHERE id = ?''',
+                             (saving, off_total, to_wallet, it['order_id']))
+                paid_online = it['payment_method'] == 'Lipa na M-Pesa' and off_total > 0
                 if paid_online:
                     conn.execute('UPDATE orders SET deal_refund_due = COALESCE(deal_refund_due, 0) + ? WHERE id = ?',
-                                 (saving, it['order_id']))
+                                 (off_total, it['order_id']))
+                if to_wallet > 0:
+                    from shop import wallet
+                    wallet.deal_saving(conn, it['user_id'], it['order_id'], to_wallet)
                 note = (f"Pamoja deal ended with {buyers} buyers: your price dropped to KSh {final:,.0f} each "
-                        f"(KSh {saving:,.0f} less)." + (" We'll send the difference back to your M-Pesa." if paid_online else ''))
+                        f"(KSh {saving:,.0f} less)." + (" We'll send the difference back to your M-Pesa." if paid_online else '')
+                        + (f" KSh {to_wallet:,.0f} is back in your wallet." if to_wallet > 0 else ''))
             else:
                 note = f"Pamoja deal ended with {buyers} buyers at KSh {final:,.0f} each. Your order will now be sent."
             record_order_status(conn, it['order_id'], 'Deal ended', note)

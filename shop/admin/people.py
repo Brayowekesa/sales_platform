@@ -159,6 +159,10 @@ def admin_delete_member(user_id):
             if has_orders:
                 flash('This member has orders and cannot be deleted. Remove their admin rights or reset their password instead.', 'warning')
                 return redirect(url_for('admin.admin_members'))
+            # Wallet history is money the shop held for them: it is kept, so the member stays too
+            if conn.execute("SELECT 1 FROM wallet_entries WHERE user_id = ? LIMIT 1", (user_id,)).fetchone():
+                flash('This member has wallet history and cannot be deleted. Pay back any balance first; the history is kept.', 'warning')
+                return redirect(url_for('admin.admin_members'))
             # Database schema's ON DELETE constraints should handle related data
             conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
             conn.commit()
