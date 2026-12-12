@@ -96,12 +96,17 @@ def run_checks():
 
     # --- payments
     from shop.payments import mpesa_enabled
-    if mpesa_enabled():
-        if str(c.get('MPESA_BUSINESS_SHORT_CODE')) == '174379' or 'sandbox' in str(c.get('MPESA_ENV', '')).lower():
-            out.append(_check('fail', 'M-Pesa is on with the Safaricom TEST till (174379)',
-                              'Customers would "pay" but no money arrives. Use your live till details, or MPESA_ENABLED=0.'))
+    mpesa_env = str(c.get('MPESA_ENV') or 'sandbox').strip().lower()
+    if mpesa_env not in ('sandbox', 'production'):
+        out.append(_check('fail', f'MPESA_ENV is "{mpesa_env}"', "Set MPESA_ENV=sandbox (testing) or MPESA_ENV=production (real money)."))
+    elif mpesa_enabled():
+        if mpesa_env != 'production' or str(c.get('MPESA_BUSINESS_SHORT_CODE')) == '174379':
+            out.append(_check('fail', 'M-Pesa is on in TEST mode (MPESA_ENV=sandbox or the test shortcode 174379)',
+                              'Customers would "pay" but no money arrives. When Safaricom approves your paybill/till and '
+                              'Daraja Go Live: MPESA_ENV=production with your live keys, shortcode and passkey. '
+                              'Until then set MPESA_ENABLED=0.'))
         else:
-            out.append(_check('ok', 'M-Pesa online payment is on'))
+            out.append(_check('ok', 'M-Pesa online payment is on (live)'))
     else:
         out.append(_check('warn', 'M-Pesa online payment is off',
                           'Customers can only pay on delivery or pickup. Fine until your till is ready.'))

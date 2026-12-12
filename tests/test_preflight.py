@@ -46,7 +46,7 @@ def test_fresh_install_is_not_ready(app):
     assert 'FLASK_SECRET_KEY' in titles and 'HTTPS' in titles and 'PUBLIC_URL' in titles
     assert 'easy-to-guess password: admin' in titles                  # the test admin uses "adminpass"
     assert 'two-step login' in titles and 'contact details' in titles and 'Backups' in titles
-    assert 'M-Pesa is on with the Safaricom TEST till' in titles     # tests use the 174379 sandbox till
+    assert 'M-Pesa is on in TEST mode' in titles     # tests use the 174379 sandbox till
 
 
 def test_ready_shop_has_nothing_to_fix(live_ready):
@@ -89,3 +89,13 @@ def test_cli_exit_code(app, live_ready, monkeypatch):
     monkeypatch.setenv('FLASK_DEBUG', '1')          # the flask command takes debug mode from here
     r = app.test_cli_runner().invoke(args=['preflight'])
     assert r.exit_code == 1 and 'Debug mode is on' in r.output
+
+
+def test_mpesa_live_settings(live_ready):
+    live_ready.config.update(MPESA_ENABLED=True, MPESA_ENV='production', MPESA_BUSINESS_SHORT_CODE='600123')
+    with live_ready.app_context():
+        assert by_title(run_checks(), 'M-Pesa online payment is on (live)')[0]['level'] == 'ok'
+        live_ready.config['MPESA_ENV'] = 'sandbox'
+        assert by_title(run_checks(), 'TEST mode')[0]['level'] == 'fail'
+        live_ready.config['MPESA_ENV'] = 'prod'
+        assert by_title(run_checks(), 'MPESA_ENV is "prod"')[0]['level'] == 'fail'
