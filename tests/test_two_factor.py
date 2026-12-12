@@ -37,11 +37,11 @@ def test_setup_then_login_needs_code(app, login, db):
 
     c, r = password_step(app, next_url='/wishlist')
     assert r.headers['Location'].endswith('/login/code')
-    assert '/login' in c.get('/cart').headers['Location']                    # not logged in yet
+    assert '/login' in c.get('/wishlist').headers['Location']                    # not logged in yet
     code = next_code(secret)
     r = c.post('/login/code', data={'code': code})
     assert r.headers['Location'].endswith('/wishlist')                        # back to where they were going
-    assert c.get('/cart').status_code == 200
+    assert c.get('/wishlist').status_code == 200
     # the same code can't be used again (e.g. by someone who saw it over the shoulder)
     c2, _ = password_step(app)
     assert b'not right' in c2.post('/login/code', data={'code': code}).data   # the exact same code again
@@ -54,14 +54,14 @@ def test_wrong_codes_lock_out(app, login):
         assert b'not right' in c.post('/login/code', data={'code': '000000'}).data
     r = c.post('/login/code', data={'code': pyotp.TOTP(secret).now()}, follow_redirects=True)
     assert b'Too many wrong codes' in r.data                                  # even the right code is refused now
-    assert '/login' in c.get('/cart').headers['Location']
+    assert '/login' in c.get('/wishlist').headers['Location']
 
 
 def test_recovery_code_works_once(app, login):
     _, codes = turn_on_2fa(login('jane', 'janepass'))
     c, _ = password_step(app)
     assert c.post('/login/code', data={'code': codes[0].upper()}).status_code == 302   # case/dashes don't matter
-    assert c.get('/cart').status_code == 200
+    assert c.get('/wishlist').status_code == 200
     c2, _ = password_step(app)
     assert b'not right' in c2.post('/login/code', data={'code': codes[0]}).data
     assert b'Recovery codes left: <strong>7</strong>' in c.get('/account/security').data

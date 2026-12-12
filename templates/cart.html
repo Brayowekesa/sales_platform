@@ -80,6 +80,7 @@
                     <div class="summary-total"><dt>Total</dt><dd>{{ total_price|money }}</dd></div>
                 </dl>
                 <a href="{{ url_for('orders.checkout') }}" class="btn btn-cart btn-block btn-lg mt-3" id="cart-checkout"><i class="fas fa-lock mr-1" aria-hidden="true"></i> Proceed to checkout</a>
+                {% if guest %}<p class="small text-muted mt-2 mb-0 text-center">Next you'll log in or create an account. Your cart comes with you.</p>{% endif %}
                 <ul class="summary-perks">
                     <li><i class="fas fa-mobile-alt" aria-hidden="true"></i> Pay with M-Pesa or cash on delivery</li>
                     <li><i class="fas fa-key" aria-hidden="true"></i> Delivery confirmed with your PIN</li>

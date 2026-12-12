@@ -5,7 +5,7 @@ import pyotp
 
 
 def logged_in(client):
-    return client.get('/cart').status_code == 200
+    return client.get('/wishlist').status_code == 200   # a page only for logged-in customers
 
 
 def test_password_reset_logs_out_everywhere(app, login, db):

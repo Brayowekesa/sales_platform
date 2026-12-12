@@ -55,7 +55,7 @@ def test_new_recovery_codes_need_the_password(app, login, db):
 def test_log_out_of_all_devices(app, login):
     phone, laptop = login('jane', 'janepass'), login('jane', 'janepass')
     phone.post('/account/logout-everywhere')
-    assert phone.get('/cart').status_code == 302 and laptop.get('/cart').status_code == 302
+    assert phone.get('/wishlist').status_code == 302 and laptop.get('/wishlist').status_code == 302
 
 
 def test_huge_page_numbers_do_not_crash(app):
