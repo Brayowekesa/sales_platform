@@ -6,8 +6,9 @@ from flask import flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from shop.admin import bp
+from shop.jobs import close_deals_from_web
 from shop.db import get_db_connection
-from shop.deals import TierError, close_deal, close_due_deals, deal_info, default_end, parse_tiers, tiers_text, utc_now_str
+from shop.deals import TierError, close_deal, deal_info, default_end, parse_tiers, tiers_text, utc_now_str
 from shop.helpers import SHOP_TZ, to_local
 from shop.security import admin_required, log_activity
 
@@ -25,7 +26,7 @@ def _local_input_to_utc(value):
 @login_required
 @admin_required
 def admin_deals():
-    close_due_deals()
+    close_deals_from_web()
     form = {'product_id': '', 'title': '', 'tiers': '', 'max_per_buyer': '3',
             'ends_at': to_local(default_end().strftime('%Y-%m-%d %H:%M:%S')).strftime('%Y-%m-%dT%H:%M')}
     errors = []

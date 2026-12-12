@@ -184,6 +184,38 @@ def lipa_na_mpesa_stk_push(amount, phone_number, order_id_ref):
 
 
 PIN_MAX_ATTEMPTS = 5          # per order, per 15 minutes
+def _mpesa_token_and_password():
+    base_url = mpesa_base_url()
+    auth = requests.get(f'{base_url}/oauth/v1/generate?grant_type=client_credentials',
+                        auth=(current_app.config['MPESA_CONSUMER_KEY'], current_app.config['MPESA_CONSUMER_SECRET']), timeout=(5, 20))
+    auth.raise_for_status()
+    timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
+    password = base64.b64encode((current_app.config['MPESA_BUSINESS_SHORT_CODE'] + current_app.config['MPESA_PASSKEY']
+                                 + timestamp).encode()).decode()
+    return base_url, auth.json()['access_token'], password, timestamp
+
+
+def lipa_na_mpesa_query(checkout_request_id):
+    """Ask Safaricom what happened to a prompt (STK Push Query), for when the callback never came.
+    Returns {'result_code': int, 'result_desc': str}, or None while the customer hasn't answered yet
+    or Safaricom can't be reached (ask again later)."""
+    try:
+        base_url, token, password, timestamp = _mpesa_token_and_password()
+        r = requests.post(f'{base_url}/mpesa/stkpushquery/v1/query', headers={'Authorization': f'Bearer {token}'}, timeout=(5, 20),
+                          json={'BusinessShortCode': current_app.config['MPESA_BUSINESS_SHORT_CODE'], 'Password': password,
+                                'Timestamp': timestamp, 'CheckoutRequestID': checkout_request_id})
+        data = r.json() if r.content else {}
+    except Exception as e:
+        current_app.logger.warning(f'M-Pesa query for {checkout_request_id} failed: {e}')
+        return None
+    if 'ResultCode' not in data:          # e.g. errorCode 500.001.1001 "The transaction is being processed"
+        return None
+    try:
+        return {'result_code': int(data['ResultCode']), 'result_desc': data.get('ResultDesc') or ''}
+    except (TypeError, ValueError):
+        return None
+
+
 PIN_LIFETIME_ATTEMPTS = 10    # per PIN; after that the PIN is locked and staff must confirm with a reason
 
 

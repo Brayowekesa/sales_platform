@@ -15,7 +15,6 @@ import threading
 from datetime import datetime, timedelta, timezone
 
 from flask import current_app, has_request_context, render_template
-from flask_mail import Message
 from itsdangerous import BadSignature, URLSafeSerializer
 
 from shop.db import get_db_connection
@@ -92,7 +91,7 @@ def send_cart_reminders():
 
 
 def _send_due():
-    from shop.notifications import mail_configured, send_sms, sms_enabled
+    from shop.notifications import mail_configured, sms_enabled
     from shop.views.cart import cart_lines
     settings = get_shop_settings()
     hours = reminder_hours(settings)
@@ -137,16 +136,14 @@ def _send_due():
                    + (f" {promo_text}" if promo_text else '') + f" Stop reminders: {stop_url}")
             jobs.append((email, phone, f'You left {what} in your cart', html, text, sms))
     app = current_app._get_current_object()
+    from shop import outbox                      # saved first, then sent and retried (shop/outbox.py)
+    ids = []
     for email, phone, subject, html, text, sms in jobs:
         if email:
-            try:
-                from shop.extensions import mail
-                mail.send(Message(f'{subject} - {site}', recipients=[email], html=html, body=text,
-                                  sender=app.config['MAIL_DEFAULT_SENDER']))
-            except Exception as e:
-                app.logger.error(f'Cart reminder email failed: {e}')
+            ids.append(outbox.queue('email', email, text, subject=f'{subject} - {site}', html=html, send_now=False))
         if phone:
-            send_sms(phone, sms)
+            ids.append(outbox.queue('sms', phone, sms, send_now=False))
+    outbox.send_soon(ids)
     if jobs:
         app.logger.info(f'Cart reminders sent: {len(jobs)}')
     return len(jobs)
@@ -155,6 +152,9 @@ def _send_due():
 def maybe_send_in_background():
     """Called from busy pages: runs the reminders at most every RUN_EVERY_MINUTES, without slowing the page."""
     from shop.security import rate_limited, record_rate_event
+    from shop.jobs import web_runs_jobs
+    if not web_runs_jobs():
+        return                                  # the jobs runner sends them
     try:
         if rate_limited('cart_reminder_run', 'all', 1, RUN_EVERY_MINUTES):
             return

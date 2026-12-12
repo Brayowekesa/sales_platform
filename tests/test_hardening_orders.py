@@ -83,6 +83,7 @@ def test_rider_link_stops_working_after_a_new_pin(app, login, db, order):
 
 def test_gift_message_rules_and_daily_limit(login, db, monkeypatch):
     sent = []
+    monkeypatch.setenv('AT_USERNAME', 'sandbox'); monkeypatch.setenv('AT_API_KEY', 'test')   # as if SMS were set up
     monkeypatch.setattr(notifications, 'send_sms', lambda p, t: sent.append((p, t)) or True)
     jane = login('jane', 'janepass')
     base = {'contact_name': 'Jane', 'contact_phone': '0712345678', 'delivery_zone': zone_id(db, 'Nairobi CBD'),
@@ -102,6 +103,7 @@ def test_gift_message_rules_and_daily_limit(login, db, monkeypatch):
 
 def test_gift_sms_uses_a_clean_first_name(login, db, monkeypatch):
     sent = []
+    monkeypatch.setenv('AT_USERNAME', 'sandbox'); monkeypatch.setenv('AT_API_KEY', 'test')   # as if SMS were set up
     monkeypatch.setattr(notifications, 'send_sms', lambda p, t: sent.append((p, t)) or True)
     jane = login('jane', 'janepass')
     jane.post('/cart/add/3', data={'quantity': 1})

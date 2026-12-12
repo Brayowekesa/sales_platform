@@ -74,6 +74,9 @@ def settle(conn, order_id, checkout_request_id, result_code, result_desc, amount
 
     # Money came in
     if pay['status'] in MONEY_IN:
+        receipt = (receipt or '').strip().upper()[:30] or None
+        if receipt and not pay['mpesa_receipt']:  # settled by asking Safaricom (no receipt): the callback brings it
+            conn.execute('UPDATE payments SET mpesa_receipt = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', (receipt, pay['id']))
         return 'repeat'
     amount = money(amount)
     receipt = (receipt or '').strip().upper()[:30] or None

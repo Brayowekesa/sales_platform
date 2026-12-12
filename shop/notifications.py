@@ -1,7 +1,6 @@
 """Emails and SMS to customers."""
 import os
 import re
-import threading
 import requests
 from flask import current_app, render_template
 from flask_mail import Message
@@ -129,7 +128,7 @@ PICKUP_OVERRIDES = {
 
 
 def notify_order_event(order_id, event):
-    """Email (and SMS, if enabled) the customer about their order. Runs in the background."""
+    """Email (and SMS, if enabled) the customer about their order, through the outbox."""
     try:
         with get_db_connection() as conn:
             order = conn.execute('''SELECT o.*, u.email, u.username FROM orders o JOIN users u ON u.id = o.user_id
@@ -191,21 +190,13 @@ def notify_order_event(order_id, event):
         current_app.logger.error(f"Could not prepare notification for order {order_id}: {e}", exc_info=True)
         return
 
-    app = current_app._get_current_object()   # the thread needs the real app, not the request proxy
-
-    def deliver():
-        with app.app_context():
-            if mail_configured() and order.get('email'):
-                try:
-                    mail.send(Message(f"{headline} - {SITE_NAME}", recipients=[order['email']], body=text, html=html,
-                                      sender=current_app.config['MAIL_DEFAULT_SENDER']))
-                except Exception as e:
-                    current_app.logger.error(f"Order email for #{order_id} failed: {e}")
-            send_sms(buyer_phone, sms_text)
-            if gift_text:
-                send_sms(order.get('contact_phone'), gift_text)
-
-    if current_app.config.get('TESTING'):
-        deliver()   # tests run synchronously
-    else:
-        threading.Thread(target=deliver, daemon=True).start()
+    # Saved first, then sent: a restart or a mail-server hiccup no longer loses the message (see shop/outbox.py)
+    from shop import outbox
+    ids = []
+    if mail_configured() and order.get('email'):
+        ids.append(outbox.queue('email', order['email'], text, subject=f"{headline} - {SITE_NAME}", html=html, send_now=False))
+    if sms_enabled():
+        ids.append(outbox.queue('sms', buyer_phone, sms_text, send_now=False))
+        if gift_text:
+            ids.append(outbox.queue('sms', order.get('contact_phone'), gift_text, send_now=False))
+    outbox.send_soon(ids)

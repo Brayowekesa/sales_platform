@@ -15,6 +15,8 @@ def sms(monkeypatch):
     """Capture text messages instead of sending them."""
     sent = []
     fake = lambda phone, text: sent.append((phone, text)) or True
+    monkeypatch.setenv('AT_USERNAME', 'sandbox')            # as if Africa's Talking were set up
+    monkeypatch.setenv('AT_API_KEY', 'test')
     monkeypatch.setattr(notifications, 'send_sms', fake)
     monkeypatch.setattr(orders_view, 'send_sms', fake)
     monkeypatch.setattr(orders_view, 'sms_enabled', lambda: True)
