@@ -105,9 +105,10 @@ def place_order(conn, user_id, q, d, payment_method, token=None):
           promo['id'] if promo else None, promo['code'] if promo else None, q.discount, q.credit_used, q.wallet_used,
           token)).lastrowid
     if q.credit_used:
-        if referrals.balance(conn, user_id) < q.credit_used:       # spent in another tab meanwhile
-            raise CheckoutError('Your credit balance just changed - please check your total and try again.')
-        referrals.spend(conn, user_id, order_id, q.credit_used)
+        try:
+            referrals.spend(conn, user_id, order_id, q.credit_used)   # locks, then checks the balance
+        except referrals.CreditError as ce:                        # spent in another tab meanwhile
+            raise CheckoutError(str(ce))
     if q.wallet_used:
         try:
             wallet.spend(conn, user_id, order_id, q.wallet_used)

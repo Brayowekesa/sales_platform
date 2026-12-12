@@ -31,3 +31,12 @@ def require_admin():
 from shop.admin import bulk, catalog, categories, dashboard, deals, launch, packing, payments, people, promos, returns, sales, settings, wallets  # noqa: E402  (importing registers the admin pages)
 
 __all__ = ['bp', 'bulk', 'catalog', 'categories', 'dashboard', 'deals', 'launch', 'packing', 'payments', 'people', 'promos', 'returns', 'sales', 'settings', 'wallets']
+
+
+@bp.after_request
+def fresh_shop_values(response):
+    """Any staff save (settings, categories, products...) clears the short shop caches in this process."""
+    if request.method == 'POST':
+        from shop.helpers import forget_cached
+        forget_cached()
+    return response

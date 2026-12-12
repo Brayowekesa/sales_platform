@@ -3,7 +3,7 @@ import re
 from datetime import datetime, time, timedelta, timezone
 from flask import current_app, flash, render_template, request
 from flask_login import login_required
-from shop import categories as shop_categories, revenue
+from shop import categories as shop_categories, revenue, security
 from shop.db import DatabaseError, get_db_connection
 from shop.helpers import SHOP_TZ
 from shop.security import admin_required
@@ -52,8 +52,7 @@ def not_a_sale_sql(column='status'):
 
 
 # Routine events that drown out what the owner needs to see on the dashboard
-ACTIVITY_NOISE = ('Search performed', 'Logged in', 'Logged in (two-step)', 'Logged out', 'Failed login',
-                  'Added to cart', 'Added to wishlist', 'Removed from wishlist', 'Cart updated', 'Cart emptied')
+ACTIVITY_NOISE = security.ACTIVITY_NOISE
 
 
 def refunds_between(conn, start_utc, end_utc=None):

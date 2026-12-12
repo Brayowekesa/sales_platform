@@ -135,10 +135,21 @@ def allowed_file(filename):
            filename.rsplit('.', 1)[1].lower() in current_app.config['ALLOWED_EXTENSIONS']
 
 
-def log_activity(action, user_id=None, details=None): # Modified
-    # Using app.app_context() here is good practice if get_db_connection might need app config
-    # or if you plan to call this from outside a request context sometimes.
-    # For calls within a request, direct get_db_connection should be fine if it's simple.
+# Everyday shopper actions: written to the app log only, not the activity log (which is for staff,
+# money and account security). The admin activity pages hide these too.
+ACTIVITY_NOISE = ('Search performed', 'Logged in', 'Logged in (two-step)', 'Logged out', 'Failed login',
+                  'Added to cart', 'Removed from cart', 'Added to wishlist', 'Removed from wishlist',
+                  'Cart updated', 'Cart emptied')
+APP_LOG_ONLY = ('Search performed', 'Added to cart', 'Removed from cart', 'Added to wishlist', 'Removed from wishlist',
+                'Cart updated', 'Cart emptied')
+LOG_KEEP_DAYS = 180       # customer entries older than this are deleted by the jobs runner; staff ("Admin ...") stay
+
+
+def log_activity(action, user_id=None, details=None):
+    """Record who did what. Staff and money actions go in activity_logs; shopper noise only in the app log."""
+    if action in APP_LOG_ONLY:
+        current_app.logger.info(f'{action} (user {user_id}): {details or ""}')
+        return
     try:
         with get_db_connection() as conn:
             conn.execute(
@@ -146,12 +157,8 @@ def log_activity(action, user_id=None, details=None): # Modified
                 (user_id, action, details)
             )
             conn.commit()
-    except Exception as e:
-        # Log this error to Flask logger to avoid crashing if logging itself fails
-        # Make sure 'app' is defined if using current_app.logger. You might need current_app.logger
-        # from flask import current_app
-        # current_app.logger.error(f"Failed to log activity: {action}, Error: {e}")
-        print(f"CRITICAL: Failed to log activity: {action}, Error: {e}") # Fallback to print
+    except Exception:
+        current_app.logger.exception(f'Failed to log activity: {action}')     # never breaks the page
 
 
 def admin_required(f):

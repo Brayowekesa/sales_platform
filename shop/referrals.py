@@ -77,8 +77,17 @@ def credit_for_checkout(available, items_after_discount, items_subtotal, setting
     return max(0, min(available, math.floor(items_after_discount * MAX_SHARE_OF_ITEMS))), None
 
 
+class CreditError(Exception):
+    """Not enough store credit left (spent in another tab meanwhile)."""
+
+
 def spend(conn, user_id, order_id, amount):
+    """Use store credit on an order. Holds the customer's row first (like the wallet), so two checkouts at
+    once can't both spend the same credit; raises CreditError if the balance is no longer enough."""
     if amount > 0:
+        conn.execute('UPDATE users SET id = id WHERE id = ?', (user_id,))   # same row lock as wallet._lock
+        if balance(conn, user_id) + 0.005 < amount:
+            raise CreditError('Your credit balance just changed - please check your total and try again.')
         conn.execute("INSERT INTO credits (user_id, amount, kind, order_id, note) VALUES (?, ?, 'used', ?, ?)",
                      (user_id, -amount, order_id, f'Used on order #{order_id}'))
 
@@ -95,7 +104,12 @@ def take_again(conn, order_id):
     """A cancelled order is reopened by staff: spend its credit again."""
     row = conn.execute('SELECT user_id, credit_used FROM orders WHERE id = ?', (order_id,)).fetchone()
     if row and (row['credit_used'] or 0) > 0:
-        spend(conn, row['user_id'], order_id, row['credit_used'])
+        try:
+            spend(conn, row['user_id'], order_id, row['credit_used'])
+        except CreditError:
+            from shop.payments import CheckoutError
+            raise CheckoutError(f"The customer no longer has the KSh {row['credit_used']:,.0f} of credit this order used, "
+                                "so it can't be reopened. Ask them to order again.")
 
 
 def reward_on_delivery(conn, order_id):

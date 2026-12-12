@@ -14,7 +14,11 @@ from flask import current_app
 
 try:
     import psycopg
+    from psycopg.types.numeric import FloatLoader
     from psycopg_pool import ConnectionPool
+    # Money is stored exactly (NUMERIC(12,2)) but read as a Python float like on SQLite, so the shop's
+    # arithmetic is the same on both databases; every amount is rounded to cents when saved.
+    psycopg.adapters.register_loader('numeric', FloatLoader)
 except ImportError:  # PostgreSQL support is optional for local development
     psycopg = None
     ConnectionPool = None
@@ -183,9 +187,11 @@ def get_db_connection():
 
 # ---------------------------------------------------------------- schema
 # Written once; {ID}, {TS} and {MONEY} become the right types for each database.
+# {MONEY} stays floating point because old migrations also used it for map pins: migration 27 turns the
+# real money columns into NUMERIC(12,2). A new money column: use {CENTS}, and add it to MONEY_COLUMNS.
 _TYPES = {
-    'sqlite': {'ID': 'INTEGER PRIMARY KEY AUTOINCREMENT', 'TS': 'DATETIME', 'MONEY': 'REAL'},
-    'postgres': {'ID': 'SERIAL PRIMARY KEY', 'TS': 'TIMESTAMP', 'MONEY': 'DOUBLE PRECISION'},
+    'sqlite': {'ID': 'INTEGER PRIMARY KEY AUTOINCREMENT', 'TS': 'DATETIME', 'MONEY': 'REAL', 'CENTS': 'REAL'},
+    'postgres': {'ID': 'SERIAL PRIMARY KEY', 'TS': 'TIMESTAMP', 'MONEY': 'DOUBLE PRECISION', 'CENTS': 'NUMERIC(12,2)'},
 }
 
 SCHEMA_V1 = [
@@ -769,6 +775,35 @@ def _migration_26_staff_roles(conn):
     conn.execute("UPDATE users SET role = 'owner' WHERE is_admin = 1")
 
 
+MONEY_COLUMNS = {
+    'cart_reminders': ('cart_value',),
+    'credits': ('amount',),
+    'delivery_zones': ('fee', 'free_over'),
+    'group_deals': ('final_price',),
+    'order_items': ('price',),
+    'orders': ('amount_paid', 'credit_used', 'deal_refund_due', 'delivery_fee', 'discount', 'refund_due',
+               'refunded_amount', 'subtotal', 'total_amount', 'wallet_used'),
+    'payments': ('amount_paid', 'amount_requested'),
+    'price_history': ('original_price', 'price'),
+    'products': ('original_price', 'price'),
+    'promo_codes': ('max_discount', 'min_order', 'value'),
+    'promotions': ('original_price', 'promo_price'),
+    'refunds': ('amount',),
+    'return_requests': ('refund_amount',),
+    'wallet_entries': ('amount',),
+}
+
+
+def _migration_27_exact_money(conn):
+    """PostgreSQL: money columns become NUMERIC(12,2) (exact cents) instead of floating point, so ledger sums
+    can't drift. SQLite (local development only) keeps REAL."""
+    if conn.dialect != 'postgres':
+        return
+    for table, columns in MONEY_COLUMNS.items():
+        for col in columns:
+            conn.execute(f'ALTER TABLE {table} ALTER COLUMN {col} TYPE NUMERIC(12,2) USING round({col}::numeric, 2)')
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -797,6 +832,7 @@ MIGRATIONS = [
     (24, 'refunds record', _migration_24_refunds),
     (25, 'product status (draft, archived), categories table', _migration_25_product_status_and_categories),
     (26, 'staff roles (owner, manager, packer)', _migration_26_staff_roles),
+    (27, 'exact money amounts on PostgreSQL (NUMERIC)', _migration_27_exact_money),
 ]
 
 
