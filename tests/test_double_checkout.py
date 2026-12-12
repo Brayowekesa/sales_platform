@@ -59,14 +59,13 @@ def test_cart_emptied_by_another_tab_is_not_ordered_twice(login, db, monkeypatch
     jane.post('/cart/add/3', data={'quantity': 1})
     jane.post('/checkout', data=details(db))               # no token (an old page): placed normally
     jane.post('/cart/add/3', data={'quantity': 1})
-    real, calls = orders_view.cart_lines, []
+    import shop.views.cart as cart_view
+    real = cart_view.cart_lines
 
-    def emptied_meanwhile(conn, uid):
-        calls.append(1)
-        if len(calls) == 2:                                # the read inside the order's transaction
-            conn.execute('DELETE FROM carts WHERE user_id = ?', (uid,))
+    def emptied_meanwhile(conn, uid):                      # the read inside the order's transaction
+        conn.execute('DELETE FROM carts WHERE user_id = ?', (uid,))
         return real(conn, uid)
-    monkeypatch.setattr(orders_view, 'cart_lines', emptied_meanwhile)
+    monkeypatch.setattr(cart_view, 'cart_lines', emptied_meanwhile)
     r = jane.post('/checkout', data=details(db))
     assert r.headers['Location'].endswith('/orders')
     assert db().execute('SELECT COUNT(*) FROM orders').fetchone()[0] == 1

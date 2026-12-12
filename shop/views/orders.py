@@ -11,15 +11,13 @@ from shop.jobs import close_deals_from_web
 from shop.db import IntegrityError, get_db_connection
 from shop.extensions import csrf
 from shop.forms import CheckoutForm
-from shop.helpers import active_delivery_zones, delivery_fee_for, localtime_filter, public_url
+from shop.helpers import active_delivery_zones, localtime_filter, public_url
 from shop.deals import deal_info
-from shop.variants import take_stock
 from shop.views.cart import cart_lines
 from shop.gifts import GIFT_ORDERS_PER_DAY, gift_message_problem, order_from_gift_token, recipient_sms
 from shop.notifications import notify_order_event, send_sms, sms_enabled, to_international
-from shop import payment_records, promos, referrals, wallet
-from shop.reminders import mark_recovered
-from shop.order_money import mark_paid
+from shop import checkout as checkout_service, payment_records, promos
+from shop.checkout import AlreadyOrdered
 from shop.payments import WALLET_PAYMENT, CheckoutError, mpesa_enabled, payment_methods, confirm_delivery_with_pin, lipa_na_mpesa_stk_push, mpesa_callback_signature, order_progress, record_order_status, release_order_stock
 from shop.security import client_ip, log_activity, rate_limited, record_rate_event, utc_minutes_ago
 
@@ -84,7 +82,6 @@ def checkout():
             flash(f"Not enough stock for {what}. Only {item['stock']} available. Please update your cart.", 'danger')
             return redirect(url_for('cart.view_cart'))
 
-    subtotal = sum(item['price'] * item['quantity'] for item in cart_items_raw)
     zones = active_delivery_zones()
     zones_by_id = {str(z['id']): z for z in zones}
 
@@ -113,7 +110,6 @@ def checkout():
                 form[name].data = value
     chosen_address_id = str(picked['id']) if picked else ''
     selected_zone = zones_by_id.get(form.delivery_zone.data or '')
-    delivery_fee = delivery_fee_for(selected_zone, subtotal)
 
     # Promo code: typed at checkout, or saved from a shared link (/promo/KARIBU10)
     if request.method == 'POST' and request.form.get('remove_promo'):
@@ -121,41 +117,20 @@ def checkout():
         session.pop('promo_code', None)
     elif request.method == 'GET' and session.get('promo_code'):
         form.promo_code.data = session['promo_code']
-    has_deal_items = any(item['deal'] for item in cart_items_raw)
-    promo_subtotal = sum(item['price'] * item['quantity'] for item in cart_items_raw if not item['deal'])
-    promo = promo_error = None
     code = promos.normalise(form.promo_code.data)
     if code:
         form.promo_code.data = code
-        with get_db_connection() as conn:
-            try:
-                promo = promos.check(conn, code, current_user.id, promo_subtotal, has_deal_items)
-                session['promo_code'] = code
-            except promos.PromoError as e:
-                promo_error = str(e)
-                session.pop('promo_code', None)
-    items_off = promos.items_discount(promo, promo_subtotal)
-    free_delivery = bool(promo and promo['kind'] == 'free_delivery')
-    discount = items_off + (delivery_fee if free_delivery else 0)
-
-    # Store credit (Invite a friend): used automatically unless they untick it
-    with get_db_connection() as conn:
-        credit_available = referrals.balance(conn, current_user.id)
-    credit_possible, credit_note = referrals.credit_for_checkout(credit_available, subtotal - items_off, subtotal)
-    use_credit = request.method == 'GET' or bool(request.form.get('use_credit'))
-    credit_used = credit_possible if use_credit else 0
-    still_to_pay = subtotal + delivery_fee - discount - credit_used
-
-    # Wallet (the customer's own money kept with the shop): only when they tick it - it stays put until they choose
-    with get_db_connection() as conn:
-        wallet_available = wallet.balance(conn, current_user.id)
-    wallet_possible = wallet.for_checkout(wallet_available, still_to_pay)
-    use_wallet = request.method == 'POST' and bool(request.form.get('use_wallet')) and wallet_possible > 0
-    wallet_used = wallet_possible if use_wallet else 0
-    total_amount = wallet.money(still_to_pay - wallet_used)
-    paid_by_wallet = use_wallet and total_amount <= 0
+    # Prices: store credit is used unless they untick it; the wallet only when they tick it
+    q = checkout_service.quote(current_user.id, cart_items_raw, selected_zone, code,
+                               use_credit=request.method == 'GET' or bool(request.form.get('use_credit')),
+                               use_wallet=request.method == 'POST' and bool(request.form.get('use_wallet')))
+    if code and q.promo:
+        session['promo_code'] = code
+    elif code:
+        session.pop('promo_code', None)
+    subtotal, delivery_fee, total_amount = q.subtotal, q.delivery_fee, q.total
+    promo, promo_error, discount, wallet_used, paid_by_wallet = q.promo, q.promo_error, q.discount, q.wallet_used, q.paid_by_wallet
     if paid_by_wallet:
-        total_amount = 0
         form.payment_method.data = WALLET_PAYMENT          # nothing left to pay, so no payment choice is needed
 
     if request.method == 'GET':
@@ -168,11 +143,11 @@ def checkout():
                                delivery_fee=delivery_fee, total_amount=total_amount, zones=zones,
                                selected_zone=selected_zone, mpesa_on=mpesa_enabled(), title='Checkout',
                                promo=promo, promo_text=promos.describe(promo) if promo else None, promo_error=promo_error,
-                               items_off=items_off, free_delivery=free_delivery, discount=discount,
-                               credit_available=credit_available, credit_possible=credit_possible, credit_note=credit_note,
-                               use_credit=use_credit, credit_used=credit_used,
-                               wallet_available=wallet_available, wallet_possible=wallet_possible, use_wallet=use_wallet,
-                               wallet_used=wallet_used, paid_by_wallet=paid_by_wallet, still_to_pay=still_to_pay,
+                               items_off=q.items_off, free_delivery=q.free_delivery, discount=discount,
+                               credit_available=q.credit_available, credit_possible=q.credit_possible, credit_note=q.credit_note,
+                               use_credit=q.use_credit, credit_used=q.credit_used,
+                               wallet_available=q.wallet_available, wallet_possible=q.wallet_possible, use_wallet=q.use_wallet,
+                               wallet_used=wallet_used, paid_by_wallet=paid_by_wallet, still_to_pay=q.still_to_pay,
                                saved_addresses=saved_addresses, chosen_address_id=chosen_address_id,
                                label_suggestions=addresses.LABEL_SUGGESTIONS, gift_label_suggestions=addresses.GIFT_LABEL_SUGGESTIONS,
                                can_save_more=len(saved_addresses) < addresses.MAX_PER_USER,
@@ -271,82 +246,14 @@ def checkout():
         if mpesa_phone:
             record_rate_event('stk_push', to_international(mpesa_phone))
         token = posted_token or None
-        # Begin transaction
+        details = {'shipping_address': shipping_address, 'receiver_name': receiver_name, 'receiver_phone': receiver_phone,
+                   'is_pickup': is_pickup, 'zone_name': selected_zone['name'], 'landmark': landmark, 'lat': lat, 'lng': lng,
+                   'is_gift': is_gift, 'sender_name': sender_name, 'sender_phone': sender_phone, 'gift_message': gift_message,
+                   'contact_phone': contact_phone}
         conn = get_db_connection()
         try:
-            with conn: # Context manager handles commit or rollback
-                # The cart is read again inside the order's transaction: if another tap already ordered it, it's empty
-                if not cart_lines(conn, current_user.id):
-                    raise AlreadyOrdered()
-                # 1. Create Order (the unique checkout token turns a second tap of the same page into an error here)
-                order_cursor = conn.execute('''
-                    INSERT INTO orders (user_id, subtotal, delivery_fee, total_amount, payment_method, shipping_address, status,
-                                        contact_name, contact_phone, delivery_method, delivery_zone, delivery_landmark, delivery_lat, delivery_lng,
-                                        is_gift, sender_name, sender_phone, gift_message, promo_code_id, promo_code, discount, credit_used, wallet_used,
-                                        checkout_token)
-                    VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ''', (current_user.id, subtotal, delivery_fee, total_amount, payment_method, shipping_address,
-                      receiver_name, receiver_phone, 'pickup' if is_pickup else 'delivery', selected_zone['name'],
-                      landmark, lat, lng, 1 if is_gift else 0, sender_name, sender_phone, gift_message,
-                      promo['id'] if promo else None, promo['code'] if promo else None, discount, credit_used, wallet_used,
-                      token))
-                order_id = order_cursor.lastrowid
-                if credit_used:
-                    if referrals.balance(conn, current_user.id) < credit_used:     # spent in another tab meanwhile
-                        raise CheckoutError('Your credit balance just changed - please check your total and try again.')
-                    referrals.spend(conn, current_user.id, order_id, credit_used)
-                if wallet_used:
-                    try:
-                        wallet.spend(conn, current_user.id, order_id, wallet_used)
-                    except wallet.WalletError as we:          # spent in another tab meanwhile
-                        raise CheckoutError(str(we))
-                if promo and not promos.take_use(conn, promo['id']):
-                    raise CheckoutError(f"Sorry, code {promo['code']} was just used up. Remove it to order without it.")
-
-                # 2. Create Order Items and Update Product Stock
-                for item in cart_items_raw:
-                    conn.execute('''
-                        INSERT INTO order_items (order_id, product_id, quantity, price, deal_id, variant_id, variant_label)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)
-                    ''', (order_id, item['product_id'], item['quantity'], item['price'], item['deal_id'],
-                          item['variant_id'], item['variant_label']))
-                    if item['deal']:
-                        record_order_status(conn, order_id, 'Joined Pamoja deal',
-                                            f"{item['name']}: you pay the lowest price reached when the deal ends - never more than "
-                                            f"KSh {item['price']:,.0f} each. We send your order after the deal ends.")
-                    # Decrease stock in one step, only if enough is still left (two shoppers can't both buy the last item)
-                    # (for sizes/colours: from that size/colour, and from the product's total)
-                    if not take_stock(conn, item['product_id'], item['variant_id'], item['quantity']):
-                        what = f"{item['name']} ({item['variant_label']})" if item['variant_label'] else item['name']
-                        raise CheckoutError(f"Sorry, {what} just sold out or has fewer items left. Please update your cart.")
-
-                # 3. Handle Payment
-                transaction_id = None
-                if payment_method == 'Lipa na M-Pesa':
-                    mpesa_response = lipa_na_mpesa_stk_push(total_amount, mpesa_phone, order_id)
-                    if mpesa_response.get('ResponseCode') == '0': # STK Push initiated successfully
-                        transaction_id = mpesa_response.get('CheckoutRequestID')
-                        conn.execute("UPDATE orders SET transaction_id = ?, status = 'Pending Payment' WHERE id = ?", (transaction_id, order_id))
-                        payment_records.record_request(conn, order_id, transaction_id, mpesa_phone, total_amount)
-                        record_order_status(conn, order_id, 'Pending Payment', 'M-Pesa payment prompt sent to your phone')
-                    else:
-                        error_desc = mpesa_response.get('ResponseDescription', 'M-Pesa payment initiation failed.')
-                        raise CheckoutError(f'M-Pesa could not start the payment: {error_desc}') # Trigger rollback
-
-                elif payment_method == WALLET_PAYMENT:
-                    conn.execute("UPDATE orders SET status = 'Paid' WHERE id = ?", (order_id,))
-                    mark_paid(conn, order_id)
-                    record_order_status(conn, order_id, 'Paid', f'Paid from your wallet (KSh {wallet_used:,.0f})')
-
-                elif payment_method == 'Cash on Delivery':
-                    conn.execute("UPDATE orders SET status = 'Processing' WHERE id = ?", (order_id,))
-                    record_order_status(conn, order_id, 'Processing', 'Order received - pay when it arrives')
-
-                # 4. Remember the phone for next time, clear the cart
-                conn.execute('UPDATE users SET phone = ? WHERE id = ?', (contact_phone, current_user.id))
-                conn.execute('DELETE FROM carts WHERE user_id = ?', (current_user.id,))
-                mark_recovered(conn, current_user.id, order_id)   # came back after a cart reminder?
-                # Commit is handled by 'with conn:' if no exceptions
+            with conn:      # one transaction: commits if the order is saved, rolls back on any problem
+                order_id = checkout_service.place_order(conn, current_user.id, q, details, payment_method, token)
 
             session.pop('promo_code', None)
             session.pop('checkout_token', None)       # the next checkout gets a fresh one
@@ -360,6 +267,14 @@ def checkout():
             log_activity("Order placed", user_id=current_user.id, details=f"Order ID: {order_id}, Total: {total_amount}, Payment: {payment_method}"
                          + (f", Code: {promo['code']} (-{discount})" if promo else '')
                          + (f", Wallet: {wallet_used}" if wallet_used else ''))
+            if payment_method == 'Lipa na M-Pesa':
+                # The prompt is sent after the order is saved, so no database locks are held while M-Pesa answers
+                ok, reason = checkout_service.start_mpesa(order_id, mpesa_phone, lipa_na_mpesa_stk_push)
+                if not ok:
+                    flash(f"M-Pesa could not start the payment: {reason} Your order is saved - try again below, "
+                          f"or switch to cash on delivery.", 'danger')
+                    log_activity("M-Pesa prompt failed", user_id=current_user.id, details=f"Order ID: {order_id}, {reason}")
+                    return redirect(url_for('orders.order_details', order_id=order_id))
             notify_order_event(order_id, 'placed')
             alerts.order_event(order_id, 'new_order')
             return redirect(url_for('orders.order_details', order_id=order_id, placed=1))
@@ -375,7 +290,7 @@ def checkout():
             current_app.logger.error('Checkout failed on a database constraint', exc_info=True)
             flash('Sorry, something went wrong while placing your order. Please try again.', 'danger')
             return show_form()
-        except CheckoutError as ce: # Problem the customer can fix (stock, phone number, M-Pesa refused)
+        except CheckoutError as ce: # Problem the customer can fix (stock, credit or wallet changed, code used up)
             flash(str(ce), 'danger')
             log_activity("Order placement failed", user_id=current_user.id, details=str(ce))
             return show_form()
@@ -390,10 +305,6 @@ def checkout():
 
     # GET request or form validation failed
     return show_form()
-
-
-class AlreadyOrdered(Exception):
-    """The cart was emptied by an order placed a moment ago (another tap or tab)."""
 
 
 def already_placed_by_other_tap(token):
@@ -590,6 +501,9 @@ def order_details(order_id): # Renamed from order_details_user to match your exi
                            history=history, proofs=proofs, just_placed=request.args.get('placed') == '1',
                            gift_link=gift_link, sms_on=sms_enabled(), open_deal=open_deal,
                            progress=order_progress(order_dict), can_cancel=order_dict['status'] in CANCELLABLE or (order_dict['status'] == 'Paid' and order_dict.get('payment_method') == WALLET_PAYMENT),
+                           pay_again=checkout_service.can_pay_again(order_dict) and mpesa_enabled(),
+                           pay_on_delivery=checkout_service.can_pay_again(order_dict),
+                           resend_in=resend_wait_seconds(order_id), mpesa_phone=order_dict.get('contact_phone'),
                            cancel_reasons=CANCEL_REASONS, return_requests=return_requests, return_ok=return_ok,
                            return_why=return_why, title=f"Order #{order_id}")
 
@@ -683,6 +597,101 @@ def gift_tracking(token):
     response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Robots-Tag'] = 'noindex'
     return response
+
+
+# --- Paying again after a failed or unanswered M-Pesa prompt (same prices, code, credit and wallet) ---
+RESEND_AFTER_SECONDS = 60
+
+
+def resend_wait_seconds(order_id):
+    """Seconds until another prompt may be sent for this order (0 = now)."""
+    from datetime import datetime, timezone
+    with get_db_connection() as conn:
+        last = conn.execute('SELECT MAX(created_at) FROM payments WHERE order_id = ?', (order_id,)).fetchone()[0]
+    if not last:
+        return 0
+    if isinstance(last, str):
+        last = datetime.strptime(last[:19], '%Y-%m-%d %H:%M:%S')
+    age = (datetime.now(timezone.utc).replace(tzinfo=None) - last.replace(tzinfo=None)).total_seconds()
+    return max(0, int(RESEND_AFTER_SECONDS - age))
+
+
+def _own_order(conn, order_id):
+    order = conn.execute('SELECT * FROM orders WHERE id = ? AND user_id = ?', (order_id, current_user.id)).fetchone()
+    if not order:
+        abort(404)
+    return order
+
+
+@bp.route('/orders/<int:order_id>/pay-again', methods=['POST'])
+@login_required
+def pay_again(order_id):
+    """Send a new M-Pesa prompt for the same order: after a failed payment, or when the first prompt got lost."""
+    back = redirect(url_for('orders.order_details', order_id=order_id))
+    phone = re.sub(r'\s+', '', request.form.get('phone_number') or '')
+    with get_db_connection() as conn:
+        order = _own_order(conn, order_id)
+    if not checkout_service.can_pay_again(order) or not mpesa_enabled():
+        flash('This order can no longer be paid by M-Pesa from here. Please order again or contact us.', 'warning')
+        return back
+    if not re.match(r'^(?:\+?254|0)[17]\d{8}$', phone):
+        flash('Enter a Safaricom number like 0712345678 to send the payment prompt to.', 'danger')
+        return back
+    if order['status'] == 'Pending Payment' and resend_wait_seconds(order_id):
+        flash('A prompt was just sent - check your phone, or wait a minute to send another.', 'info')
+        return back
+    if rate_limited('stk_push', to_international(phone), STK_PROMPTS_PER_PHONE_PER_10_MIN, 10):
+        flash('Several M-Pesa prompts were sent to that number in the last few minutes. Please wait a little.', 'warning')
+        return back
+    record_rate_event('stk_push', to_international(phone))
+    try:
+        with get_db_connection() as conn:
+            checkout_service.reopen_for_payment(conn, order_id, checkout_service.MPESA)
+            conn.commit()
+    except CheckoutError as e:
+        flash(str(e), 'warning')
+        return back
+    ok, reason = checkout_service.start_mpesa(order_id, phone, lipa_na_mpesa_stk_push)
+    log_activity('M-Pesa prompt sent again' if ok else 'M-Pesa prompt failed', user_id=current_user.id,
+                 details=f'Order ID: {order_id}' + ('' if ok else f', {reason}'))
+    if ok:
+        flash('Payment prompt sent - check your phone and enter your M-Pesa PIN.', 'success')
+    else:
+        flash(f'M-Pesa could not start the payment: {reason}', 'danger')
+    return back
+
+
+@bp.route('/orders/<int:order_id>/pay-on-delivery', methods=['POST'])
+@login_required
+def pay_on_delivery(order_id):
+    """Switch a failed (or still unpaid) M-Pesa order to cash on delivery."""
+    back = redirect(url_for('orders.order_details', order_id=order_id))
+    with get_db_connection() as conn:
+        order = _own_order(conn, order_id)
+        if not checkout_service.can_pay_again(order):
+            flash('This order can no longer be changed from here. Please contact us.', 'warning')
+            return back
+        try:
+            checkout_service.reopen_for_payment(conn, order_id, checkout_service.COD)
+            conn.commit()
+        except CheckoutError as e:
+            flash(str(e), 'warning')
+            return back
+    log_activity('Switched to cash on delivery', user_id=current_user.id, details=f'Order ID: {order_id}')
+    notify_order_event(order_id, 'status')
+    alerts.order_event(order_id, 'new_order')
+    flash("Done - you'll pay when your order arrives.", 'success')
+    return back
+
+
+@bp.route('/orders/<int:order_id>/payment-status')
+@login_required
+def payment_status(order_id):
+    """Small answer for the waiting page, so it doesn't reload the whole page."""
+    with get_db_connection() as conn:
+        order = _own_order(conn, order_id)
+    return jsonify({'status': order['status'], 'payment_status': order['payment_status'],
+                    'waiting': order['status'] == 'Pending Payment', 'resend_in': resend_wait_seconds(order_id)})
 
 
 # --- Customer self-service: cancel before it ships, and buy again ---

@@ -1,0 +1,17 @@
+{# Pay again by M-Pesa (same order, same prices) or switch to cash on delivery. Needs: order, pay_again, pay_label, mpesa_phone #}
+<div class="pay-again mt-3">
+    {% if pay_again %}
+    <form method="POST" action="{{ url_for('orders.pay_again', order_id=order.id) }}" class="js-once">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="pay-again-phone-{{ order.status|replace(' ', '') }}" class="form-label small mb-1">M-Pesa number</label>
+        <div class="input-group">
+            <input type="tel" inputmode="tel" name="phone_number" id="pay-again-phone-{{ order.status|replace(' ', '') }}" class="form-control" value="{{ mpesa_phone or '' }}" placeholder="07XX XXX XXX" required>
+            <div class="input-group-append"><button type="submit" class="btn btn-cart"><i class="fas fa-mobile-alt mr-1" aria-hidden="true"></i> {{ pay_label }} · {{ order.total_amount|money }}</button></div>
+        </div>
+    </form>
+    {% endif %}
+    <form method="POST" action="{{ url_for('orders.pay_on_delivery', order_id=order.id) }}" class="mt-2 js-once">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-link btn-sm px-0"><i class="fas fa-money-bill-wave mr-1" aria-hidden="true"></i> Pay {{ 'when I collect it' if order.delivery_method == 'pickup' else 'on delivery' }} instead</button>
+    </form>
+</div>
