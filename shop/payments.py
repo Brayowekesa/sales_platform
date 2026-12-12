@@ -82,6 +82,8 @@ def release_order_stock(conn, order_id):
     from shop.referrals import give_back
     give_back_use(conn, order_id)                 # a promo code use comes back too
     give_back(conn, order_id)                     # and any store credit it used
+    from shop import wallet
+    wallet.give_back(conn, order_id)              # and any wallet money it used
 
 
 def reserve_order_stock(conn, order_id):
@@ -93,6 +95,8 @@ def reserve_order_stock(conn, order_id):
     from shop.referrals import take_again
     retake_use(conn, order_id)
     take_again(conn, order_id)
+    from shop import wallet
+    wallet.take_again(conn, order_id)
     from shop.variants import take_stock
     items = conn.execute('''SELECT oi.product_id, oi.variant_id, oi.variant_label, oi.quantity, p.name FROM order_items oi
                             JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?''', (order_id,)).fetchall()

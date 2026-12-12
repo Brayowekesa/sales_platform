@@ -56,7 +56,7 @@
                         <td class="col-date" data-label="Placed">{{ order.order_date|localtime or '-' }}</td>
                         <td data-label="Payment">{{ 'M-Pesa' if order.payment_method == 'Lipa na M-Pesa' else (order.payment_method or '-') }}</td>
                         <td>{{ status_badge(order.status, 'staff') }}</td>
-                        <td class="col-money" data-label="Total"><strong>{{ order.total_amount|money }}</strong></td>
+                        <td class="col-money" data-label="Total"><strong>{{ order.total_amount|money }}</strong>{% if order.wallet_used %}<small class="d-block text-muted">+ {{ order.wallet_used|money }} wallet</small>{% endif %}</td>
                         <td class="col-actions"><span class="row-actions"><a href="{{ url_for('admin.admin_order_details', order_id=order.id) }}" class="btn btn-outline-primary" aria-label="Open order #{{ order.id }}">Open</a></span></td>
                     </tr>
                     {% endfor %}

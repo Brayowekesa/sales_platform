@@ -451,3 +451,12 @@ tr.is-clickable{cursor:pointer}
 .launch-item.is-ok .launch-icon{background:#16a34a}
 .launch-item.is-warn .launch-icon{background:#d97706}
 .launch-item.is-fail .launch-icon{background:#dc2626}
+
+/* Wallets */
+.wallet-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;margin-bottom:1.25rem}
+.wallet-stat{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem 1.15rem;display:flex;flex-direction:column;gap:.2rem}
+.wallet-stat span{color:#64748b;font-size:.85rem}
+.wallet-stat strong{color:var(--navy);font-size:1.4rem}
+.wallet-stat.is-main{border-left:4px solid var(--accent)}
+.wallet-search{display:flex;gap:.5rem;max-width:520px}
+.wallet-search .form-control{flex:1}

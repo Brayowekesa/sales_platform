@@ -52,7 +52,8 @@ def admin_return(return_id):
         else:
             with get_db_connection() as conn:
                 error = returns.change_status(conn, return_id, new, note=note, refund_amount=amount, refund_ref=ref,
-                                              restock=request.form.get('restock') == '1')
+                                              restock=request.form.get('restock') == '1',
+                                              to_wallet=request.form.get('to_wallet') == '1', staff_id=current_user.id)
                 if error:
                     conn.rollback()
         if error:

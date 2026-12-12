@@ -1,0 +1,97 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head, empty %}
+
+{% block admin_title %}Wallet: {{ member.username }}{% endblock %}
+
+{% block admin_content %}
+{% call page_head(member.username ~ "'s wallet", 'Wallets', member.email ~ (' · ' ~ member.phone if member.phone else '')) %}
+    <a href="{{ url_for('admin.admin_wallets') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> All wallets</a>
+{% endcall %}
+
+<div class="wallet-stats">
+    <div class="wallet-stat is-main"><span>Balance</span><strong>{{ balance|money }}</strong></div>
+    <div class="wallet-stat"><span>Most a wallet can hold</span><strong>{{ limit|money if limit else 'Top-ups off' }}</strong></div>
+</div>
+
+<div class="row">
+    <div class="col-lg-6">
+        <div class="card">
+            {% call card_head('Add a top-up', 'fa-plus-circle') %}{% endcall %}
+            <div class="card-body">
+                {% if limit %}
+                <form method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="topup">
+                    <div class="form-row">
+                        <div class="col-6"><label for="topup-amount" class="form-label">Amount received (KSh)</label>
+                            <input type="number" id="topup-amount" name="amount" class="form-control" min="1" step="1" required></div>
+                        <div class="col-6"><label for="topup-ref" class="form-label">M-Pesa code</label>
+                            <input type="text" id="topup-ref" name="reference" class="form-control text-uppercase" maxlength="30" placeholder="e.g. SLK4H7X2PQ" required autocomplete="off"></div>
+                    </div>
+                    <small class="form-text text-muted">Check the money is really in the till first. For cash at the counter, type CASH.</small>
+                    <label for="topup-note" class="form-label mt-2">Note <span class="text-muted">(optional)</span></label>
+                    <input type="text" id="topup-note" name="note" class="form-control" maxlength="300">
+                    <button type="submit" class="btn btn-success btn-sm mt-2"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Add to wallet</button>
+                </form>
+                {% else %}
+                <p class="mb-0 text-muted">Top-ups are turned off in <a href="{{ url_for('admin.admin_settings') }}#wallet">Shop settings</a>.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card">
+            {% call card_head('Pay money back', 'fa-hand-holding-usd') %}{% endcall %}
+            <div class="card-body">
+                {% if balance > 0 %}
+                <form method="POST" data-confirm="Record this money as paid back to {{ member.username }}? It leaves their wallet." onsubmit="return confirm(this.dataset.confirm);">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="payout">
+                    <div class="form-row">
+                        <div class="col-6"><label for="payout-amount" class="form-label">Amount sent (KSh)</label>
+                            <input type="number" id="payout-amount" name="amount" class="form-control" min="1" max="{{ balance }}" step="0.01" value="{{ balance|int if balance == balance|int else balance }}" required></div>
+                        <div class="col-6"><label for="payout-ref" class="form-label">M-Pesa code <span class="text-muted">(optional)</span></label>
+                            <input type="text" id="payout-ref" name="reference" class="form-control text-uppercase" maxlength="30" placeholder="or CASH" autocomplete="off"></div>
+                    </div>
+                    <small class="form-text text-muted">Send the money first (M-Pesa to their number, or cash), then record it here.</small>
+                    <label for="payout-note" class="form-label mt-2">Note <span class="text-muted">(optional)</span></label>
+                    <input type="text" id="payout-note" name="note" class="form-control" maxlength="300">
+                    <button type="submit" class="btn btn-outline-danger btn-sm mt-2"><i class="fas fa-check mr-1" aria-hidden="true"></i> Record pay-back</button>
+                </form>
+                {% else %}
+                <p class="mb-0 text-muted">The wallet is empty - nothing to pay back.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    {% call card_head('History', 'fa-history') %}<span class="text-muted">newest first</span>{% endcall %}
+    <div class="card-body p-0">
+        {% if entries %}
+        <div class="table-responsive">
+            <table class="table admin-table stack-table">
+                <thead><tr><th class="col-date">When</th><th>What</th><th>Details</th><th class="text-right">Amount</th></tr></thead>
+                <tbody>
+                {% for e in entries %}
+                <tr>
+                    <td class="col-date">{{ e.created_at|localtime }}</td>
+                    <td data-label="What">{{ e.label }}</td>
+                    <td data-label="Details">
+                        {% set show_note = e.note and not e.note.startswith('Order #') %}
+                        {% if e.order_id %}<a href="{{ url_for('admin.admin_order_details', order_id=e.order_id) }}">Order #{{ e.order_id }}</a>{% endif %}
+                        {% if e.reference %}{{ ' · ' if e.order_id }}M-Pesa {{ e.reference }}{% endif %}
+                        {% if show_note %}{{ ' · ' if e.order_id or e.reference }}<span class="text-muted">{{ e.note }}</span>{% endif %}
+                        {% if e.staff_id %}{{ ' · ' if e.order_id or e.reference or show_note }}<small class="text-muted">by {{ staff.get(e.staff_id, 'staff') }}</small>{% endif %}
+                    </td>
+                    <td data-label="Amount" class="text-right {{ 'text-success' if e.amount > 0 else '' }}"><strong>{{ '+' if e.amount > 0 else '-' }} {{ (e.amount|abs)|money }}</strong></td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            {% call empty('fa-wallet', 'Nothing yet', 'Top-ups, purchases and refunds show here.') %}{% endcall %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

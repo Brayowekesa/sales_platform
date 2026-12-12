@@ -62,7 +62,7 @@ def admin_orders():
         with get_db_connection() as conn:
             # Base SQL queries
             base_count_sql = 'SELECT COUNT(o.id) FROM orders o JOIN users u ON o.user_id = u.id'
-            base_select_sql = '''SELECT o.id, u.username, o.order_date, o.total_amount, o.status, o.payment_method,
+            base_select_sql = '''SELECT o.id, u.username, o.order_date, o.total_amount, o.wallet_used, o.status, o.payment_method,
                                         o.contact_name, o.contact_phone, o.delivery_method, o.delivery_zone, o.is_gift
                                  FROM orders o JOIN users u ON o.user_id = u.id'''
 

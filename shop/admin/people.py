@@ -3,6 +3,7 @@ from datetime import datetime
 from flask import current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from werkzeug.security import generate_password_hash
+from shop import wallet
 from shop.models import end_other_sessions
 from shop.db import IntegrityError, get_db_connection
 from shop.forms import AdminResetPasswordForm, AdminUserForm
@@ -158,6 +159,9 @@ def admin_delete_member(user_id):
             has_orders = conn.execute("SELECT 1 FROM orders WHERE user_id = ? LIMIT 1", (user_id,)).fetchone()
             if has_orders:
                 flash('This member has orders and cannot be deleted. Remove their admin rights or reset their password instead.', 'warning')
+                return redirect(url_for('admin.admin_members'))
+            if wallet.has_history(conn, user_id):    # money history is kept
+                flash('This member has a wallet history and cannot be deleted. Pay back any money left in their wallet first.', 'warning')
                 return redirect(url_for('admin.admin_members'))
             # Database schema's ON DELETE constraints should handle related data
             conn.execute("DELETE FROM users WHERE id = ?", (user_id,))

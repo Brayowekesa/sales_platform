@@ -15,7 +15,7 @@ from shop.variants import take_stock
 from shop.views.cart import cart_lines
 from shop.gifts import GIFT_ORDERS_PER_DAY, gift_message_problem, order_from_gift_token, recipient_sms
 from shop.notifications import notify_order_event, send_sms, sms_enabled, to_international
-from shop import promos, referrals
+from shop import promos, referrals, wallet
 from shop.reminders import mark_recovered
 from shop.payments import CheckoutError, mpesa_enabled, payment_methods, confirm_delivery_with_pin, lipa_na_mpesa_stk_push, mpesa_callback_signature, order_progress, record_order_status, release_order_stock
 from shop.security import client_ip, log_activity, rate_limited, record_rate_event, utc_minutes_ago
@@ -114,7 +114,18 @@ def checkout():
     credit_possible, credit_note = referrals.credit_for_checkout(credit_available, subtotal - items_off, subtotal)
     use_credit = request.method == 'GET' or bool(request.form.get('use_credit'))
     credit_used = credit_possible if use_credit else 0
-    total_amount = subtotal + delivery_fee - discount - credit_used
+    # Wallet (the customer's own money): pays what's left, up to the whole order, unless they untick it
+    with get_db_connection() as conn:
+        wallet_available = wallet.balance(conn, current_user.id)
+    use_wallet = request.method == 'GET' or bool(request.form.get('use_wallet'))
+    still_to_pay = subtotal + delivery_fee - discount - credit_used
+    wallet_used = wallet.for_checkout(wallet_available, still_to_pay) if use_wallet else 0
+    total_amount = round(still_to_pay - wallet_used, 2)
+    paid_by_wallet = wallet_used > 0 and total_amount <= 0
+    if paid_by_wallet:
+        total_amount = 0
+        if request.method == 'POST':
+            form.payment_method.data = wallet.PAYMENT_METHOD     # nothing left to pay: no payment choice needed
 
     if request.method == 'GET':
         # Pre-fill from the customer's account and last order
@@ -129,6 +140,8 @@ def checkout():
                                items_off=items_off, free_delivery=free_delivery, discount=discount,
                                credit_available=credit_available, credit_possible=credit_possible, credit_note=credit_note,
                                use_credit=use_credit, credit_used=credit_used,
+                               wallet_available=wallet_available, use_wallet=use_wallet, wallet_used=wallet_used,
+                               still_to_pay=still_to_pay, paid_by_wallet=paid_by_wallet,
                                saved_addresses=saved_addresses, chosen_address_id=chosen_address_id,
                                label_suggestions=addresses.LABEL_SUGGESTIONS, gift_label_suggestions=addresses.GIFT_LABEL_SUGGESTIONS,
                                can_save_more=len(saved_addresses) < addresses.MAX_PER_USER)
@@ -148,7 +161,7 @@ def checkout():
             return show_form()
         payment_method = form.payment_method.data
         shipping_address = (form.shipping_address.data or '').strip()
-        if payment_method not in payment_methods():
+        if payment_method not in payment_methods() and not (paid_by_wallet and payment_method == wallet.PAYMENT_METHOD):
             flash('Please choose Cash on Delivery or Lipa na M-Pesa.' if mpesa_enabled()
                   else 'Please choose Cash on Delivery - online M-Pesa payment is not available yet.', 'danger')
             return show_form()
@@ -215,17 +228,22 @@ def checkout():
                 order_cursor = conn.execute('''
                     INSERT INTO orders (user_id, subtotal, delivery_fee, total_amount, payment_method, shipping_address, status,
                                         contact_name, contact_phone, delivery_method, delivery_zone, delivery_landmark, delivery_lat, delivery_lng,
-                                        is_gift, sender_name, sender_phone, gift_message, promo_code_id, promo_code, discount, credit_used)
-                    VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                        is_gift, sender_name, sender_phone, gift_message, promo_code_id, promo_code, discount, credit_used, wallet_used)
+                    VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (current_user.id, subtotal, delivery_fee, total_amount, payment_method, shipping_address,
                       receiver_name, receiver_phone, 'pickup' if is_pickup else 'delivery', selected_zone['name'],
                       landmark, lat, lng, 1 if is_gift else 0, sender_name, sender_phone, gift_message,
-                      promo['id'] if promo else None, promo['code'] if promo else None, discount, credit_used))
+                      promo['id'] if promo else None, promo['code'] if promo else None, discount, credit_used, wallet_used))
                 order_id = order_cursor.lastrowid
                 if credit_used:
                     if referrals.balance(conn, current_user.id) < credit_used:     # spent in another tab meanwhile
                         raise CheckoutError('Your credit balance just changed - please check your total and try again.')
                     referrals.spend(conn, current_user.id, order_id, credit_used)
+                if wallet_used:
+                    try:
+                        wallet.spend(conn, current_user.id, order_id, wallet_used)
+                    except wallet.WalletError as e:                         # spent in another tab meanwhile
+                        raise CheckoutError(str(e))
                 if promo and not promos.take_use(conn, promo['id']):
                     raise CheckoutError(f"Sorry, code {promo['code']} was just used up. Remove it to order without it.")
 
@@ -264,7 +282,12 @@ def checkout():
 
                 elif payment_method == 'Cash on Delivery':
                     conn.execute("UPDATE orders SET status = 'Processing' WHERE id = ?", (order_id,))
-                    record_order_status(conn, order_id, 'Processing', 'Order received - pay when it arrives')
+                    record_order_status(conn, order_id, 'Processing', 'Order received - pay when it arrives' + (
+                        f' (KSh {wallet_used:,.0f} already paid from your wallet)' if wallet_used else ''))
+
+                elif payment_method == wallet.PAYMENT_METHOD:
+                    conn.execute("UPDATE orders SET status = 'Processing' WHERE id = ?", (order_id,))
+                    record_order_status(conn, order_id, 'Processing', 'Order received - paid in full from your wallet')
 
                 # 4. Remember the phone for next time, clear the cart
                 conn.execute('UPDATE users SET phone = ? WHERE id = ?', (contact_phone, current_user.id))
@@ -281,7 +304,8 @@ def checkout():
             elif save_problem:
                 flash(f'Your order is placed, but the address was not saved: {save_problem}', 'warning')
             log_activity("Order placed", user_id=current_user.id, details=f"Order ID: {order_id}, Total: {total_amount}, Payment: {payment_method}"
-                         + (f", Code: {promo['code']} (-{discount})" if promo else ''))
+                         + (f", Code: {promo['code']} (-{discount})" if promo else '')
+                         + (f", Wallet: {wallet_used}" if wallet_used else ''))
             notify_order_event(order_id, 'placed')
             alerts.order_event(order_id, 'new_order')
             return redirect(url_for('orders.order_details', order_id=order_id, placed=1))
@@ -622,12 +646,15 @@ def cancel_order(order_id):
                   "Please contact us and we'll sort it out.", 'warning')
             return redirect(url_for('orders.order_details', order_id=order_id))
         release_order_stock(conn, order_id)
-        record_order_status(conn, order_id, 'Cancelled', f'Cancelled by the customer - {reason}')
+        back = conn.execute('SELECT wallet_used FROM orders WHERE id = ?', (order_id,)).fetchone()['wallet_used'] or 0
+        record_order_status(conn, order_id, 'Cancelled', f'Cancelled by the customer - {reason}'
+                            + (f'. KSh {back:,.0f} is back in your wallet.' if back else ''))
         conn.commit()
     log_activity('Customer cancelled order', user_id=current_user.id, details=f'Order ID: {order_id}, reason: {reason}')
     notify_order_event(order_id, 'status')
     alerts.order_event(order_id, 'cancelled')
-    flash('Your order has been cancelled. Nothing more to pay.', 'success')
+    flash(f'Your order has been cancelled. KSh {back:,.0f} is back in your wallet.' if back
+          else 'Your order has been cancelled. Nothing more to pay.', 'success')
     return redirect(url_for('orders.order_details', order_id=order_id))
 
 

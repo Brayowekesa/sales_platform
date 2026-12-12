@@ -25,6 +25,7 @@ Contents:
 14. [Two-step login for admins](#14-two-step-login-for-admins)
 15. [Pamoja deals (buy together)](#15-pamoja-deals-buy-together)
 16. [Bulk upload and exports](#16-bulk-upload-and-exports)
+17. [Wallets (customers' money)](#17-wallets-customers-money)
 
 ---
 
@@ -577,3 +578,36 @@ The files are safe to open: text that starts like a spreadsheet formula (`=`, `+
 plain text, so a customer can't put a formula into your Excel. (In the CSV such text starts with an
 apostrophe, e.g. `'+254...`.) The files contain customer phone numbers and addresses - keep them private
 and delete them when you are done.
+
+---
+
+## 17. Wallets (customers' money)
+
+Customers can keep money with the shop and spend it later. Admin > **Wallets** shows who has money
+and the total you are holding.
+
+**Wallet money belongs to the customer.** It never expires, and you pay it back whenever they ask.
+Always keep at least the "Customers' money you hold" figure available.
+
+### Adding a top-up
+1. The customer pays the shop (M-Pesa to the till, or cash at the counter) and sends you the M-Pesa message.
+2. **Check the money is really in the till.** A forwarded or edited SMS is not proof.
+3. Admin > Wallets > find the customer > **Open wallet**.
+4. Enter the amount and the M-Pesa code (for cash, type `CASH`) and press **Add to wallet**.
+
+One M-Pesa code can only be added once, so the same payment can't be counted twice. A wallet can't go over
+the limit in Shop settings > Wallet (default KSh 50,000; 0 turns top-ups off).
+
+### Paying money back
+Send the money first (M-Pesa to their number, or cash), then open their wallet and use **Pay money back**.
+
+### What happens by itself
+- At checkout the wallet pays what's left, part or all of the order (the customer can untick it).
+  If it pays everything, the order shows payment "Wallet" and there is nothing to collect.
+- If the wallet pays part, the rider collects only the rest (shown as "Total to collect").
+- A cancelled order, or an M-Pesa payment that failed, puts the wallet money back. Reopening the order takes it again.
+- A Pamoja deal that ends cheaper gives the difference back to the wallet.
+- For a return, tick **Put it in the customer's wallet instead** when recording the refund.
+
+Every top-up and pay-back is in the wallet history with the staff member's name, and in the activity log.
+A member with wallet history can't be deleted.

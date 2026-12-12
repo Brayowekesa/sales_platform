@@ -147,6 +147,22 @@ def invite():
                            min_order=referrals.min_order(), title='Invite friends')
 
 
+@bp.route('/account/wallet')
+@login_required
+def wallet_page():
+    """The customer's wallet: balance, history, how to top up and how to get the money back."""
+    from shop import wallet
+    from shop.helpers import get_shop_settings
+    settings = get_shop_settings()
+    with get_db_connection() as conn:
+        balance = wallet.balance(conn, current_user.id)
+        entries = wallet.history(conn, current_user.id)
+    c = current_app.config
+    till = c.get('MPESA_TILL_NUMBER') if c.get('MPESA_ENV') == 'production' else ''
+    return render_template('account/wallet.html', balance=balance, entries=entries, till=till, shop=settings,
+                           limit=wallet.max_balance(settings), title='My wallet')
+
+
 @bp.route('/account/two-step/setup', methods=['GET', 'POST'])
 @login_required
 def setup():

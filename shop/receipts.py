@@ -54,6 +54,8 @@ def order_is_paid(order):
         return True
     if status in NOT_PAID_STATUSES:
         return False
+    if order.get('payment_method') == 'Wallet':      # paid in full from the wallet when ordered
+        return True
     return any(h['status'] == 'Paid' for h in order.get('history', []))
 
 

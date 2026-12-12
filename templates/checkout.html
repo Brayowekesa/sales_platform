@@ -32,12 +32,13 @@
                         {% endfor %}
                     </ul>
                     <dl class="summary-totals" data-subtotal="{{ subtotal }}" data-currency="{{ CURRENCY_SYMBOL }}"
-                        data-items-off="{{ items_off }}" data-free-delivery="{{ 1 if free_delivery else 0 }}" data-credit="{{ credit_possible }}">
+                        data-items-off="{{ items_off }}" data-free-delivery="{{ 1 if free_delivery else 0 }}" data-credit="{{ credit_possible }}" data-wallet="{{ wallet_available }}">
                         <div><dt>Subtotal</dt><dd>{{ subtotal|money }}</dd></div>
                         <div><dt>Delivery</dt><dd id="summary-delivery">{% if selected_zone %}{{ 'Free' if delivery_fee == 0 or free_delivery else delivery_fee|money }}{% else %}Choose below{% endif %}</dd></div>
                         {% if promo %}<div class="summary-discount"><dt>Code {{ promo.code }}</dt><dd id="summary-discount">{% if free_delivery %}Free delivery{% else %}- {{ items_off|money }}{% endif %}</dd></div>{% endif %}
                         {% if credit_possible %}<div class="summary-discount" id="credit-row"{% if not use_credit %} hidden{% endif %}><dt>Credit</dt><dd>- {{ credit_possible|money }}</dd></div>{% endif %}
-                        <div class="summary-total"><dt>Total</dt><dd id="summary-total">{{ total_amount|money }}</dd></div>
+                        {% if wallet_available > 0 %}<div class="summary-discount" id="wallet-row"{% if not wallet_used %} hidden{% endif %}><dt>From wallet</dt><dd id="wallet-amount">- {{ wallet_used|money }}</dd></div>{% endif %}
+                        <div class="summary-total"><dt>{{ 'Left to pay' if wallet_available > 0 else 'Total' }}</dt><dd id="summary-total">{{ total_amount|money }}</dd></div>
                     </dl>
                     </details>
                     {% if credit_available > 0 %}
@@ -50,6 +51,14 @@
                         {% else %}
                         <p class="mb-0 small text-muted"><i class="fas fa-gift mr-1" aria-hidden="true"></i> You have {{ credit_available|money }} credit. {{ credit_note }}</p>
                         {% endif %}
+                    </div>
+                    {% endif %}
+                    {% if wallet_available > 0 %}
+                    <div class="credit-box wallet-box">
+                        <div class="custom-control custom-checkbox">
+                            <input type="checkbox" class="custom-control-input" id="use_wallet" name="use_wallet" value="1" {{ 'checked' if use_wallet }}>
+                            <label class="custom-control-label" for="use_wallet"><i class="fas fa-wallet mr-1" aria-hidden="true"></i> Pay from my wallet <span class="text-muted">({{ wallet_available|money }} in it)</span></label>
+                        </div>
                     </div>
                     {% endif %}
                     {# Promo code: "Apply" reloads the page with the new total; nothing is ordered yet #}
@@ -216,15 +225,17 @@
                 {# ---------- 3. Payment ---------- #}
                 <section class="checkout-step">
                     <h2 class="checkout-step-title"><span class="step-no">3</span> Payment</h2>
+                    <p class="wallet-paid" id="wallet-paid"{% if not paid_by_wallet %} hidden{% endif %}><i class="fas fa-check-circle mr-1" aria-hidden="true"></i> <strong>Paid in full from your wallet.</strong> Nothing to pay when it arrives.</p>
+                    <div id="payment-choice"{% if paid_by_wallet %} hidden{% endif %}>
                     <div class="payment-options">
                         <label class="payment-option" for="cod">
-                            <input id="cod" name="payment_method" type="radio" value="Cash on Delivery" required {% if form.payment_method.data == 'Cash on Delivery' or not mpesa_on %}checked{% endif %}>
+                            <input id="cod" name="payment_method" type="radio" value="Cash on Delivery" {{ '' if paid_by_wallet else 'required' }} {% if form.payment_method.data == 'Cash on Delivery' or not mpesa_on %}checked{% endif %}>
                             <span class="payment-icon"><i class="fas fa-money-bill-wave"></i></span>
                             <span><strong>Cash on Delivery</strong><small class="gift-hide">Pay with cash or M-Pesa when your order arrives</small><small class="gift-only" hidden>They pay with cash or M-Pesa when it arrives - we'll tell them the amount</small></span>
                         </label>
 {% if mpesa_on %}
                         <label class="payment-option" for="mpesa">
-                            <input id="mpesa" name="payment_method" type="radio" value="Lipa na M-Pesa" required {% if form.payment_method.data == 'Lipa na M-Pesa' %}checked{% endif %}>
+                            <input id="mpesa" name="payment_method" type="radio" value="Lipa na M-Pesa" {{ '' if paid_by_wallet else 'required' }} {% if form.payment_method.data == 'Lipa na M-Pesa' %}checked{% endif %}>
                             <span class="payment-icon mpesa"><i class="fas fa-mobile-alt"></i></span>
                             <span><strong>Lipa na M-Pesa</strong><small>Get a payment prompt on your phone now</small></span>
                         </label>
@@ -242,6 +253,7 @@
                     {% else %}
                     <p class="small text-muted mt-2 mb-0"><i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Pay when your order arrives or when you collect it - cash or M-Pesa to the rider or at the counter.</p>
                     {% endif %}
+                    </div>
                 </section>
 
                 <button type="submit" class="btn btn-cart btn-lg btn-block place-order-btn">
@@ -264,6 +276,7 @@
     var subtotal = parseFloat(totals.dataset.subtotal) || 0, cur = totals.dataset.currency || 'KSh';
     var itemsOff = parseFloat(totals.dataset.itemsOff) || 0, freeDelivery = totals.dataset.freeDelivery === '1';
     var credit = parseFloat(totals.dataset.credit) || 0, useCredit = document.getElementById('use_credit');
+    var walletBal = parseFloat(totals.dataset.wallet) || 0, useWallet = document.getElementById('use_wallet');
     var fmt = function (v) { return cur + ' ' + (Math.round(v) === v ? v.toLocaleString('en-KE') : v.toLocaleString('en-KE', {minimumFractionDigits: 2, maximumFractionDigits: 2})); };
     var addressGroup = document.getElementById('address-group');
     function update() {
@@ -271,6 +284,20 @@
         var fee = z ? parseFloat(z.dataset.fee) || 0 : 0;
         if (freeDelivery) fee = 0;                     // promo code: free delivery
         var total = subtotal + fee - itemsOff - (useCredit && useCredit.checked ? credit : 0);
+        // wallet pays what's left, up to its balance (the server works it out again when the order is placed)
+        var fromWallet = (useWallet && useWallet.checked) ? Math.max(0, Math.min(walletBal, total)) : 0;
+        fromWallet = Math.round(fromWallet * 100) / 100;
+        total = Math.max(0, Math.round((total - fromWallet) * 100) / 100);
+        var walletRow = document.getElementById('wallet-row');
+        if (walletRow) {
+            walletRow.hidden = fromWallet <= 0;
+            document.getElementById('wallet-amount').textContent = '- ' + fmt(fromWallet);
+        }
+        var paidAll = fromWallet > 0 && total <= 0;
+        var choice = document.getElementById('payment-choice');
+        choice.hidden = paidAll;
+        document.getElementById('wallet-paid').hidden = !paidAll;
+        choice.querySelectorAll('input[name="payment_method"]').forEach(function (r) { r.required = !paidAll; });
         var creditRow = document.getElementById('credit-row');
         if (creditRow) creditRow.hidden = !(useCredit && useCredit.checked);
         document.getElementById('summary-delivery').textContent = z ? (fee === 0 ? 'Free' : fmt(fee)) : 'Choose below';
@@ -280,6 +307,7 @@
     }
     document.querySelectorAll('input[name="delivery_zone"]').forEach(function (r) { r.addEventListener('change', update); });
     if (useCredit) useCredit.addEventListener('change', update);
+    if (useWallet) useWallet.addEventListener('change', update);
     update();
 })();
 

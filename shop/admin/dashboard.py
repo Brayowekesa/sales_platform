@@ -76,7 +76,7 @@ def admin_dashboard():
         since_30 = local_day_start_utc(datetime.now(timezone.utc).astimezone(SHOP_TZ).date() - timedelta(days=29))
         cond, vals = not_a_sale_sql()
         total_sales = conn.execute(
-            f"""SELECT SUM(total_amount) FROM orders WHERE order_date >= ? AND {cond}
+            f"""SELECT SUM(total_amount + COALESCE(wallet_used, 0)) FROM orders WHERE order_date >= ? AND {cond}
                 AND (status = 'Delivered' OR status = 'Paid' OR (payment_method = 'Lipa na M-Pesa' AND transaction_id IS NOT NULL))""",
             (since_30, *vals)).fetchone()[0] or 0
         total_sales = max(0, total_sales - sum(float(r['refund_amount'] or 0) for r in refunds_between(conn, since_30)))
@@ -113,7 +113,7 @@ def admin_dashboard():
         since = today_start_utc()
         today_row = conn.execute(
             f"""SELECT COUNT(id) AS orders,
-                       SUM(CASE WHEN status NOT IN ({','.join('?' * len(NOT_A_SALE))}) THEN total_amount ELSE 0 END) AS sales
+                       SUM(CASE WHEN status NOT IN ({','.join('?' * len(NOT_A_SALE))}) THEN total_amount + COALESCE(wallet_used, 0) ELSE 0 END) AS sales
                 FROM orders WHERE order_date >= ?""",
             (*NOT_A_SALE, since)).fetchone()
         today_orders = today_row['orders'] or 0
@@ -340,7 +340,7 @@ def report_sales_over_time():
         with get_db_connection() as conn:
             cond, vals = not_a_sale_sql()
             rows = conn.execute(
-                f"SELECT order_date, total_amount FROM orders WHERE order_date >= ? AND order_date < ? AND {cond}",
+                f"SELECT order_date, total_amount + COALESCE(wallet_used, 0) AS total_amount FROM orders WHERE order_date >= ? AND order_date < ? AND {cond}",
                 (local_day_start_utc(start_date), local_day_start_utc(end_date + timedelta(days=1)), *vals)).fetchall()
             refunds = refunds_between(conn, local_day_start_utc(start_date), local_day_start_utc(end_date + timedelta(days=1)))
         by_day = {}

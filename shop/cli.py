@@ -128,7 +128,7 @@ def preflight_command():
 COPY_ORDER = ['users', 'products', 'product_variants', 'price_history', 'group_deals', 'promotions', 'delivery_zones', 'promo_codes', 'settings',
               'orders', 'credits', 'order_items', 'order_status_history', 'order_proofs', 'reviews', 'wishlists', 'carts', 'cart_reminders',
               'product_images', 'activity_logs', 'page_views', 'return_requests', 'return_items', 'return_photos', 'return_events',
-              'saved_addresses']
+              'saved_addresses', 'wallet_entries']
 
 
 @click.command('copy-to-postgres')
