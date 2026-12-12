@@ -545,7 +545,10 @@ Do these once on a new server, as your sudo user:
       ```
       and `sudo systemctl restart fail2ban`; `sudo fail2ban-client status sshd` shows banned IPs.
 - [ ] **Check HTTPS after going live** at [SSL Labs](https://www.ssllabs.com/ssltest/) (aim for A or
-      A+) and the headers at [securityheaders.com](https://securityheaders.com). Repeat after big changes.
+      A+) and the headers at [securityheaders.com](https://securityheaders.com), and run
+      `python3 deploy/security_scan.py YOUR_DOMAIN` from your computer. Repeat after big changes.
+- [ ] **Launch check is all green or yellow:** Admin > Launch check, or `flask --app app preflight`.
+- [ ] The steps above can be done in one go with `sudo bash deploy/server-setup.sh` (docs/GO_LIVE.md).
 - [ ] Docker itself is kept up to date (`sudo apt upgrade` covers it when installed from Docker's apt repository).
 
 ---
