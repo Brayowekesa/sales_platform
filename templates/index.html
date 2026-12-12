@@ -180,7 +180,7 @@
     <section class="all-products-section" id="all-products" aria-labelledby="all-title">
         <div class="section-title-bar section-title-row">
             <h2 id="all-title">{% if current_category and current_category != 'All' %}{{ current_category }}{% else %}All products{% endif %}</h2>
-            {% if products %}
+            {% if products or include_sold_out or min_price or max_price %}
             <form method="GET" action="{{ url_for('store.index') }}" class="sort-form">
                 {% if current_category and current_category != 'All' %}<input type="hidden" name="category" value="{{ current_category }}">{% endif %}
                 <span class="sort-count">{{ total_products }} product{{ '' if total_products == 1 else 's' }}</span>
@@ -190,7 +190,18 @@
                     <option value="price_low" {% if current_sort == 'price_low' %}selected{% endif %}>Price: low to high</option>
                     <option value="price_high" {% if current_sort == 'price_high' %}selected{% endif %}>Price: high to low</option>
                 </select>
-                <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Sort</button></noscript>
+                <label for="stock-filter" class="sr-only">Stock</label>
+                <select name="stock" id="stock-filter" class="form-control form-control-sm js-autosubmit">
+                    <option value="">In stock only</option>
+                    <option value="all" {% if include_sold_out %}selected{% endif %}>Include sold out</option>
+                </select>
+                <span class="price-range">
+                    <label for="min-price" class="sr-only">Lowest price</label>
+                    <input type="number" name="min_price" id="min-price" min="0" step="50" inputmode="numeric" placeholder="Min KSh" value="{{ '%g'|format(min_price) if min_price else '' }}" class="form-control form-control-sm">
+                    <label for="max-price" class="sr-only">Highest price</label>
+                    <input type="number" name="max_price" id="max-price" min="0" step="50" inputmode="numeric" placeholder="Max KSh" value="{{ '%g'|format(max_price) if max_price else '' }}" class="form-control form-control-sm">
+                </span>
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Apply</button>
             </form>
             {% endif %}
         </div>

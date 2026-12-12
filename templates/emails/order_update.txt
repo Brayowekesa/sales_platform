@@ -6,7 +6,7 @@ Hi {{ order.contact_name or order.username }},
 {% if note %}
 Note from us: {{ note }}
 {% endif %}
-Order #{{ order.id }}
+Order {{ order_no(order) }}
 {% for i in items %}- {{ i.name }}{% if i.variant_label %} ({{ i.variant_label }}){% endif %} x {{ i.quantity }}: {{ (i.price * i.quantity)|money }}
 {% endfor %}Delivery: {{ 'Free' if not order.delivery_fee else order.delivery_fee|money }}{% if order.discount %}
 Promo code{% if order.promo_code %} {{ order.promo_code }}{% endif %}: - {{ order.discount|money }}{% endif %}{% if order.credit_used %}

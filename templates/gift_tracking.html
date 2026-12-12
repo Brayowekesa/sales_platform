@@ -2,7 +2,7 @@
 {# Tracking page for someone receiving a gift order (no account, no prices). #}
 {% block title %}{{ title }} - {{ SITE_NAME }}{% endblock %}
 {% block meta_description %}Track your parcel{% endblock %}
-{% block wa_text %}Hi {{ SITE_NAME }}, I'm asking about a parcel sent to me{% if order %} (order #{{ order.id }}){% endif %}.{% endblock %}
+{% block wa_text %}Hi {{ SITE_NAME }}, I'm asking about a parcel sent to me{% if order %} (order {{ order_no(order) }}){% endif %}.{% endblock %}
 {% block content %}
 <div class="container gift-track my-4 my-md-5">
     {% if expired %}

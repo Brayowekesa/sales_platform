@@ -316,6 +316,12 @@ def _load_settings():
     return values
 
 
+def order_no(order):
+    """How customers see an order: its reference (ESA-7KQ4M2), or #id for orders made before references."""
+    ref = order.get('ref') if hasattr(order, 'get') else None
+    return ref or f"#{order['id']}"
+
+
 def get_shop_settings():
     return dict(shop_cache('settings', _load_settings))     # a copy: callers may change it
 

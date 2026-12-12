@@ -104,6 +104,17 @@
                         {{ form.display_order(class="form-control" + (" is-invalid" if form.display_order.errors else ""), type="number", min="0") }}
                         {{ errors(form.display_order) }}
                     </div>
+                    <div class="form-group">
+                        {{ form.starts_at.label(class="form-label") }}
+                        {{ form.starts_at(class="form-control" + (" is-invalid" if form.starts_at.errors else ""), type="datetime-local") }}
+                        {{ errors(form.starts_at) }}
+                    </div>
+                    <div class="form-group">
+                        {{ form.ends_at.label(class="form-label") }}
+                        {{ form.ends_at(class="form-control" + (" is-invalid" if form.ends_at.errors else ""), type="datetime-local") }}
+                        {{ errors(form.ends_at) }}
+                        <small class="form-text text-muted">Nairobi time. Set both to run a sale banner by itself, e.g. Black Friday.</small>
+                    </div>
                     <div class="form-actions">
                         {{ form.submit(class="btn btn-primary btn-block", value=('Add promotion' if action == 'Add' else 'Save promotion')) }}
                         <a href="{{ url_for('admin.admin_promotions') }}" class="btn btn-link btn-block">Cancel</a>

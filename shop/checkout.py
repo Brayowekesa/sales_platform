@@ -14,6 +14,7 @@ from shop import payment_records, promos, referrals, statuses as S, wallet
 from shop.db import get_db_connection
 from shop.helpers import delivery_fee_for
 from shop.order_money import mark_paid
+from shop.db import _new_order_ref
 from shop.payments import (WALLET_PAYMENT, CheckoutError, lipa_na_mpesa_stk_push, record_order_status,
                            release_order_stock, reserve_order_stock)
 from shop.variants import take_stock
@@ -104,6 +105,7 @@ def place_order(conn, user_id, q, d, payment_method, token=None):
           d['landmark'], d['lat'], d['lng'], 1 if d['is_gift'] else 0, d['sender_name'], d['sender_phone'], d['gift_message'],
           promo['id'] if promo else None, promo['code'] if promo else None, q.discount, q.credit_used, q.wallet_used,
           token)).lastrowid
+    conn.execute('UPDATE orders SET ref = ? WHERE id = ?', (_new_order_ref(conn), order_id))   # what customers see
     if q.credit_used:
         try:
             referrals.spend(conn, user_id, order_id, q.credit_used)   # locks, then checks the balance

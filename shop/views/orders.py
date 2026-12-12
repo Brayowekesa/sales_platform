@@ -432,16 +432,22 @@ def mpesa_callback():
         return jsonify({"ResultCode": 1, "ResultDesc": "Internal Server Error"}), 200 # Or 500 but M-Pesa might prefer 200
 
 
+ORDERS_PER_PAGE = 20
+
+
 @bp.route('/orders')
 @login_required
 def order_history():
+    page = max(1, min(request.args.get('page', 1, type=int), 10000))
     with get_db_connection() as conn:
+        total = conn.execute('SELECT COUNT(*) FROM orders WHERE user_id = ?', (current_user.id,)).fetchone()[0] or 0
         orders_raw = conn.execute('''
-            SELECT id, order_date, total_amount, status, payment_method, delivery_method, is_gift, contact_name
+            SELECT id, ref, order_date, total_amount, status, payment_method, delivery_method, is_gift, contact_name
             FROM orders
             WHERE user_id = ?
-            ORDER BY order_date DESC
-        ''', (current_user.id,)).fetchall()
+            ORDER BY order_date DESC, id DESC
+            LIMIT ? OFFSET ?
+        ''', (current_user.id, ORDERS_PER_PAGE, (page - 1) * ORDERS_PER_PAGE)).fetchall()
         # What was ordered: the first item of each order (with a photo) and how many more
         items = {}
         if orders_raw:
@@ -459,7 +465,8 @@ def order_history():
         order['items'] = items.get(order['id'], [])
         orders.append(order)
 
-    return render_template('order_history.html', orders=orders, title='Your Orders') 
+    return render_template('order_history.html', orders=orders, title='Your Orders', current_page=page,
+                           total_pages=(total + ORDERS_PER_PAGE - 1) // ORDERS_PER_PAGE, query_params={})
 
 
 @bp.route('/orders/<int:order_id>') # This is order_details for the user

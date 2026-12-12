@@ -5,7 +5,7 @@
 
 {% block body_class %}doc-receipt{% endblock %}
 {% block back_url %}{{ url_for('admin.admin_order_details', order_id=order.id) if as_staff else url_for('orders.order_details', order_id=order.id) }}{% endblock %}
-{% block back_label %}Order #{{ order.id }}{% endblock %}
+{% block back_label %}Order {{ order_no(order) }}{% endblock %}
 
 {% block document %}
 <main class="doc receipt">
@@ -29,7 +29,7 @@
             {% endif %}
         </div>
         <dl class="doc-meta">
-            <div><dt>Order no.</dt><dd>#{{ order.id }}</dd></div>
+            <div><dt>Order no.</dt><dd>{{ order_no(order) }}</dd></div>
             <div><dt>Date</dt><dd>{{ order.date_local }}</dd></div>
             <div><dt>Status</dt><dd>{{ status_word(order.status, pickup) }}</dd></div>
         </dl>

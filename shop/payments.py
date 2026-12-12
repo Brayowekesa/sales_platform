@@ -7,6 +7,7 @@ from datetime import datetime
 import requests
 from flask import current_app
 from shop import statuses as S
+from shop.db import DatabaseError, get_db_connection
 
 
 ALLOWED_PAYMENT_METHODS = ('Cash on Delivery', 'Lipa na M-Pesa')
@@ -128,6 +129,16 @@ def mpesa_base_url():
     return MPESA_BASE_URLS[env]
 
 
+def _account_reference(order_id):
+    """The order's customer reference (ESA-7KQ4M2) for the M-Pesa prompt; ORDER-<id> for older orders."""
+    try:
+        with get_db_connection() as conn:
+            row = conn.execute('SELECT ref FROM orders WHERE id = ?', (order_id,)).fetchone()
+        return (row and row['ref']) or f'ORDER-{order_id}'
+    except DatabaseError:
+        return f'ORDER-{order_id}'
+
+
 def lipa_na_mpesa_stk_push(amount, phone_number, order_id_ref):
     """Initiates an STK Push request to M-Pesa."""
     try:
@@ -137,6 +148,8 @@ def lipa_na_mpesa_stk_push(amount, phone_number, order_id_ref):
             phone_number = '254' + phone_number[1:]
         elif phone_number.startswith('+'):
             phone_number = phone_number[1:]
+
+        account_ref = _account_reference(order_id_ref)
 
         # 1. Get Access Token
         base_url = mpesa_base_url()
@@ -165,8 +178,8 @@ def lipa_na_mpesa_stk_push(amount, phone_number, order_id_ref):
             "PartyB": till or current_app.config['MPESA_BUSINESS_SHORT_CODE'], # who receives the money
             "PhoneNumber": phone_number, # Customer's phone number again
             "CallBackURL": current_app.config['MPESA_CALLBACK_URL'] + f"?order_id={order_id_ref}&sig={mpesa_callback_signature(order_id_ref)}", # order id + secret token
-            "AccountReference": f"ORDER-{order_id_ref}", # Custom reference for the transaction
-            "TransactionDesc": f"Payment for Order #{order_id_ref}"
+            "AccountReference": account_ref,      # what the customer sees on the M-Pesa prompt and message
+            "TransactionDesc": f"Payment for order {account_ref}"
         }
 
         response = requests.post(stk_push_url, json=payload, headers=headers, timeout=(5, 20))

@@ -7,7 +7,7 @@ from flask_mail import Message
 from shop.db import get_db_connection
 from shop.extensions import mail, token_serializer
 from shop.gifts import recipient_sms
-from shop.helpers import SITE_NAME, get_shop_settings, public_url
+from shop.helpers import SITE_NAME, get_shop_settings, order_no, public_url
 from shop.security import log_activity
 
 
@@ -152,7 +152,7 @@ def notify_order_event(order_id, event):
             message = ("We've added photos/video of the exact item we're packing for you. "
                        "Please take a look and tell us if it looks right.")
         elif event == 'placed':
-            headline = f"Order #{order_id} received"
+            headline = f"Order {order_no(order)} received"
             message = ('Check your phone and enter your M-Pesa PIN to complete the payment.' if order['status'] == 'Pending Payment'
                        else ("We'll call you when it's ready to collect." if is_pickup else "We'll call you to arrange delivery."))
             if is_gift:
@@ -175,7 +175,7 @@ def notify_order_event(order_id, event):
                                message=message, note=note, order_url=order_url, shop=shop, event=event)
         text = render_template('emails/order_update.txt', order=order, items=items, headline=headline,
                                message=message, note=note, order_url=order_url, shop=shop, event=event)
-        sms_text = f"{SITE_NAME}: {headline} (#{order_id}). {message}" + (f" {note}" if note else '')
+        sms_text = f"{SITE_NAME}: {headline} ({order_no(order)}). {message}" + (f" {note}" if note else '')
         if event == 'placed' and any(i.get('variant_label') for i in items):
             # sizes/colours in the confirmation text, so a wrong size can be caught early
             sms_text += ' Items: ' + ', '.join(f"{i['name']} ({i['variant_label']}) x{i['quantity']}" if i.get('variant_label')

@@ -796,7 +796,9 @@ body.with-navbar{padding-top:62px}
 .scroll-btns{gap:.4rem}
 .scroll-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--navy);display:inline-flex;align-items:center;justify-content:center;box-shadow:var(--shadow)}
 .scroll-btn:hover{border-color:var(--sky)}
-.sort-form{display:flex;align-items:center;gap:.6rem;margin:0}
+.sort-form{display:flex;align-items:center;gap:.6rem;margin:0;flex-wrap:wrap}
+.sort-form .price-range{display:flex;gap:.4rem}
+.sort-form .price-range input{width:6.5em;min-height:40px;font-size:.88rem}
 .sort-count{color:var(--muted);font-size:.88rem;white-space:nowrap}
 .sort-form select{width:auto;min-height:40px;font-size:.88rem}
 @media(max-width:576px){.sort-form{width:100%;justify-content:space-between}}
