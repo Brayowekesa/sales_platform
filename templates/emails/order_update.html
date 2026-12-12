@@ -9,7 +9,7 @@
     <p style="margin:0 0 4px;font-size:15px;line-height:1.5;">Hi {{ order.contact_name or order.username }},</p>
     <p style="margin:0 0 16px;font-size:15px;line-height:1.5;">{{ message }}</p>
     {% if note %}<p style="margin:0 0 16px;padding:12px 14px;background:#e8f3fc;border-radius:8px;font-size:14px;"><strong>Note from us:</strong> {{ note }}</p>{% endif %}
-    <p style="margin:0 0 6px;font-size:13px;color:#5b6b82;">Order #{{ order.id }}</p>
+    <p style="margin:0 0 6px;font-size:13px;color:#5b6b82;">Order {{ order_no(order) }}</p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e1e8f0;font-size:14px;">
       {% for i in items %}
       <tr><td style="padding:8px 0;border-bottom:1px solid #f1f5f9;">{{ i.name }}{% if i.variant_label %} <strong>({{ i.variant_label }})</strong>{% endif %} × {{ i.quantity }}</td><td align="right" style="padding:8px 0;border-bottom:1px solid #f1f5f9;">{{ (i.price * i.quantity)|money }}</td></tr>

@@ -1,8 +1,8 @@
 {% extends "layout.html" %}
 {% from 'includes/_macros.html' import status_badge, status_word %}
 
-{% block title %}Order #{{ order.id }} - {{ SITE_NAME }}{% endblock %}
-{% block wa_text %}Hi, I have a question about my order #{{ order.id }}.{% endblock %}
+{% block title %}Order {{ order_no(order) }} - {{ SITE_NAME }}{% endblock %}
+{% block wa_text %}Hi, I have a question about my order {{ order_no(order) }}.{% endblock %}
 
 {% block content %}
 <div class="container order-page my-4 my-md-5">
@@ -32,7 +32,7 @@
 
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <div>
-            <h2 class="mb-0">Order #{{ order.id }}</h2>
+            <h2 class="mb-0">Order {{ order_no(order) }}</h2>
             <small class="text-muted">Placed {{ order.order_date_formatted }}</small>
         </div>
         <div class="order-actions">
@@ -49,7 +49,7 @@
     <details class="cancel-box mb-3">
         <summary><i class="fas fa-times-circle mr-1" aria-hidden="true"></i> Need to cancel this order?</summary>
         <form method="POST" action="{{ url_for('orders.cancel_order', order_id=order.id) }}" class="cancel-form"
-              onsubmit="return confirm('Cancel order #{{ order.id }}? This can\'t be undone.');">
+              onsubmit="return confirm('Cancel order {{ order_no(order) }}? This can\'t be undone.');">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <p class="small text-muted mb-2">You can cancel until we send it. {% if order.wallet_used %}Money paid from your wallet goes straight back into it.{% elif order.payment_method == 'Cash on Delivery' %}Nothing has been paid, so there's nothing to refund.{% endif %}</p>
             <label for="cancel-reason" class="form-label small">Why are you cancelling? <span class="text-muted">(helps us improve)</span></label>
@@ -266,8 +266,8 @@
                     <dt>Status</dt><dd>{{ status_badge(order.status, 'customer', order.delivery_method == 'pickup') }}</dd>
                 </dl>
                 <p class="small text-muted mb-0 mt-3">Questions about this order?
-                    {% if SHOP.whatsapp_link %}<a href="{{ SHOP.whatsapp_link }}?text={{ ('Hi, I have a question about my order #' ~ order.id)|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> Ask on WhatsApp</a> or
-                    {% endif %}<a href="{{ url_for('pages.page_contact') }}">contact us</a> and mention order #{{ order.id }}.</p>
+                    {% if SHOP.whatsapp_link %}<a href="{{ SHOP.whatsapp_link }}?text={{ ('Hi, I have a question about my order ' ~ order_no(order))|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> Ask on WhatsApp</a> or
+                    {% endif %}<a href="{{ url_for('pages.page_contact') }}">contact us</a> and mention order {{ order_no(order) }}.</p>
             </div>
         </div>
     </div>

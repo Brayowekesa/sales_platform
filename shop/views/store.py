@@ -2,11 +2,13 @@
 import re
 from shop.recommend import also_like, recent_ids, recently_viewed, remember_view
 from shop.reminders import maybe_send_in_background
-from shop.deals import deal_info, open_deal_for_product, open_deals
+from shop.deals import deal_info, open_deal_for_product, open_deals, utc_now_str
 from shop.pricing import price_chart
 from datetime import datetime
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
+from shop import search as product_search
+from shop.analytics import local_today
 from shop.categories import ACTIVE, DRAFT, ON_SALE
 from shop.db import DatabaseError, IntegrityError, get_db_connection
 from shop.forms import ReviewForm
@@ -54,7 +56,12 @@ def index():
     if sort not in SORT_ORDERS:
         sort = 'newest'
     page = max(1, min(request.args.get('page', 1, type=int), 10000))   # a huge or negative page can't break the query
-    per_page = 9  # Number of products for the main paginated grid
+    per_page = 12  # fills 2-, 3- and 4-column grids evenly
+    include_sold_out = request.args.get('stock') == 'all'           # default: in-stock items only
+    min_price = request.args.get('min_price', type=float)
+    max_price = request.args.get('max_price', type=float)
+    min_price = min_price if min_price and min_price > 0 else None
+    max_price = max_price if max_price and max_price > 0 else None
 
     # Initialize lists
     active_promotions = []
@@ -66,7 +73,9 @@ def index():
         with get_db_connection() as conn:
             # Fetch active promotions
             active_promotions_raw = conn.execute(
-                'SELECT * FROM promotions WHERE is_active = 1 ORDER BY display_order ASC, id DESC'
+                '''SELECT * FROM promotions WHERE is_active = 1
+                   AND (starts_at IS NULL OR starts_at <= ?) AND (ends_at IS NULL OR ends_at > ?)
+                   ORDER BY display_order ASC, id DESC''', (utc_now_str(), utc_now_str())   # scheduled banners
             ).fetchall()
             for promo_row in active_promotions_raw:
                 active_promotions.append(dict(promo_row))
@@ -84,6 +93,14 @@ def index():
             if category_filter != 'All':
                 filter_conditions.append('category = ?')
                 query_values.append(category_filter)
+            if not include_sold_out:
+                filter_conditions.append('stock > 0')
+            if min_price is not None:
+                filter_conditions.append('price >= ?')
+                query_values.append(min_price)
+            if max_price is not None:
+                filter_conditions.append('price <= ?')
+                query_values.append(max_price)
             
             # search_term = request.args.get('q')
             # if search_term:
@@ -159,6 +176,11 @@ def index():
         pagination_query_params['category'] = category_filter
     if sort != 'newest':
         pagination_query_params['sort'] = sort
+    if include_sold_out:
+        pagination_query_params['stock'] = 'all'
+    for key, value in (('min_price', min_price), ('max_price', max_price)):
+        if value is not None:
+            pagination_query_params[key] = f'{value:g}'
     # if search_term: 
     #     pagination_query_params['q'] = search_term
 
@@ -182,6 +204,7 @@ def index():
         # categories=page_categories,           # Only if you fetch page_categories specifically here
         current_category=category_filter,
         current_sort=sort,
+        include_sold_out=include_sold_out, min_price=min_price, max_price=max_price,
         per_page=per_page,
         current_page=page,
         total_pages=total_pages,
@@ -364,20 +387,12 @@ def search():
         return render_template('search_results.html', query=query, results=[], title='Search', total_results=0, total_pages=0, endpoint='store.search', query_params={'query': query})
 
 
+    query = query[:100]
     with get_db_connection() as conn:
-        search_term = f'%{query}%'
-        # Adjusted to search only in name and description for more relevance usually
-        match = f"{ON_SALE} AND (lower(name) LIKE lower(?) OR lower(description) LIKE lower(?))"
-        count_query_sql = f"SELECT COUNT(id) FROM products WHERE {match}"
-        results_query_sql = f"SELECT * FROM products WHERE {match} ORDER BY name LIMIT ? OFFSET ?"
-        
-        params = (search_term, search_term)
-        
-        total_results_data = conn.execute(count_query_sql, params).fetchone()
-        total_results = total_results_data[0] if total_results_data else 0
-        
-        # dicts, so the product card can check the honest discount (it uses .get) like on the home page
-        results = [dict(r) for r in conn.execute(results_query_sql, params + (per_page, (page - 1) * per_page)).fetchall()]
+        # ranked on PostgreSQL, name matches first on SQLite; on sale only, in stock first (shop/search.py)
+        total_results, results = product_search.find(conn, query, per_page, (page - 1) * per_page)
+        if not total_results and page == 1:
+            product_search.record_miss(conn, query, local_today().isoformat())    # owner sees it under Reports > Visitors
 
     total_pages = (total_results + per_page - 1) // per_page if total_results > 0 else 0
     

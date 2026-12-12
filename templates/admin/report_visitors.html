@@ -117,6 +117,18 @@
     </div>
 </div>
 {% endif %}
+
+{% if r.search_misses %}
+<div class="card">
+    {% call card_head('Searches that found nothing', 'fa-search') %}<span class="text-muted">what people looked for</span>{% endcall %}
+    <div class="card-body">
+        <p class="small text-muted">Stock these, or add the word to a product's name or description so it can be found.</p>
+        <ul class="list-inline mb-0">
+            {% for m in r.search_misses %}<li class="list-inline-item mb-2"><span class="tag tag-muted">{{ m.term }} · {{ m.searches }}</span></li>{% endfor %}
+        </ul>
+    </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block admin_scripts_extra %}

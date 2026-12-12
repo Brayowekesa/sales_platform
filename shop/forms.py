@@ -172,6 +172,8 @@ class PromotionForm(FlaskForm):
     is_active = BooleanField('Show on the home page', default=True)
     display_order = IntegerField('Position (0 = first)', default=0, 
                                  validators=[Optional(), NumberRange(min=0)])
+    starts_at = StringField('Show from (optional)', validators=[Optional(), Length(max=20)])   # Nairobi time
+    ends_at = StringField('Hide after (optional)', validators=[Optional(), Length(max=20)])
     submit = SubmitField('Save Promotion')
 
 

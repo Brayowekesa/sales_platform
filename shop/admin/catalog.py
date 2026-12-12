@@ -17,6 +17,7 @@ from shop.images import save_clean_image
 from shop.variants import load_variants, parse_admin_form, save_admin_variants, summaries
 
 from shop.admin import bp
+from shop.admin.promos import _dates_ok, _local_to_utc, _utc_to_input
 
 
 @bp.route('/products')
@@ -418,7 +419,7 @@ def promotion_link_choices():
 def admin_add_promotion():
     form = PromotionForm()
 
-    if form.validate_on_submit():
+    if form.validate_on_submit() and _dates_ok(form):
         image_filename_for_db = None
         if form.image.data and form.image.data.filename:
             image_file = form.image.data
@@ -452,10 +453,11 @@ def admin_add_promotion():
                 conn.execute('''
                     INSERT INTO promotions (title, image_path, target_url, alt_text, 
                                             original_price, promo_price, discount_text, 
-                                            is_active, display_order, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                                            is_active, display_order, starts_at, ends_at, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
                 ''', tuple(promo_data_to_save[k] for k in ('title', 'image_path', 'target_url', 'alt_text', 'original_price',
-                                                          'promo_price', 'discount_text', 'is_active', 'display_order')))
+                                                          'promo_price', 'discount_text', 'is_active', 'display_order'))
+                     + (_local_to_utc(form.starts_at.data), _local_to_utc(form.ends_at.data)))
                 conn.commit()
             flash('Promotion added successfully!', 'success')
             # log_activity("Admin added promotion", user_id=current_user.id, details=f"Title: {form.title.data}")
@@ -486,9 +488,9 @@ def admin_edit_promotion(promo_id):
         return redirect(url_for('admin.admin_promotions'))
 
     form = PromotionForm() # Create empty form first
-    
 
-    if form.validate_on_submit(): # POST request
+
+    if form.validate_on_submit() and _dates_ok(form): # POST request
         new_image_filename_for_db = promotion_data_dict['image_path'] # Keep old image by default
 
         if form.image.data and form.image.data.filename: 
@@ -532,10 +534,12 @@ def admin_edit_promotion(promo_id):
             with get_db_connection() as conn:
                 conn.execute('''
                     UPDATE promotions SET title=?, image_path=?, target_url=?, alt_text=?, original_price=?,
-                                          promo_price=?, discount_text=?, is_active=?, display_order=?
+                                          promo_price=?, discount_text=?, is_active=?, display_order=?,
+                                          starts_at=?, ends_at=?
                     WHERE id=?
                 ''', tuple(promo_data_to_update[k] for k in ('title', 'image_path', 'target_url', 'alt_text', 'original_price',
-                                                            'promo_price', 'discount_text', 'is_active', 'display_order', 'promo_id')))
+                                                            'promo_price', 'discount_text', 'is_active', 'display_order'))
+                     + (_local_to_utc(form.starts_at.data), _local_to_utc(form.ends_at.data), promo_id))
                 conn.commit()
             flash('Promotion updated successfully!', 'success')
             # log_activity("Admin edited promotion", user_id=current_user.id, details=f"Promotion ID: {promo_id}")
@@ -556,6 +560,8 @@ def admin_edit_promotion(promo_id):
         form.discount_text.data = promotion_data_dict.get('discount_text')
         form.is_active.data = bool(promotion_data_dict['is_active'])
         form.display_order.data = promotion_data_dict['display_order']
+        form.starts_at.data = _utc_to_input(promotion_data_dict.get('starts_at'))
+        form.ends_at.data = _utc_to_input(promotion_data_dict.get('ends_at'))
         return render_template(
             'admin/add_edit_promotion.html', link_choices=promotion_link_choices(),
             form=form,

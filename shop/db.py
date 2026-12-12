@@ -28,7 +28,7 @@ IntegrityError = (sqlite3.IntegrityError,) + ((psycopg.IntegrityError,) if psyco
 DatabaseError = (sqlite3.Error,) + ((psycopg.Error,) if psycopg else ())
 
 # Tables without an "id" column (INSERTs into these don't return a new id)
-_NO_ID_TABLES = {'settings', 'schema_version'}
+_NO_ID_TABLES = {'settings', 'schema_version', 'search_misses'}
 _pools = {}
 
 
@@ -804,6 +804,56 @@ def _migration_27_exact_money(conn):
             conn.execute(f'ALTER TABLE {table} ALTER COLUMN {col} TYPE NUMERIC(12,2) USING round({col}::numeric, 2)')
 
 
+def _migration_28_search(conn):
+    """Ranked product search on PostgreSQL (full-text index, near matches) and a count of searches that found nothing."""
+    conn.execute('''CREATE TABLE IF NOT EXISTS search_misses (
+        term TEXT NOT NULL,
+        day TEXT NOT NULL,                         -- Nairobi date, like page_views.day
+        searches INTEGER NOT NULL DEFAULT 1,
+        PRIMARY KEY (term, day))''')
+    if conn.dialect != 'postgres':
+        return
+    conn.execute("""ALTER TABLE products ADD COLUMN search_doc tsvector GENERATED ALWAYS AS (
+        setweight(to_tsvector('simple', coalesce(name, '')), 'A') ||
+        setweight(to_tsvector('simple', coalesce(category, '')), 'B') ||
+        setweight(to_tsvector('simple', coalesce(description, '')), 'C')) STORED""")
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_products_search ON products USING GIN (search_doc)')
+    # Near matches need the pg_trgm extension; a database user that may not add it still gets full-text search
+    conn.execute('SAVEPOINT trgm')
+    try:
+        conn.execute('CREATE EXTENSION IF NOT EXISTS pg_trgm')
+        conn.execute('CREATE INDEX IF NOT EXISTS idx_products_name_trgm ON products USING GIN (lower(name) gin_trgm_ops)')
+        conn.execute('RELEASE SAVEPOINT trgm')
+    except DatabaseError:
+        conn.execute('ROLLBACK TO SAVEPOINT trgm')
+
+
+def _migration_29_banner_schedule(conn):
+    """Home-page banners can start and end by themselves (a Black Friday banner set up in advance)."""
+    t = _TYPES[conn.dialect]
+    conn.execute(f'ALTER TABLE promotions ADD COLUMN starts_at {t["TS"]}')   # UTC; empty = shown now
+    conn.execute(f'ALTER TABLE promotions ADD COLUMN ends_at {t["TS"]}')     # UTC; empty = no end
+
+
+def _migration_30_order_refs(conn):
+    """Customer-facing order references (ESA-7KQ4M2) instead of the running order number."""
+    conn.execute('ALTER TABLE orders ADD COLUMN ref TEXT')
+    for row in conn.execute('SELECT id FROM orders WHERE ref IS NULL').fetchall():
+        conn.execute('UPDATE orders SET ref = ? WHERE id = ?', (_new_order_ref(conn), row[0]))
+    conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS ux_orders_ref ON orders(ref)')
+
+
+ORDER_REF_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'    # no 0/O or 1/I, easy to read out on the phone
+
+
+def _new_order_ref(conn):
+    import secrets
+    while True:
+        ref = 'ESA-' + ''.join(secrets.choice(ORDER_REF_LETTERS) for _ in range(6))
+        if not conn.execute('SELECT 1 FROM orders WHERE ref = ?', (ref,)).fetchone():
+            return ref
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -833,6 +883,9 @@ MIGRATIONS = [
     (25, 'product status (draft, archived), categories table', _migration_25_product_status_and_categories),
     (26, 'staff roles (owner, manager, packer)', _migration_26_staff_roles),
     (27, 'exact money amounts on PostgreSQL (NUMERIC)', _migration_27_exact_money),
+    (28, 'ranked product search; searches that found nothing', _migration_28_search),
+    (29, 'banner start and end times', _migration_29_banner_schedule),
+    (30, 'customer-facing order references', _migration_30_order_refs),
 ]
 
 

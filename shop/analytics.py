@@ -185,7 +185,9 @@ def visitor_report(conn, start, end):
     devices = {r['device']: r['n'] for r in conn.execute(
         f'SELECT device, COUNT(DISTINCT {visit}) AS n FROM page_views WHERE day >= ? AND day <= ? GROUP BY device',
         (a, b)).fetchall()}
+    from shop.search import top_misses
     return {
+        'search_misses': top_misses(conn, a, b),
         'visits': total_visits, 'page_views': page_views, 'orders': orders,
         'conversion': round(100 * orders / total_visits, 1) if total_visits else 0,
         'pages_per_visit': round(page_views / total_visits, 1) if total_visits else 0,

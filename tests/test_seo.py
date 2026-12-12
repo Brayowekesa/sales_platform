@@ -137,7 +137,11 @@ def test_home_without_address_is_online_store(site):
     assert shop['@type'] == 'OnlineStore' and 'address' not in shop
 
 
-def test_category_canonical_title_and_description(site):
+def test_category_canonical_title_and_description(site, db):
+    c = db()                                           # 12 per page: two more notebooks make a page 2
+    c.execute("INSERT INTO products(name,category,stock,price) VALUES('Notebook A4','Office & School',5,200),"
+              "('Notebook A6','Office & School',5,120)")
+    c.commit()
     client = site.test_client()
     html = head(client.get('/?category=Electronics&sort=price_low&utm_campaign=x').get_data(as_text=True))
     assert canonical(html) == SITE + '/?category=Electronics'
