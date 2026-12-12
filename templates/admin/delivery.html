@@ -65,7 +65,7 @@
             </div>
             <div class="form-row">
                 <div class="form-group col-md-3">{{ form.fee.label(class="form-label") }} {{ form.fee(class="form-control", step="10") }}{{ errors(form.fee) }}</div>
-                <div class="form-group col-md-4">{{ form.free_over.label(class="form-label", text="Free when the order reaches (KSh)") }} {{ form.free_over(class="form-control", placeholder="Optional, e.g. 3000") }}{{ errors(form.free_over) }}</div>
+                <div class="form-group col-md-4">{{ form.free_over.label(class="form-label", text="Free when the items reach (KSh, after discounts)") }} {{ form.free_over(class="form-control", placeholder="Optional, e.g. 3000") }}{{ errors(form.free_over) }}</div>
                 <div class="form-group col-md-2">{{ form.sort_order.label(class="form-label", text="Position") }} {{ form.sort_order(class="form-control") }}<small class="form-text text-muted">0 = top</small></div>
                 <div class="form-group col-md-3 d-flex align-items-center pt-md-4">
                     <div class="custom-control custom-switch">{{ form.is_active(class="custom-control-input") }} {{ form.is_active.label(class="custom-control-label") }}</div>

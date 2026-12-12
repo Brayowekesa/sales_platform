@@ -147,6 +147,57 @@ def invite():
                            min_order=referrals.min_order(), title='Invite friends')
 
 
+class PhoneForm(FlaskForm):
+    phone = StringField('Phone number', validators=[DataRequired(), Length(max=20)])
+    submit = SubmitField('Text me a code')
+
+
+@bp.route('/account/phone', methods=['GET', 'POST'])
+@login_required
+def phone():
+    """Confirm a phone number with an SMS code (invite credit needs one)."""
+    from shop import phone_check, referrals
+    from shop.addresses import clean_phone
+    form, code_form = PhoneForm(prefix='p'), CodeForm(prefix='c')
+    nxt = request.args.get('next')
+    nxt = nxt if is_safe_next_url(nxt) else None
+    with get_db_connection() as conn:
+        if request.method == 'POST' and request.form.get('step') == 'send' and form.validate_on_submit():
+            number = clean_phone(form.phone.data)
+            if not number:
+                flash('Enter a Kenyan mobile number, e.g. 0712 345 678.', 'warning')
+            elif not phone_check.available():
+                flash("Phone checks aren't available right now. Please try again later.", 'warning')
+            else:
+                try:
+                    phone_check.send_code(conn, current_user.id, number)
+                    flash('We sent a 6-digit code by SMS. Enter it below.', 'info')
+                except phone_check.PhoneCheckError as e:
+                    flash(str(e), 'warning')
+            return redirect(url_for('account.phone', next=nxt))
+        if request.method == 'POST' and request.form.get('step') == 'confirm' and code_form.validate_on_submit():
+            try:
+                number = phone_check.confirm(conn, current_user.id, code_form.code.data)
+                given = referrals.give_welcome_credit(conn, current_user.id)
+                conn.commit()
+            except phone_check.PhoneCheckError as e:
+                flash(str(e), 'warning')
+                return redirect(url_for('account.phone', next=nxt))
+            log_activity('Phone number confirmed', user_id=current_user.id)
+            flash('Your phone number is confirmed.' + (f' KSh {given:,.0f} welcome credit is now in your account.' if given else ''),
+                  'success')
+            return redirect(nxt or url_for('account.phone'))
+        verified = phone_check.verified_phone(conn, current_user.id)
+        waiting = referrals.waiting_for_phone(conn, current_user.id)
+        saved = conn.execute('SELECT phone FROM users WHERE id = ?', (current_user.id,)).fetchone()['phone']
+    pending = phone_check.pending(current_user.id)
+    if not form.phone.data:
+        form.phone.data = ('0' + pending['phone'][4:]) if pending else saved
+    return render_template('account/phone.html', form=form, code_form=code_form, verified=verified, pending=pending,
+                           waiting=waiting, amount=referrals.reward_amount(), available=phone_check.available(),
+                           next=nxt, title='Confirm your phone number')
+
+
 @bp.route('/account/wallet')
 @login_required
 def wallet_page():

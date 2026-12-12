@@ -220,10 +220,10 @@ def test_deal_saving_on_a_wallet_paid_order_goes_back_to_the_wallet(app, login, 
     jane.post('/checkout', data={'contact_name': 'Jane', 'contact_phone': '0712345678', 'delivery_zone': pickup, 'use_wallet': '1'})
     oid, total, used, method, status = last_order(db)
     assert (total, used, method) == (0, 2000, 'Wallet') and balance(db) == 3000
+    top_up(admin, db().execute("SELECT id FROM users WHERE username='amos'").fetchone()[0], 5000, 'QWE123RTY8')
     amos = login('amos', 'pass1234')
     amos.post(f'/deals/{deal}/join', data={'quantity': 1})
-    amos.post('/checkout', data={'contact_name': 'Amos', 'contact_phone': '0722345678', 'delivery_zone': pickup,
-                                 'payment_method': 'Cash on Delivery'})
+    amos.post('/checkout', data={'contact_name': 'Amos', 'contact_phone': '0722345678', 'delivery_zone': pickup, 'use_wallet': '1'})
     admin.post(f'/admin/deals/{deal}/end')
     oid2, total, used, method, status = db().execute('SELECT id, total_amount, wallet_used, payment_method, status FROM orders WHERE id = ?',
                                                      (oid,)).fetchone()

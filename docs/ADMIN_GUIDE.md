@@ -504,6 +504,9 @@ person, not per item.
 ### While the deal runs
 
 - Customers join from the deal page; the item goes to checkout at the current deal price.
+- **Deals are paid upfront**, by Lipa na M-Pesa or from the wallet. Cash on delivery isn't offered
+  for an order with a deal item, so only buyers who really paid count towards the price. (Without
+  online M-Pesa, deal buyers pay from their wallet.)
 - **Don't send deal orders yet.** The order page shows "In a Pamoja deal" and the shop refuses
   *Shipped* or *Delivered* until the deal has ended, because the final price isn't known.
 - You can **Extend** a deal (only later, never earlier) or **End now**.
@@ -514,7 +517,6 @@ The deal ends by itself at the end time (see "Ending deals on time" in OPERATION
 click **End now**. Then:
 
 - Every buyer's order is lowered to the final price, and they get an email/SMS.
-- **Cash on delivery:** collect the new, lower total shown on the order.
 - **Paid by M-Pesa:** the order page shows a blue box "Refund KSh ... to the customer's M-Pesa".
   Send that amount back; the deals list shows how many refunds are due for each deal.
 - Now pack and send the orders as usual.

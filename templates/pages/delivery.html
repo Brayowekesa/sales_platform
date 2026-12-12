@@ -12,7 +12,7 @@
             {% if z.eta %}<span class="zone-eta"><i class="far fa-clock" aria-hidden="true"></i> {{ z.eta }}</span>{% endif %}
             {% if z.details %}<p class="zone-details-text">{{ z.details }}</p>{% endif %}
             {% if z.kind == 'pickup' and (SHOP.address or SHOP.hours) %}<p class="zone-details-text">{% if SHOP.address %}<i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ SHOP.address }}{% endif %}{% if SHOP.hours %}{% if SHOP.address %}<br>{% endif %}<i class="far fa-calendar-alt" aria-hidden="true"></i> {{ SHOP.hours }}{% endif %}</p>{% endif %}
-            {% if z.free_over and z.fee %}<span class="zone-free">Free over {{ z.free_over|money }}</span>{% endif %}
+            {% if z.free_over and z.fee %}<span class="zone-free">Free over {{ z.free_over|money }} (after discounts)</span>{% endif %}
         </div>
     </li>
     {% endfor %}

@@ -10,8 +10,10 @@
         </div>
     </form>
     {% endif %}
+    {% if not deal_order %}
     <form method="POST" action="{{ url_for('orders.pay_on_delivery', order_id=order.id) }}" class="mt-2 js-once">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="btn btn-link btn-sm px-0"><i class="fas fa-money-bill-wave mr-1" aria-hidden="true"></i> Pay {{ 'when I collect it' if order.delivery_method == 'pickup' else 'on delivery' }} instead</button>
     </form>
+    {% endif %}
 </div>

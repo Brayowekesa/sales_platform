@@ -843,6 +843,14 @@ def _migration_30_order_refs(conn):
     conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS ux_orders_ref ON orders(ref)')
 
 
+def _migration_31_verified_phones(conn):
+    """Phone numbers confirmed by an SMS code (invite credit needs one; one account per number)."""
+    t = _TYPES[conn.dialect]
+    conn.execute('ALTER TABLE users ADD COLUMN phone_verified TEXT')        # +2547XXXXXXXX
+    conn.execute(f"ALTER TABLE users ADD COLUMN phone_verified_at {t['TS']}")
+    conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS ux_users_phone_verified ON users(phone_verified) WHERE phone_verified IS NOT NULL')
+
+
 ORDER_REF_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'    # no 0/O or 1/I, easy to read out on the phone
 
 
@@ -886,6 +894,7 @@ MIGRATIONS = [
     (28, 'ranked product search; searches that found nothing', _migration_28_search),
     (29, 'banner start and end times', _migration_29_banner_schedule),
     (30, 'customer-facing order references', _migration_30_order_refs),
+    (31, 'verified phone numbers', _migration_31_verified_phones),
 ]
 
 

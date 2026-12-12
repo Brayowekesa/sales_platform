@@ -95,7 +95,7 @@
             <div class="order-stopped">
                 <i class="fas fa-times-circle"></i>
                 <div><strong>{{ order.status }}</strong>
-                    <p class="mb-0">{% if order.status == 'Payment Failed' and pay_on_delivery %}The M-Pesa payment didn't go through. Your order is kept with the same prices{% if order.promo_code %} and code {{ order.promo_code }}{% endif %} - pay again below, or pay when it arrives.{% elif order.status == 'Payment Failed' %}The M-Pesa payment didn't go through. Your items were returned to stock - you can order again any time.{% else %}This order is no longer active. Contact us if you have questions.{% endif %}</p>
+                    <p class="mb-0">{% if order.status == 'Payment Failed' and pay_on_delivery %}The M-Pesa payment didn't go through. Your order is kept with the same prices{% if order.promo_code %} and code {{ order.promo_code }}{% endif %} - pay again below{% if not deal_order %}, or pay when it arrives{% endif %}.{% elif order.status == 'Payment Failed' %}The M-Pesa payment didn't go through. Your items were returned to stock - you can order again any time.{% else %}This order is no longer active. Contact us if you have questions.{% endif %}</p>
                 </div>
             </div>
             {% if order.status == 'Payment Failed' and pay_on_delivery %}{% set pay_label = 'Pay again with M-Pesa' %}{% include 'includes/_pay_again.html' %}{% endif %}
