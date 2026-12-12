@@ -622,6 +622,12 @@ def _migration_19_wallet(conn):
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_wallet_topup_ref ON wallet_entries(reference) WHERE kind = 'topup'")
 
 
+def _migration_20_checkout_token(conn):
+    """One order per checkout page: a repeat tap on "Place order" finds the order already made."""
+    conn.execute('ALTER TABLE orders ADD COLUMN checkout_token TEXT')
+    conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS ux_orders_checkout_token ON orders(checkout_token)')
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -643,6 +649,7 @@ MIGRATIONS = [
     (17, 'returns requests', _migration_17_returns),
     (18, 'saved delivery addresses', _migration_18_saved_addresses),
     (19, 'wallet (customer balance)', _migration_19_wallet),
+    (20, 'checkout token (no duplicate orders on a double tap)', _migration_20_checkout_token),
 ]
 
 

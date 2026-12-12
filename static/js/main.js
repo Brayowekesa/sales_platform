@@ -288,4 +288,27 @@ $(document).ready(function() {
         if (String(v) !== input.value) { input.value = v; if (input.form) input.form.submit(); }
     });
 
+    // 10. Checkout: one tap places the order. Both "Place order" buttons are locked while it is sent,
+    //     so a second tap on a slow network doesn't send the form again ("Apply" a promo code is not locked).
+    $('body').on('submit', '#checkout-form', function (e) {
+        var by = e.originalEvent && e.originalEvent.submitter;
+        if (by && by.name && by.name !== 'submit') return;          // apply_promo / remove_promo
+        var form = this;
+        if (form.dataset.placing === '1') { e.preventDefault(); return; }
+        form.dataset.placing = '1';
+        $(form).find('.js-place-order').prop('disabled', true).attr('aria-busy', 'true').each(function () {
+            this.dataset.label = this.innerHTML;
+            $(this).html('<i class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i> Placing your order…');
+        });
+    });
+    // Coming back with the browser's Back button shows the page as it was: unlock the buttons again
+    window.addEventListener('pageshow', function () {
+        var form = document.getElementById('checkout-form');
+        if (!form || form.dataset.placing !== '1') return;
+        form.dataset.placing = '';
+        $(form).find('.js-place-order').prop('disabled', false).removeAttr('aria-busy').each(function () {
+            if (this.dataset.label) this.innerHTML = this.dataset.label;
+        });
+    });
+
 });
