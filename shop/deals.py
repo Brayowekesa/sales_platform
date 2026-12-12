@@ -2,8 +2,11 @@
 
 A deal has price steps ("tiers") by number of buyers, e.g. 1 buyer KSh 2,500, 5 buyers KSh 2,100,
 10 buyers KSh 1,900. Everyone who joins pays the lowest price reached when the deal ends:
-- cash on delivery orders simply get a lower total;
-- orders already paid by M-Pesa get `deal_refund_due` set, and staff send the difference back.
+- unpaid orders (cash on delivery, or an M-Pesa prompt not yet paid) simply get a lower total;
+- orders already paid get `deal_refund_due` and a refund owed (orders.refund_due), and staff send the
+  difference back from the order page ("Record refund").
+A buyer only counts towards the price once they have paid, or confirmed a cash-on-delivery order:
+an M-Pesa prompt that was sent but never paid doesn't lower the price for everyone.
 Deal orders are not shipped until the deal has ended (the final price must be known first).
 
 Times are stored in UTC ('YYYY-MM-DD HH:MM:SS'), like the rest of the database.
@@ -17,6 +20,10 @@ from shop.db import get_db_connection
 
 # Orders in these states don't count as buyers (and don't get the final price)
 NOT_COUNTED = ('Cancelled', 'Payment Failed', 'Refunded')
+# A buyer counts once the money is in, or a cash-on-delivery order is confirmed
+COUNTED_SQL = ("((o.payment_status IN ('paid', 'refund_due', 'partly_refunded') AND o.status NOT IN ('Cancelled', 'Payment Failed', 'Refunded'))"
+               " OR (o.payment_method = 'Cash on Delivery' AND o.status IN ('Processing', 'Shipped', 'Delivered')))")
+PAID_STATUSES = ('paid', 'refund_due', 'partly_refunded')
 MAX_TIERS = 5
 
 
@@ -82,9 +89,9 @@ def price_for(tiers, buyers):
 
 
 def buyer_count(conn, deal_id, exclude_user=None):
-    sql = (f"SELECT COUNT(DISTINCT o.user_id) FROM order_items oi JOIN orders o ON o.id = oi.order_id "
-           f"WHERE oi.deal_id = ? AND o.status NOT IN ({', '.join('?' for _ in NOT_COUNTED)})")
-    params = [deal_id, *NOT_COUNTED]
+    sql = ("SELECT COUNT(DISTINCT o.user_id) FROM order_items oi JOIN orders o ON o.id = oi.order_id "
+           f"WHERE oi.deal_id = ? AND {COUNTED_SQL}")
+    params = [deal_id]
     if exclude_user is not None:
         sql += ' AND o.user_id <> ?'
         params.append(exclude_user)
@@ -183,7 +190,8 @@ def close_deal(deal_id, who='system'):
         buyers = buyer_count(conn, deal_id)
         final = price_for(tiers, buyers)
         conn.execute('UPDATE group_deals SET final_price = ?, final_buyers = ? WHERE id = ?', (final, buyers, deal_id))
-        items = conn.execute(f'''SELECT oi.id, oi.order_id, oi.quantity, oi.price, o.payment_method, o.status, o.user_id
+        items = conn.execute(f'''SELECT oi.id, oi.order_id, oi.quantity, oi.price, o.payment_method, o.status, o.user_id,
+                                        o.payment_status
                                  FROM order_items oi JOIN orders o ON o.id = oi.order_id
                                  WHERE oi.deal_id = ? AND o.status NOT IN ({', '.join('?' for _ in NOT_COUNTED)})''',
                              (deal_id, *NOT_COUNTED)).fetchall()
@@ -199,10 +207,13 @@ def close_deal(deal_id, who='system'):
                 conn.execute('''UPDATE orders SET subtotal = subtotal - ?, total_amount = total_amount - ?,
                                 wallet_used = COALESCE(wallet_used, 0) - ? WHERE id = ?''',
                              (saving, off_total, to_wallet, it['order_id']))
-                paid_online = it['payment_method'] == 'Lipa na M-Pesa' and off_total > 0
+                # Only money that actually came in is owed back. An unpaid M-Pesa order just gets the lower total;
+                # if the customer then pays the old amount, the payment record notes the extra as owed back.
+                paid_online = it['payment_status'] in PAID_STATUSES and off_total > 0
                 if paid_online:
-                    conn.execute('UPDATE orders SET deal_refund_due = COALESCE(deal_refund_due, 0) + ? WHERE id = ?',
-                                 (off_total, it['order_id']))
+                    conn.execute('''UPDATE orders SET deal_refund_due = COALESCE(deal_refund_due, 0) + ?,
+                                           refund_due = COALESCE(refund_due, 0) + ?, payment_status = 'refund_due' WHERE id = ?''',
+                                 (off_total, off_total, it['order_id']))
                 if to_wallet > 0:
                     from shop import wallet
                     wallet.deal_saving(conn, it['user_id'], it['order_id'], to_wallet)

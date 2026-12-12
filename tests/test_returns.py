@@ -123,7 +123,7 @@ def test_full_return_refund_with_stock_photos_and_messages(app, login, db, check
     admin.post(f'/admin/returns/{rid}', data={'status': 'received', 'restock': '1'})
     assert stock(db) == before + 1
     r = admin.post(f'/admin/returns/{rid}', data={'status': 'refunded', 'refund_amount': '999999'}, follow_redirects=True)
-    assert b"can&#39;t be more than the order total" in r.data
+    assert b"can refund at most KSh" in r.data
     admin.post(f'/admin/returns/{rid}', data={'status': 'refunded', 'refund_amount': '4999', 'refund_ref': 'slk4h7x2pq'})
     row = db().execute('SELECT status, refund_amount, refund_ref, restocked FROM return_requests').fetchone()
     assert row == ('refunded', 4999, 'SLK4H7X2PQ', 1)

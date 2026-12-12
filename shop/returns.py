@@ -113,6 +113,7 @@ def full(conn, return_id):
     d = dict(r)
     d['items'] = [dict(i) for i in items]
     d['value'] = sum(i['price'] * i['quantity'] for i in items)
+    d['refund_cap'] = refund_cap(conn, d)
     d['photos'] = [p['id'] for p in conn.execute('SELECT id FROM return_photos WHERE return_id = ? ORDER BY id', (return_id,)).fetchall()]
     d['events'] = conn.execute('SELECT status, note, created_at FROM return_events WHERE return_id = ? ORDER BY id',
                                (return_id,)).fetchall()
@@ -121,6 +122,21 @@ def full(conn, return_id):
     d['label'], d['badge'], d['message'] = STATUS.get(d['status'], (d['status'], 'is-none', ''))
     d['next'] = NEXT.get(d['status'], ())
     return d
+
+
+def refund_cap(conn, r):
+    """Most this return may refund: the items in it (plus delivery when the whole order comes back),
+    and never more than the customer paid minus what was already refunded on the order."""
+    order = conn.execute('''SELECT delivery_fee, total_amount, wallet_used, refunded_amount FROM orders WHERE id = ?''',
+                         (r['order_id'],)).fetchone()
+    cap = float(r['value'] or 0)
+    if not any(i['left'] for i in returnable_items(conn, r['order_id'])):
+        cap += float(order['delivery_fee'] or 0)       # everything is coming back: delivery too
+    paid = float(order['total_amount'] or 0) + float(order['wallet_used'] or 0)
+    others = conn.execute('''SELECT COALESCE(SUM(refund_amount), 0) FROM return_requests
+                             WHERE order_id = ? AND status = 'refunded' AND id != ?''', (r['order_id'], r['id'])).fetchone()[0]
+    left_to_refund = paid - float(others or 0) - float(order['refunded_amount'] or 0)
+    return round(max(0, min(cap, left_to_refund)), 2)
 
 
 def add_event(conn, return_id, status, note=None):
@@ -157,8 +173,9 @@ def change_status(conn, return_id, new, note=None, refund_amount=None, refund_re
     if new == 'refunded':
         if refund_amount is None or refund_amount <= 0:
             return 'Enter the amount refunded.'
-        if refund_amount > (r['order_total'] or 0):
-            return f"The refund can't be more than the order total ({r['order_total']:,.0f})."
+        if refund_amount > r['refund_cap'] + 0.001:
+            return (f"This return can refund at most KSh {r['refund_cap']:,.0f}: the items in it"
+                    f"{' and delivery' if r['refund_cap'] > r['value'] else ''}, less what was already refunded on this order.")
         if to_wallet:
             refund_ref = WALLET_REF
         fields += ['refund_amount = ?', 'refund_ref = ?']; values += [refund_amount, refund_ref or None]
