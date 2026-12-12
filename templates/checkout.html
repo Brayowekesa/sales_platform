@@ -12,6 +12,7 @@
 
     <form method="POST" action="{{ url_for('orders.checkout') }}" id="checkout-form" novalidate>
         {{ form.hidden_tag() }}
+        <input type="hidden" name="checkout_token" value="{{ checkout_token }}">
         <div class="row">
             {# ---------- Order summary (right on desktop, top on phones) ---------- #}
             <div class="col-lg-4 order-lg-last mb-4">
@@ -79,7 +80,7 @@
                         {% if form.promo_code.errors %}{{ field_errors(form.promo_code) }}{% elif promo_error %}<div class="invalid-feedback d-block">{{ promo_error }}</div>{% endif %}
                         {% endif %}
                     </div>
-                    <button type="submit" class="btn btn-cart btn-lg btn-block place-order-side d-none d-lg-block mt-3">
+                    <button type="submit" class="btn btn-cart btn-lg btn-block place-order-side js-place-order d-none d-lg-block mt-3">
                         <i class="fas fa-check-circle mr-1" aria-hidden="true"></i> Place order · <span class="js-total">{{ total_amount|money }}</span>
                     </button>
                     <p class="summary-note"><i class="fas fa-lock mr-1" aria-hidden="true"></i> Your details are only used to deliver this order.</p>
@@ -255,7 +256,7 @@
                     {% endif %}
                 </section>
 
-                <button type="submit" class="btn btn-cart btn-lg btn-block place-order-btn">
+                <button type="submit" class="btn btn-cart btn-lg btn-block place-order-btn js-place-order">
                     <i class="fas fa-check-circle mr-1" aria-hidden="true"></i> Place order · <span id="button-total" class="js-total">{{ total_amount|money }}</span>
                 </button>
                 <p class="text-muted small text-center mt-2">By placing your order you agree to our <a href="{{ url_for('pages.page_terms') }}">terms</a> and <a href="{{ url_for('pages.page_returns') }}">returns policy</a>.</p>

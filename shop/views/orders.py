@@ -3,10 +3,11 @@ from shop.delivery import order_from_rider_token, proof_file_path
 import ipaddress
 import hmac
 import re
+import secrets
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user, login_required
 from shop import addresses, alerts, returns
-from shop.db import get_db_connection
+from shop.db import IntegrityError, get_db_connection
 from shop.extensions import csrf
 from shop.forms import CheckoutForm
 from shop.helpers import active_delivery_zones, delivery_fee_for, localtime_filter, public_url
@@ -23,12 +24,37 @@ from shop.security import client_ip, log_activity, rate_limited, record_rate_eve
 
 bp = Blueprint('orders', __name__)
 
+# Placing orders: at most this many tries per customer, and M-Pesa prompts per phone, in 10 minutes
+CHECKOUT_TRIES_PER_10_MIN = 5
+STK_PROMPTS_PER_PHONE_PER_10_MIN = 5
+
+
+def checkout_token():
+    """One token per checkout page; the order is saved with it, so a second tap finds the first order."""
+    if not session.get('checkout_token'):
+        session['checkout_token'] = secrets.token_urlsafe(24)
+    return session['checkout_token']
+
+
+def order_for_token(conn, user_id, token):
+    if not token:
+        return None
+    row = conn.execute('SELECT id FROM orders WHERE checkout_token = ? AND user_id = ?', (token, user_id)).fetchone()
+    return row['id'] if row else None
+
+
+def already_placed(order_id):
+    flash('Your order was already placed - here it is.', 'info')
+    return redirect(url_for('orders.order_details', order_id=order_id))
+
 
 @bp.route('/checkout', methods=['GET', 'POST'])
 @login_required
 def checkout():
     form = CheckoutForm()
+    posted_token = (request.form.get('checkout_token') or '')[:64] if request.method == 'POST' else ''
     with get_db_connection() as conn:
+        earlier = order_for_token(conn, current_user.id, posted_token)
         cart_items_raw = cart_lines(conn, current_user.id)
         saved_phone = conn.execute('SELECT phone FROM users WHERE id = ?', (current_user.id,)).fetchone()['phone']
         # The name they used last time (a real name, not the username); gift orders hold the recipient's name instead
@@ -37,6 +63,8 @@ def checkout():
         saved_addresses = addresses.list_for(conn, current_user.id)
     last_name = (last_order['sender_name'] if last_order['is_gift'] else last_order['contact_name']) if last_order else None
 
+    if earlier:      # a second tap (or a refresh) of a checkout page whose order is already made
+        return already_placed(earlier)
     if not cart_items_raw:
         flash('Your cart is empty. Add some products before checking out!', 'warning')
         return redirect(url_for('store.index'))
@@ -145,7 +173,8 @@ def checkout():
                                wallet_used=wallet_used, paid_by_wallet=paid_by_wallet, still_to_pay=still_to_pay,
                                saved_addresses=saved_addresses, chosen_address_id=chosen_address_id,
                                label_suggestions=addresses.LABEL_SUGGESTIONS, gift_label_suggestions=addresses.GIFT_LABEL_SUGGESTIONS,
-                               can_save_more=len(saved_addresses) < addresses.MAX_PER_USER)
+                               can_save_more=len(saved_addresses) < addresses.MAX_PER_USER,
+                               checkout_token=checkout_token())
 
     if request.method == 'POST' and (request.form.get('apply_promo') or request.form.get('remove_promo')):
         # "Apply" / "Remove" only recalculates the page; nothing is ordered yet
@@ -221,20 +250,44 @@ def checkout():
             if recent >= GIFT_ORDERS_PER_DAY:
                 flash(f"You can send up to {GIFT_ORDERS_PER_DAY} gift orders a day. Please try again tomorrow, or contact us.", 'warning')
                 return show_form()
+        mpesa_phone = None
+        if payment_method == 'Lipa na M-Pesa':
+            mpesa_phone = form.phone_number.data or contact_phone
+            if not re.match(r'^(?:\+?254|0)[17]\d{8}$', mpesa_phone or ''):
+                flash('Enter the M-Pesa number to send the payment prompt to.', 'danger')
+                return show_form()
+        # Limit tries: stops scripted orders tying up stock and M-Pesa prompts flooding someone's phone
+        if rate_limited('checkout', str(current_user.id), CHECKOUT_TRIES_PER_10_MIN, 10):
+            flash('You have tried to place several orders in a few minutes. Please wait a little and try again, '
+                  'or check My Orders - your order may already be there.', 'warning')
+            return show_form()
+        if mpesa_phone and rate_limited('stk_push', to_international(mpesa_phone), STK_PROMPTS_PER_PHONE_PER_10_MIN, 10):
+            flash('Several M-Pesa prompts were sent to that number in the last few minutes. Please wait a little, '
+                  'or choose Cash on Delivery.', 'warning')
+            return show_form()
+        record_rate_event('checkout', str(current_user.id))
+        if mpesa_phone:
+            record_rate_event('stk_push', to_international(mpesa_phone))
+        token = posted_token or None
         # Begin transaction
         conn = get_db_connection()
         try:
             with conn: # Context manager handles commit or rollback
-                # 1. Create Order
+                # The cart is read again inside the order's transaction: if another tap already ordered it, it's empty
+                if not cart_lines(conn, current_user.id):
+                    raise AlreadyOrdered()
+                # 1. Create Order (the unique checkout token turns a second tap of the same page into an error here)
                 order_cursor = conn.execute('''
                     INSERT INTO orders (user_id, subtotal, delivery_fee, total_amount, payment_method, shipping_address, status,
                                         contact_name, contact_phone, delivery_method, delivery_zone, delivery_landmark, delivery_lat, delivery_lng,
-                                        is_gift, sender_name, sender_phone, gift_message, promo_code_id, promo_code, discount, credit_used, wallet_used)
-                    VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                        is_gift, sender_name, sender_phone, gift_message, promo_code_id, promo_code, discount, credit_used, wallet_used,
+                                        checkout_token)
+                    VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (current_user.id, subtotal, delivery_fee, total_amount, payment_method, shipping_address,
                       receiver_name, receiver_phone, 'pickup' if is_pickup else 'delivery', selected_zone['name'],
                       landmark, lat, lng, 1 if is_gift else 0, sender_name, sender_phone, gift_message,
-                      promo['id'] if promo else None, promo['code'] if promo else None, discount, credit_used, wallet_used))
+                      promo['id'] if promo else None, promo['code'] if promo else None, discount, credit_used, wallet_used,
+                      token))
                 order_id = order_cursor.lastrowid
                 if credit_used:
                     if referrals.balance(conn, current_user.id) < credit_used:     # spent in another tab meanwhile
@@ -268,10 +321,6 @@ def checkout():
                 # 3. Handle Payment
                 transaction_id = None
                 if payment_method == 'Lipa na M-Pesa':
-                    mpesa_phone = form.phone_number.data or contact_phone
-                    if not re.match(r'^(?:\+?254|0)[17]\d{8}$', mpesa_phone or ''):
-                        raise CheckoutError('Enter the M-Pesa number to send the payment prompt to.')
-
                     mpesa_response = lipa_na_mpesa_stk_push(total_amount, mpesa_phone, order_id)
                     if mpesa_response.get('ResponseCode') == '0': # STK Push initiated successfully
                         transaction_id = mpesa_response.get('CheckoutRequestID')
@@ -296,6 +345,7 @@ def checkout():
                 # Commit is handled by 'with conn:' if no exceptions
 
             session.pop('promo_code', None)
+            session.pop('checkout_token', None)       # the next checkout gets a fresh one
             saved_as, save_problem = remember_address(form, picked, is_pickup, {
                 'contact_name': receiver_name, 'contact_phone': receiver_phone, 'delivery_zone_id': selected_zone['id'],
                 'address': shipping_address, 'landmark': landmark, 'lat': lat, 'lng': lng, 'is_gift': is_gift})
@@ -310,6 +360,17 @@ def checkout():
             alerts.order_event(order_id, 'new_order')
             return redirect(url_for('orders.order_details', order_id=order_id, placed=1))
 
+        except AlreadyOrdered:
+            return already_placed_by_other_tap(token)
+        except IntegrityError:
+            # Same token as an order made a moment ago by another tap: show that order instead of an error
+            with get_db_connection() as c2:
+                earlier = order_for_token(c2, current_user.id, token)
+            if earlier:
+                return already_placed(earlier)
+            current_app.logger.error('Checkout failed on a database constraint', exc_info=True)
+            flash('Sorry, something went wrong while placing your order. Please try again.', 'danger')
+            return show_form()
         except CheckoutError as ce: # Problem the customer can fix (stock, phone number, M-Pesa refused)
             flash(str(ce), 'danger')
             log_activity("Order placement failed", user_id=current_user.id, details=str(ce))
@@ -325,6 +386,19 @@ def checkout():
 
     # GET request or form validation failed
     return show_form()
+
+
+class AlreadyOrdered(Exception):
+    """The cart was emptied by an order placed a moment ago (another tap or tab)."""
+
+
+def already_placed_by_other_tap(token):
+    with get_db_connection() as conn:
+        earlier = order_for_token(conn, current_user.id, token)
+    if earlier:
+        return already_placed(earlier)
+    flash('Your order was already placed - you can find it in My Orders.', 'info')
+    return redirect(url_for('orders.order_history'))
 
 
 def remember_address(form, picked, is_pickup, details):
