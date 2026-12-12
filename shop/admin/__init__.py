@@ -1,6 +1,8 @@
 """Admin panel (/admin/...). Every page here requires an admin account."""
-from flask import Blueprint, current_app, flash, redirect, url_for
+from flask import Blueprint, current_app, flash, redirect, request, url_for
 from flask_login import current_user
+
+from shop import roles
 
 bp = Blueprint('admin', __name__)
 
@@ -17,6 +19,13 @@ def require_admin():
     if current_app.config.get('REQUIRE_ADMIN_2FA') and not current_user.totp_enabled:
         flash('For security, admins must turn on two-step login before using the admin panel.', 'warning')
         return redirect(url_for('account.setup'))
+    # Each staff role opens only its own pages (shop/roles.py); a page not listed there is owner-only
+    if request.endpoint and not roles.can(current_user, request.endpoint):
+        home = roles.home(current_user)
+        if request.endpoint != 'admin.admin_dashboard':
+            flash(f"Your staff role ({roles.LABELS[roles.role_of(current_user)]}) can't open that page. "
+                  'Ask the shop owner if you need it.', 'warning')
+        return redirect(url_for(home))
 
 
 from shop.admin import bulk, catalog, categories, dashboard, deals, launch, packing, payments, people, promos, returns, sales, settings, wallets  # noqa: E402  (importing registers the admin pages)

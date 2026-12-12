@@ -24,7 +24,7 @@ def admin_members():
 
         offset = (page - 1) * per_page
         raw_members = conn.execute(
-            'SELECT id, username, email, is_admin, confirmed, created_at FROM users ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
+            'SELECT id, username, email, is_admin, role, confirmed, created_at FROM users ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
             (per_page, offset)
         ).fetchall()
 
@@ -70,11 +70,12 @@ def admin_add_member():
             try:
                 hashed_password = generate_password_hash(form.password.data)
                 with get_db_connection() as conn:
+                    role = form.role.data or None
                     conn.execute('''
-                        INSERT INTO users (username, email, password_hash, is_admin, confirmed, created_at)
-                        VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                        INSERT INTO users (username, email, password_hash, is_admin, role, confirmed, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
                     ''', (form.username.data, form.email.data, hashed_password,
-                          1 if form.is_admin.data else 0, 
+                          1 if role else 0, role,
                           1 if form.confirmed.data else 0))
                     conn.commit()
                 flash('Member added successfully!', 'success')
@@ -94,39 +95,48 @@ def admin_add_member():
 @admin_required
 def admin_edit_member(user_id):
     with get_db_connection() as conn:
-        member = conn.execute('SELECT id, username, email, is_admin, confirmed FROM users WHERE id = ?', (user_id,)).fetchone()
+        member = conn.execute('SELECT id, username, email, is_admin, role, confirmed FROM users WHERE id = ?', (user_id,)).fetchone()
+        other_owners = conn.execute(
+            "SELECT COUNT(*) FROM users WHERE is_admin = 1 AND COALESCE(role, 'owner') = 'owner' AND id != ?",
+            (user_id,)).fetchone()[0]
     
     if not member:
         flash('Member not found.', 'danger')
         return redirect(url_for('admin.admin_members'))
 
     form = AdminUserForm(obj=member) # Pre-populate
-    if form.validate_on_submit() and user_id == current_user.id and not form.is_admin.data:
-        flash("You can't remove your own admin rights. Ask another admin to do it.", 'warning')
+    current_role = (member['role'] or 'owner') if member['is_admin'] else ''
+    new_role = form.role.data or None
+    if form.validate_on_submit() and user_id == current_user.id and (new_role or '') != current_role:
+        flash("You can't change your own staff role or remove your own admin rights. Ask another owner to do it.", 'warning')
+    elif form.validate_on_submit() and current_role == 'owner' and new_role != 'owner' and not other_owners:
+        flash('The shop needs at least one owner. Make someone else an owner first.', 'warning')
     elif form.validate_on_submit():
         try:
             with get_db_connection() as conn:
                 if form.password.data: # If new password is provided
                     hashed_password = generate_password_hash(form.password.data)
                     conn.execute('''
-                        UPDATE users SET username = ?, email = ?, password_hash = ?, is_admin = ?, confirmed = ?
+                        UPDATE users SET username = ?, email = ?, password_hash = ?, is_admin = ?, role = ?, confirmed = ?
                         WHERE id = ?
                     ''', (form.username.data, form.email.data, hashed_password,
-                          1 if form.is_admin.data else 0, 
-                          1 if form.confirmed.data else 0, 
+                          1 if new_role else 0, new_role,
+                          1 if form.confirmed.data else 0,
                           user_id))
                     end_other_sessions(conn, user_id)
                 else: # Keep old password
                     conn.execute('''
-                        UPDATE users SET username = ?, email = ?, is_admin = ?, confirmed = ?
+                        UPDATE users SET username = ?, email = ?, is_admin = ?, role = ?, confirmed = ?
                         WHERE id = ?
                     ''', (form.username.data, form.email.data,
-                          1 if form.is_admin.data else 0, 
-                          1 if form.confirmed.data else 0, 
+                          1 if new_role else 0, new_role,
+                          1 if form.confirmed.data else 0,
                           user_id))
                 conn.commit()
             flash('Member updated successfully!', 'success')
-            log_activity("Admin edited member", user_id=current_user.id, details=f"User ID: {user_id}")
+            log_activity("Admin edited member", user_id=current_user.id,
+                         details=f"User ID: {user_id}" + (f", role: {current_role or 'customer'} -> {new_role or 'customer'}"
+                                                         if (new_role or '') != current_role else ''))
             return redirect(url_for('admin.admin_members'))
         except IntegrityError:
             flash('Username or email already exists for another user.', 'danger')
@@ -139,7 +149,7 @@ def admin_edit_member(user_id):
         form.password.data = ""
         form.confirm_password.data = ""
         # is_admin and confirmed flags should be correctly set by obj=member
-        form.is_admin.data = bool(member['is_admin'])
+        form.role.data = current_role
         form.confirmed.data = bool(member['confirmed'])
             
     return render_template('admin/add_edit_member.html', form=form, title='Edit Member', member=member, action='Edit')

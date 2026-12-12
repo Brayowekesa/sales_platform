@@ -170,12 +170,12 @@
                         <small class="form-text text-muted">The customer is notified by email{{ ' and SMS' if sms_enabled }}.</small>
                     </form>
                     {% else %}
-                    <p class="mb-0 text-muted">This order is <strong>{{ order.status }}</strong>, a final status. It can't be changed.</p>
+                    <p class="mb-0 text-muted">This order is <strong>{{ order.status }}</strong>{% if status_is_final %}, a final status. It can't be changed.{% else %}. Your staff role can't move it from here: ask {{ 'a manager or ' if staff_role() == 'Packer' }}the owner.{% endif %}</p>
                     {% endif %}
                 </div>
             </div>
 
-            {% if order.payment_status in ('refund_due', 'partly_refunded') and order.refund_due %}
+            {% if can_refund and order.payment_status in ('refund_due', 'partly_refunded') and order.refund_due %}
             <div class="card border-warning">
                 {% call card_head('Refund due: ' ~ (order.refund_due|money), 'fa-undo') %}{% endcall %}
                 <div class="card-body">

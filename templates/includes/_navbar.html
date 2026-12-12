@@ -69,7 +69,7 @@
                 {% if current_user.is_authenticated %}
                     {% if current_user.is_admin %}
                     <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('admin.admin_dashboard') }}" title="Admin"><i class="fas fa-user-shield" aria-hidden="true"></i> <span class="nav-label">Admin</span></a>
+                        <a class="nav-link" href="{{ url_for(staff_home()) }}" title="Admin"><i class="fas fa-user-shield" aria-hidden="true"></i> <span class="nav-label">Admin</span></a>
                     </li>
                     {% endif %}
                     <li class="nav-item dropdown">

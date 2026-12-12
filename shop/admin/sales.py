@@ -11,7 +11,7 @@ from shop.db import DatabaseError, get_db_connection
 from shop.notifications import notify_order_event, sms_enabled
 from shop.payments import CheckoutError, STOCK_RELEASED_STATUSES, record_order_status, release_order_stock, reserve_order_stock
 from shop.security import admin_required, log_activity
-from shop import order_money, payment_records, statuses as S
+from shop import order_money, payment_records, roles, statuses as S
 
 from shop.admin import bp
 
@@ -202,7 +202,10 @@ def admin_order_details(order_id):
     return render_template('admin/order_details.html', order=order, order_items=order_items, history=history,
                            open_deal=deals_open[0] if deals_open else None,
                            proofs=proofs, rider_link=rider_link, max_proof_files=MAX_PROOF_FILES,
-                           sms_enabled=sms_enabled(), next_statuses=S.allowed_next(order.get('status')),
+                           sms_enabled=sms_enabled(), next_statuses=[st for st in S.allowed_next(order.get('status'))
+                                          if roles.can_move_order(current_user, order.get('status'), st)],
+                           can_refund=roles.can_refund(current_user),
+                           status_is_final=not S.allowed_next(order.get('status')),
                            payment_label=S.PAYMENT_LABELS.get(order.get('payment_status') or S.UNPAID, order.get('payment_status')),
                            refund_methods=order_money.REFUND_METHODS, payments=payments,
                            payment_labels=payment_records.LABELS, title=f'Order #{order_id}')
@@ -223,6 +226,10 @@ def admin_update_order_status(order_id):
                 flash('Order not found.', 'danger')
                 return redirect(url_for('admin.admin_orders'))
             old_status = order['status']
+            if new_status != old_status and not roles.can_move_order(current_user, old_status, new_status):
+                flash(f"Your staff role can't move an order from {old_status} to {new_status}. "
+                      'Ask a manager or the owner.', 'warning')
+                return redirect(url_for('admin.admin_order_details', order_id=order_id))
             if new_status != old_status and not S.can_move(old_status, new_status):
                 allowed = ', '.join(S.allowed_next(old_status)) or 'nothing (this is a final status)'
                 flash(f'An order that is {old_status} can only move to: {allowed}.', 'warning')
@@ -279,6 +286,9 @@ def admin_update_order_status(order_id):
 @admin_required
 def admin_record_refund(order_id):
     """Staff sent money back for a cancelled or refunded order: record the amount and the M-Pesa code."""
+    if not roles.can_refund(current_user):
+        flash('Only the shop owner can record refunds.', 'warning')
+        return redirect(url_for('admin.admin_order_details', order_id=order_id))
     try:
         with get_db_connection() as conn:
             left = order_money.record_refund(conn, order_id, request.form.get('amount'), request.form.get('method'),

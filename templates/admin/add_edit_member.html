@@ -57,9 +57,10 @@
                     {% endif %}
                 </div>
                 <hr>
-                <div class="custom-control custom-switch mb-3">
-                    {{ form.is_admin(class="custom-control-input") }}
-                    <label class="custom-control-label" for="{{ form.is_admin.id }}">Admin: can open this admin panel</label>
+                <div class="form-group">
+                    {{ form.role.label(class="form-label") }}
+                    {{ form.role(class="form-control") }}
+                    <small class="form-text text-muted">Give staff the smallest role that lets them do their job.</small>
                 </div>
                 <div class="custom-control custom-switch mb-3">
                     {{ form.confirmed(class="custom-control-input") }}

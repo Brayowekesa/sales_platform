@@ -42,8 +42,8 @@ def create_admin_command():
         raise click.ClickException('Use a password of at least 8 characters.')
     try:
         with get_db_connection() as conn:
-            conn.execute('INSERT INTO users (username, email, password_hash, is_admin, confirmed, created_at) '
-                         'VALUES (?, ?, ?, 1, 1, CURRENT_TIMESTAMP)', (username, email, generate_password_hash(password)))
+            conn.execute('INSERT INTO users (username, email, password_hash, is_admin, role, confirmed, created_at) '
+                         "VALUES (?, ?, ?, 1, 'owner', 1, CURRENT_TIMESTAMP)", (username, email, generate_password_hash(password)))
     except IntegrityError:
         raise click.ClickException(f"An account with username '{username}' or email '{email}' already exists.")
     log_activity('Admin user created via CLI', details=f'Username: {username}')

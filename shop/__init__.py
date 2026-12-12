@@ -97,6 +97,12 @@ def create_app(overrides=None):
                                  product_breadcrumb=seo.product_breadcrumb, deal_jsonld=seo.deal_jsonld,
                                  shop_jsonld=seo.shop_jsonld, CURRENCY_CODE=app.config['CURRENCY_CODE'])
     app.after_request(seo.add_robots_header)
+    # staff roles: menus show only the pages this staff member can open
+    from flask_login import current_user
+    from shop import roles
+    app.jinja_env.globals.update(staff_can=lambda endpoint: roles.can(current_user, endpoint),
+                                 staff_home=lambda: roles.home(current_user),
+                                 staff_role=lambda: roles.LABELS.get(roles.role_of(current_user)))
     from shop import analytics
     analytics.init_app(app)         # visitor numbers (anonymous, no cookies)
 
