@@ -18,6 +18,7 @@ from shop.gifts import GIFT_ORDERS_PER_DAY, gift_message_problem, order_from_gif
 from shop.notifications import notify_order_event, send_sms, sms_enabled, to_international
 from shop import promos, referrals, wallet
 from shop.reminders import mark_recovered
+from shop.order_money import mark_paid
 from shop.payments import WALLET_PAYMENT, CheckoutError, mpesa_enabled, payment_methods, confirm_delivery_with_pin, lipa_na_mpesa_stk_push, mpesa_callback_signature, order_progress, record_order_status, release_order_stock
 from shop.security import client_ip, log_activity, rate_limited, record_rate_event, utc_minutes_ago
 
@@ -332,6 +333,7 @@ def checkout():
 
                 elif payment_method == WALLET_PAYMENT:
                     conn.execute("UPDATE orders SET status = 'Paid' WHERE id = ?", (order_id,))
+                    mark_paid(conn, order_id)
                     record_order_status(conn, order_id, 'Paid', f'Paid from your wallet (KSh {wallet_used:,.0f})')
 
                 elif payment_method == 'Cash on Delivery':
@@ -494,6 +496,7 @@ def mpesa_callback():
                     return jsonify({"ResultCode": 0, "ResultDesc": "Accepted"}), 200
 
                 conn.execute("UPDATE orders SET status = 'Paid' WHERE id = ?", (order['id'],))
+                mark_paid(conn, order['id'], paid_amount)
                 record_order_status(conn, order['id'], 'Paid', f"M-Pesa receipt {meta.get('MpesaReceiptNumber') or ''}".strip())
                 conn.commit()
                 notify_order_event(order['id'], 'status')

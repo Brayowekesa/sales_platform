@@ -133,6 +133,11 @@
         <span class="deal-box-go">Share <i class="fas fa-chevron-right"></i></span>
     </a>
     {% endif %}
+    {% if order.payment_status in ('refund_due', 'partly_refunded') and order.refund_due %}
+    <div class="alert alert-info"><i class="fas fa-undo mr-1"></i> You paid for this order and it was {{ order.status|lower }}. We owe you <strong>{{ order.refund_due|money }}</strong> and will send it back to your {{ 'M-Pesa' if order.payment_method == 'Lipa na M-Pesa' else 'M-Pesa or wallet' }} shortly.{% if order.refunded_amount %} Already sent: {{ order.refunded_amount|money }}.{% endif %}</div>
+    {% elif order.payment_status == 'refunded' and order.refunded_amount %}
+    <div class="alert alert-success"><i class="fas fa-check-circle mr-1"></i> Refund complete: we sent back {{ order.refunded_amount|money }}.</div>
+    {% endif %}
     {% if order.deal_refund_due %}
     <div class="alert alert-info"><i class="fas fa-undo mr-1"></i> Good news: the Pamoja deal ended at a lower price. We'll send <strong>{{ order.deal_refund_due|money }}</strong> back to your M-Pesa.</div>
     {% endif %}
