@@ -654,6 +654,39 @@ def _migration_21_payment_status(conn):
     conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_payment_status ON orders(payment_status)')
 
 
+def _migration_22_payments(conn):
+    """One row per M-Pesa prompt and its result, so payments can be matched against the Safaricom statement."""
+    t = _TYPES[conn.dialect]
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS payments (
+        id {t['ID']},
+        order_id INTEGER NOT NULL REFERENCES orders(id),   -- no cascade: payment history is kept
+        method TEXT NOT NULL DEFAULT 'mpesa',
+        checkout_request_id TEXT,                  -- Daraja CheckoutRequestID of the prompt
+        mpesa_receipt TEXT,                        -- receipt code from the customer's M-Pesa message
+        phone_hash TEXT,                           -- keyed hash of the paying number (no phone numbers stored here)
+        amount_requested {t['MONEY']},
+        amount_paid {t['MONEY']},
+        status TEXT NOT NULL DEFAULT 'requested',  -- see shop/payment_records.py
+        result_code INTEGER,
+        result_desc TEXT,
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP,
+        updated_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS ux_payments_checkout ON payments(checkout_request_id)')
+    conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS ux_payments_receipt ON payments(mpesa_receipt)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_payments_order ON payments(order_id)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status, created_at)')
+    # Prompts sent before this change: one row each, so their callbacks are recorded too
+    conn.execute("""INSERT INTO payments (order_id, checkout_request_id, amount_requested, amount_paid, status, created_at, updated_at)
+                    SELECT id, transaction_id, total_amount,
+                           CASE WHEN payment_status IN ('paid', 'refund_due', 'refunded', 'partly_refunded') THEN total_amount END,
+                           CASE WHEN status = 'Pending Payment' THEN 'requested'
+                                WHEN payment_status IN ('paid', 'refund_due', 'refunded', 'partly_refunded') THEN 'paid'
+                                WHEN status = 'Payment Failed' THEN 'failed'
+                                ELSE 'cancelled' END,
+                           order_date, order_date
+                    FROM orders WHERE payment_method = 'Lipa na M-Pesa' AND transaction_id IS NOT NULL""")
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -677,6 +710,7 @@ MIGRATIONS = [
     (19, 'wallet (customer balance)', _migration_19_wallet),
     (20, 'checkout token (no duplicate orders on a double tap)', _migration_20_checkout_token),
     (21, 'payment status apart from order status, refund due', _migration_21_payment_status),
+    (22, 'M-Pesa payments record', _migration_22_payments),
 ]
 
 

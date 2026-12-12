@@ -1,0 +1,58 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head, empty %}
+
+{% block admin_title %}Payments{% endblock %}
+
+{% block admin_content %}
+{% call page_head('Payments', 'Sales', 'Every M-Pesa prompt and what Safaricom answered. Download the month and tick it off against your M-Pesa statement.') %}
+    <a href="{{ url_for('admin.admin_payments_csv', **filters) }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-file-csv mr-1" aria-hidden="true"></i> Download (CSV)</a>
+{% endcall %}
+
+<section class="kpi-grid" aria-label="Payment totals">
+    <div class="kpi-card"><span class="kpi-top"><span class="kpi-label">Money received</span><span class="kpi-icon"><i class="fas fa-coins" aria-hidden="true"></i></span></span><span class="kpi-value">{{ received|money }}</span><span class="kpi-note">paid, wrong amount and late</span></div>
+    <div class="kpi-card"><span class="kpi-top"><span class="kpi-label">Need checking</span><span class="kpi-icon"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i></span></span><span class="kpi-value">{{ (sums.get('mismatch', (0, 0))[0]) + (sums.get('late', (0, 0))[0]) }}</span><span class="kpi-note">wrong amount or late</span></div>
+    <div class="kpi-card"><span class="kpi-top"><span class="kpi-label">Waiting</span><span class="kpi-icon"><i class="fas fa-hourglass-half" aria-hidden="true"></i></span></span><span class="kpi-value">{{ sums.get('requested', (0, 0))[0] }}</span><span class="kpi-note">prompt sent, no answer yet</span></div>
+</section>
+
+<div class="card">
+    {% call card_head('Prompts and results', 'fa-receipt') %}
+    <form method="GET" action="{{ url_for('admin.admin_payments') }}" class="form-inline flex-wrap">
+        <label for="pay-status" class="sr-only">Status</label>
+        <select id="pay-status" name="status" class="form-control form-control-sm mr-2 mb-1">
+            <option value="">All results</option>
+            {% for st in statuses %}<option value="{{ st }}" {{ 'selected' if filters.status == st }}>{{ labels[st] }}</option>{% endfor %}
+        </select>
+        <label for="pay-from" class="small mr-1 mb-1">From</label><input id="pay-from" type="date" name="from" value="{{ filters.get('from', '') }}" class="form-control form-control-sm mr-2 mb-1">
+        <label for="pay-to" class="small mr-1 mb-1">to</label><input id="pay-to" type="date" name="to" value="{{ filters.get('to', '') }}" class="form-control form-control-sm mr-2 mb-1">
+        <label for="pay-q" class="sr-only">Order number or receipt</label>
+        <input id="pay-q" name="q" value="{{ filters.get('q', '') }}" class="form-control form-control-sm mr-2 mb-1" placeholder="Order # or receipt">
+        <button type="submit" class="btn btn-outline-primary btn-sm mb-1">Filter</button>
+    </form>
+    {% endcall %}
+    <div class="card-body p-0">
+        {% if payments %}
+        <div class="table-responsive">
+        <table class="table admin-table stack-table">
+            <thead><tr><th>Date</th><th>Order</th><th>Result</th><th>Receipt</th><th class="col-money">Asked</th><th class="col-money">Paid</th><th>Order now</th></tr></thead>
+            <tbody>
+            {% for p in payments %}
+            <tr>
+                <td data-label="Date">{{ p.created_at|localtime }}</td>
+                <td data-label="Order"><a href="{{ url_for('admin.admin_order_details', order_id=p.order_id) }}">#{{ p.order_id }}</a><span class="cell-sub">{{ p.username }}</span></td>
+                <td data-label="Result"><span class="tag ml-0 {{ 'tag-ok' if p.status == 'paid' else ('tag-warn' if p.status in ('mismatch', 'late') else 'tag-muted') }}">{{ labels.get(p.status, p.status) }}</span>{% if p.result_desc and p.status != 'paid' %}<span class="cell-sub">{{ p.result_desc }}</span>{% endif %}</td>
+                <td data-label="Receipt">{{ p.mpesa_receipt or '-' }}</td>
+                <td class="col-money" data-label="Asked">{{ p.amount_requested|money }}</td>
+                <td class="col-money" data-label="Paid">{{ p.amount_paid|money if p.amount_paid else '-' }}</td>
+                <td data-label="Order now">{{ p.order_status }}{% if p.payment_status in ('refund_due', 'partly_refunded') %}<span class="cell-sub">refund due</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% include 'includes/_pagination.html' %}
+        {% else %}
+        {{ empty('fa-receipt', 'No payments match.') }}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

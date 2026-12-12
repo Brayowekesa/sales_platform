@@ -10,7 +10,7 @@ from shop.db import DatabaseError, get_db_connection
 from shop.notifications import notify_order_event, sms_enabled
 from shop.payments import CheckoutError, STOCK_RELEASED_STATUSES, record_order_status, release_order_stock, reserve_order_stock
 from shop.security import admin_required, log_activity
-from shop import order_money, statuses as S
+from shop import order_money, payment_records, statuses as S
 
 from shop.admin import bp
 
@@ -185,6 +185,7 @@ def admin_order_details(order_id):
             'SELECT status, note, created_at FROM order_status_history WHERE order_id = ? ORDER BY created_at, id',
             (order_id,)).fetchall()
         proofs = conn.execute('SELECT id, kind, created_at FROM order_proofs WHERE order_id = ? ORDER BY id', (order_id,)).fetchall()
+        payments = payment_records.for_order(conn, order_id)
         deals_open = open_deal_ids_for_order(conn, order_id)
         order_items = conn.execute('''
             SELECT oi.quantity, oi.price, oi.variant_label, v.sku, p.name, p.image, p.id as product_id
@@ -202,7 +203,8 @@ def admin_order_details(order_id):
                            proofs=proofs, rider_link=rider_link, max_proof_files=MAX_PROOF_FILES,
                            sms_enabled=sms_enabled(), next_statuses=S.allowed_next(order.get('status')),
                            payment_label=S.PAYMENT_LABELS.get(order.get('payment_status') or S.UNPAID, order.get('payment_status')),
-                           refund_methods=order_money.REFUND_METHODS, title=f'Order #{order_id}')
+                           refund_methods=order_money.REFUND_METHODS, payments=payments,
+                           payment_labels=payment_records.LABELS, title=f'Order #{order_id}')
 
 
 @bp.route('/orders/update_status/<int:order_id>', methods=['POST'])

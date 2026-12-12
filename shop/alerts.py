@@ -218,6 +218,21 @@ def order_event(order_id, event):
     return None
 
 
+def payment_problem(order_id, what):
+    """Money that needs a person: an underpayment, or a payment after the order was closed.
+    Sent whatever the alert choices are (only quiet hours hold back the SMS). Never raises."""
+    try:
+        settings = get_shop_settings()
+        if not (phones(settings) or settings.get('alert_email')):
+            return None
+        link = public_url('admin.admin_order_details', order_id=order_id)
+        return deliver(f'Payment needs checking: order #{order_id} - {SITE_NAME}',
+                       f'{SITE_NAME}: order #{order_id}: {what}. Check it: {link}', settings)
+    except Exception as e:
+        current_app.logger.error(f'Payment alert for #{order_id} failed: {e}', exc_info=True)
+    return None
+
+
 # ---------------------------------------------------------------- the admin page chime
 def admin_summary(conn):
     """For the admin pages' sound/badge: orders still to handle, and the newest of them."""

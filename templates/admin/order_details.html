@@ -223,7 +223,9 @@
                         <dt>Payment</dt><dd>{{ order.payment_method if order.payment_method else 'N/A' }} · <span class="tag {{ 'tag-ok' if order.payment_status == 'paid' else ('tag-warn' if order.payment_status in ('refund_due', 'partly_refunded') else 'tag-muted') }} ml-0">{{ payment_label }}</span>
                             {% if order.amount_paid %}<br><small class="text-muted">Received {{ order.amount_paid|money }}{% if order.paid_at %} on {{ order.paid_at|localtime }}{% endif %}</small>{% endif %}
                             {% if order.refunded_amount %}<br><small class="text-muted">Refunded {{ order.refunded_amount|money }}{% if order.refund_reference %} ({{ order.refund_reference }}){% endif %}</small>{% endif %}</dd>
-                        {% if order.transaction_id %}<dt>M-Pesa code</dt><dd>{{ order.transaction_id }}</dd>{% endif %}
+                        {% for p in payments %}
+                        <dt>{{ 'M-Pesa' if loop.first else '' }}</dt><dd>{{ p.mpesa_receipt or 'No receipt' }} · {{ payment_labels.get(p.status, p.status) }}{% if p.amount_paid %} · {{ p.amount_paid|money }}{% endif %}<br><small class="text-muted">{{ p.created_at|localtime }}{% if p.result_desc and p.status not in ('paid',) %} - {{ p.result_desc }}{% endif %}</small></dd>
+                        {% endfor %}
                     </dl>
                 </div>
             </div>
