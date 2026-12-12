@@ -154,3 +154,44 @@ def test_failed_mpesa_payment_returns_stock(app, db, pending_mpesa_order):
     app.test_client().post(f'/mpesa_callback?order_id={oid}&sig={sig}', json=callback_body(1032, 0))
     assert db().execute('SELECT status FROM orders WHERE id=?', (oid,)).fetchone()[0] == 'Payment Failed'
     assert db().execute('SELECT stock FROM products WHERE id=5').fetchone()[0] == before + 2
+
+
+class _FakeResponse:
+    def __init__(self, data):
+        self._data = data
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self._data
+
+
+@pytest.mark.parametrize('env, till, host, tx_type, party_b', [
+    ('sandbox', '', 'https://sandbox.safaricom.co.ke', 'CustomerPayBillOnline', '600100'),
+    ('production', '', 'https://api.safaricom.co.ke', 'CustomerPayBillOnline', '600100'),
+    ('production', '5123456', 'https://api.safaricom.co.ke', 'CustomerBuyGoodsOnline', '5123456'),
+])
+def test_stk_push_uses_mpesa_env_and_till(app, monkeypatch, env, till, host, tx_type, party_b):
+    """MPESA_ENV picks Safaricom's test or live system; a till number switches to Buy Goods."""
+    import shop.payments as payments
+    calls = []
+    monkeypatch.setattr(payments.requests, 'get', lambda url, **kw: calls.append(url) or _FakeResponse({'access_token': 't'}))
+    monkeypatch.setattr(payments.requests, 'post',
+                        lambda url, json, **kw: calls.append((url, json)) or _FakeResponse({'ResponseCode': '0', 'CheckoutRequestID': 'ws_CO_1'}))
+    app.config.update(MPESA_ENV=env, MPESA_TILL_NUMBER=till, MPESA_BUSINESS_SHORT_CODE='600100')
+    with app.app_context():
+        assert payments.lipa_na_mpesa_stk_push(160, '0712345678', 7)['ResponseCode'] == '0'
+    token_url, (push_url, payload) = calls
+    assert token_url.startswith(host + '/oauth/') and push_url == host + '/mpesa/stkpush/v1/processrequest'
+    assert payload['TransactionType'] == tx_type and payload['PartyB'] == party_b
+    assert payload['BusinessShortCode'] == '600100' and payload['PartyA'] == '254712345678'
+
+
+def test_stk_push_refuses_unknown_mpesa_env(app, monkeypatch):
+    """A typo like MPESA_ENV=live must not quietly fall back to the test system."""
+    import shop.payments as payments
+    monkeypatch.setattr(payments.requests, 'get', lambda *a, **kw: pytest.fail('must not call Safaricom'))
+    app.config['MPESA_ENV'] = 'live'
+    with app.app_context():
+        assert payments.lipa_na_mpesa_stk_push(160, '0712345678', 7)['ResponseCode'] == '1'

@@ -102,6 +102,20 @@ def reserve_order_stock(conn, order_id):
             raise CheckoutError(f"Not enough stock of {what} to reopen this order.")
 
 
+MPESA_BASE_URLS = {
+    'sandbox': 'https://sandbox.safaricom.co.ke',     # Safaricom's test system: no real money
+    'production': 'https://api.safaricom.co.ke',      # live: needs Daraja "Go Live" credentials
+}
+
+
+def mpesa_base_url():
+    """Daraja address for MPESA_ENV. An unknown value is an error, so a typo never silently means 'test mode'."""
+    env = current_app.config.get('MPESA_ENV', 'sandbox')
+    if env not in MPESA_BASE_URLS:
+        raise ValueError(f"MPESA_ENV must be 'sandbox' or 'production', not {env!r}")
+    return MPESA_BASE_URLS[env]
+
+
 def lipa_na_mpesa_stk_push(amount, phone_number, order_id_ref):
     """Initiates an STK Push request to M-Pesa."""
     try:
@@ -113,7 +127,8 @@ def lipa_na_mpesa_stk_push(amount, phone_number, order_id_ref):
             phone_number = phone_number[1:]
 
         # 1. Get Access Token
-        auth_url = 'https://sandbox.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials'
+        base_url = mpesa_base_url()
+        auth_url = f'{base_url}/oauth/v1/generate?grant_type=client_credentials'
         auth_response = requests.get(auth_url, auth=(current_app.config['MPESA_CONSUMER_KEY'], current_app.config['MPESA_CONSUMER_SECRET']), timeout=(5, 20))
         auth_response.raise_for_status() # Raise HTTPError for bad responses (4XX or 5XX)
         access_token = auth_response.json()['access_token']
@@ -123,16 +138,19 @@ def lipa_na_mpesa_stk_push(amount, phone_number, order_id_ref):
         password_string = current_app.config['MPESA_BUSINESS_SHORT_CODE'] + current_app.config['MPESA_PASSKEY'] + timestamp
         password = base64.b64encode(password_string.encode()).decode()
 
-        stk_push_url = 'https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest'
+        stk_push_url = f'{base_url}/mpesa/stkpush/v1/processrequest'
         headers = {'Authorization': f'Bearer {access_token}'}
+        # Paybill: money goes to the shortcode itself. Till (Buy Goods): BusinessShortCode is the store
+        # number (it signs the request with the passkey) and the money goes to the till number.
+        till = current_app.config.get('MPESA_TILL_NUMBER')
         payload = {
             "BusinessShortCode": current_app.config['MPESA_BUSINESS_SHORT_CODE'],
             "Password": password,
             "Timestamp": timestamp,
-            "TransactionType": "CustomerPayBillOnline", # or "CustomerBuyGoodsOnline" depending on your shortcode type
+            "TransactionType": "CustomerBuyGoodsOnline" if till else "CustomerPayBillOnline",
             "Amount": amount,
             "PartyA": phone_number, # Customer's phone number
-            "PartyB": current_app.config['MPESA_BUSINESS_SHORT_CODE'], # Your organization's shortcode
+            "PartyB": till or current_app.config['MPESA_BUSINESS_SHORT_CODE'], # who receives the money
             "PhoneNumber": phone_number, # Customer's phone number again
             "CallBackURL": current_app.config['MPESA_CALLBACK_URL'] + f"?order_id={order_id_ref}&sig={mpesa_callback_signature(order_id_ref)}", # order id + secret token
             "AccountReference": f"ORDER-{order_id_ref}", # Custom reference for the transaction
@@ -146,7 +164,7 @@ def lipa_na_mpesa_stk_push(amount, phone_number, order_id_ref):
         return response.json() # Contains CheckoutRequestID, ResponseCode, etc.
 
     except requests.exceptions.RequestException as e:
-        current_app.logger.error(f"M-Pesa RequestException: {e} - Response: {e.response.text if e.response else 'No response'}")
+        current_app.logger.error(f"M-Pesa RequestException: {e} - Response: {e.response.text if e.response is not None else 'No response'}")  # a 4xx Response is falsy, so test for None
         return {"ResponseCode": "1", "ResponseDescription": "M-Pesa is not reachable right now. Please try again or choose Cash on Delivery."}
     except Exception as e:
         current_app.logger.error(f"M-Pesa general error: {e}")
