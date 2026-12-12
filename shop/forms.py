@@ -5,6 +5,7 @@ from flask_wtf.file import FileAllowed, FileField
 from wtforms import BooleanField, FloatField, IntegerField, PasswordField, SelectField, StringField, SubmitField, TextAreaField
 from wtforms.validators import DataRequired, Email, EqualTo, InputRequired, Length, NumberRange, Optional, Regexp
 from shop.categories import PRODUCT_STATUS_LABELS
+from shop.roles import HELP as ROLE_HELP, LABELS as ROLE_LABELS, ROLES
 from shop.helpers import PRODUCT_CATEGORY_CHOICES
 
 
@@ -72,7 +73,8 @@ class AdminUserForm(FlaskForm): # For Admin Add/Edit User
     email = StringField('Email', validators=[DataRequired(), Email()])
     password = PasswordField('Password (leave blank to keep current)', validators=[Optional(), Length(min=8, message="Use at least 8 characters.")])
     confirm_password = PasswordField('Confirm Password', validators=[EqualTo('password')])
-    is_admin = BooleanField('Is Admin?')
+    role = SelectField('Admin access', default='', choices=[('', 'None: a customer')] + [
+        (r, f'{ROLE_LABELS[r]}: {ROLE_HELP[r]}') for r in ROLES])
     confirmed = BooleanField('Email Confirmed?') # Allow admin to manually confirm
     submit = SubmitField('Save User')
 

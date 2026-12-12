@@ -763,6 +763,12 @@ def _migration_25_product_status_and_categories(conn):
             conn.execute(f'ALTER TABLE products DROP COLUMN IF EXISTS {col}')
 
 
+def _migration_26_staff_roles(conn):
+    """Staff roles: owner, manager, packer. Everyone who is staff today becomes an owner (nothing changes for them)."""
+    conn.execute('ALTER TABLE users ADD COLUMN role TEXT')     # NULL for customers
+    conn.execute("UPDATE users SET role = 'owner' WHERE is_admin = 1")
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -790,6 +796,7 @@ MIGRATIONS = [
     (23, 'message outbox; M-Pesa follow-up checks', _migration_23_outbox_and_jobs),
     (24, 'refunds record', _migration_24_refunds),
     (25, 'product status (draft, archived), categories table', _migration_25_product_status_and_categories),
+    (26, 'staff roles (owner, manager, packer)', _migration_26_staff_roles),
 ]
 
 

@@ -26,7 +26,7 @@
                     <tr>
                         <td>
                             <a href="{{ url_for('admin.admin_edit_member', user_id=member.id) }}" class="cell-title d-inline">{{ member.username }}</a>
-                            {% if member.is_admin %}<span class="tag tag-admin">Admin</span>{% endif %}
+                            {% if member.is_admin %}<span class="tag tag-admin">{{ (member.role or 'owner')|capitalize }}</span>{% endif %}
                             {% if not member.confirmed %}<span class="tag tag-warn" title="Has not entered the email code yet">Unverified</span>{% endif %}
                             {% if member.id == current_user.id %}<span class="tag tag-muted">You</span>{% endif %}
                         </td>

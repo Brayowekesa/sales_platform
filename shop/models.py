@@ -7,7 +7,8 @@ from shop.extensions import login_manager
 
 
 class User(UserMixin):
-    def __init__(self, id, username, email, password_hash, is_admin=0, confirmed=0, totp_enabled=0, session_version=0):
+    def __init__(self, id, username, email, password_hash, is_admin=0, confirmed=0, totp_enabled=0, session_version=0,
+                 role=None):
         self.id = id
         self.username = username
         self.email = email
@@ -16,6 +17,7 @@ class User(UserMixin):
         self.confirmed = confirmed
         self.totp_enabled = bool(totp_enabled)   # two-step login turned on
         self.session_version = session_version or 0
+        self.role = role                         # staff only: owner, manager or packer (see shop/roles.py)
 
     def get_id(self):
         # Stored in the session and the "remember me" cookie. Raising session_version (password
@@ -41,6 +43,7 @@ def load_user(user_id):
         confirmed=user_data['confirmed'],
         totp_enabled=user_data['totp_enabled'],
         session_version=user_data['session_version'],
+        role=user_data['role'],
     )
 
 

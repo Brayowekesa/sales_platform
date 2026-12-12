@@ -2,7 +2,7 @@
 from flask import flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from shop import returns
+from shop import returns, roles
 from shop.db import get_db_connection
 from shop.security import admin_required, log_activity
 
@@ -49,6 +49,8 @@ def admin_return(return_id):
                 amount = None
         if new not in returns.STATUS:
             error = 'Choose what to do.'
+        elif new == 'refunded' and not roles.can_refund(current_user):
+            error = 'Only the shop owner can record refunds.'
         else:
             with get_db_connection() as conn:
                 error = returns.change_status(conn, return_id, new, note=note, refund_amount=amount, refund_ref=ref,
