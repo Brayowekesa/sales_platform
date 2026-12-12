@@ -12,8 +12,9 @@ import re
 from datetime import datetime, timezone
 from xml.sax.saxutils import escape
 
-from flask import Blueprint, current_app, request
+from flask import Blueprint, current_app, g, request
 
+from shop import categories as shop_categories
 from shop.db import DatabaseError, get_db_connection
 from shop.helpers import get_shop_settings, public_url
 
@@ -35,7 +36,7 @@ INFO_PAGES = ['pages.page_delivery', 'pages.page_returns', 'pages.page_honest_pr
 def robots_directive():
     """'noindex, nofollow' (or 'noindex, follow') for pages that must not appear on Google, else None."""
     endpoint = request.endpoint or ''
-    if endpoint in NOINDEX_FOLLOW_ENDPOINTS:
+    if endpoint in NOINDEX_FOLLOW_ENDPOINTS or g.get('noindex'):
         return 'noindex, follow'
     if endpoint.split('.')[0] in NOINDEX_BLUEPRINTS or endpoint in NOINDEX_ENDPOINTS:
         return 'noindex, nofollow'
@@ -135,7 +136,6 @@ def _shop_ref():
 
 def product_jsonld(product, photos=None, reviews=None):
     """schema.org Product with its offer (price, stock) and star rating, for Google's rich results."""
-    from shop.pricing import honest_discount
     url = public_url('store.product_details', product_id=product['id'])
     in_stock = (product.get('stock') or 0) > 0
     offer = {
@@ -143,14 +143,11 @@ def product_jsonld(product, photos=None, reviews=None):
         'url': url,
         'price': _price(product.get('price')),
         'priceCurrency': currency_code(),
-        'availability': 'https://schema.org/InStock' if in_stock else 'https://schema.org/OutOfStock',
+        'availability': ('https://schema.org/Discontinued' if product.get('status', 'active') != 'active'
+                         else 'https://schema.org/InStock' if in_stock else 'https://schema.org/OutOfStock'),
         'itemCondition': 'https://schema.org/NewCondition',
         'seller': _shop_ref(),
     }
-    # only when the shop has set a sale end date and the (verified) discount is still shown
-    sale_end = _as_datetime(product.get('sale_end_date'))
-    if sale_end and sale_end > datetime.now(timezone.utc) and honest_discount(product):
-        offer['priceValidUntil'] = sale_end.strftime('%Y-%m-%d')
     data = {
         '@context': 'https://schema.org',
         '@type': 'Product',
@@ -262,13 +259,11 @@ def sitemap():
     urls = [(public_url('store.index'), None, 'daily', '1.0')]
     try:
         with get_db_connection() as conn:
-            categories = [r['category'] for r in conn.execute(
-                "SELECT DISTINCT category FROM products WHERE category IS NOT NULL AND category != '' ORDER BY category")]
-            for c in categories:
+            for c in shop_categories.menu(conn, limit=1000):
                 urls.append((public_url('store.index', category=c), None, 'daily', '0.8'))
             products = conn.execute('''
                 SELECT p.id, p.added_at, (SELECT MAX(h.changed_at) FROM price_history h WHERE h.product_id = p.id) AS changed_at
-                FROM products p ORDER BY p.id''').fetchall()
+                FROM products p WHERE p.status = 'active' ORDER BY p.id''').fetchall()
             for p in products:
                 dates = [d for d in (_as_datetime(p['added_at']), _as_datetime(p['changed_at'])) if d]
                 lastmod = max(dates).strftime('%Y-%m-%d') if dates else None

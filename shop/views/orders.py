@@ -74,6 +74,9 @@ def checkout():
         if item['problem'] == 'choose':
             flash(f"{item['name']} now comes in different sizes/colours - please remove it from your cart and choose one.", 'warning')
             return redirect(url_for('cart.view_cart'))
+        if item['problem'] == 'unavailable':
+            flash(f"{item['name']} is no longer sold. Please remove it from your cart.", 'warning')
+            return redirect(url_for('cart.view_cart'))
         if item['problem'] == 'gone':
             flash(f"{item['name']} ({item['variant_label']}) is no longer available. Please remove it from your cart.", 'warning')
             return redirect(url_for('cart.view_cart'))

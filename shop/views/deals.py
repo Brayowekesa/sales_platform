@@ -29,9 +29,9 @@ def deal_page(deal_id):
     uid = current_user.id if current_user.is_authenticated else None
     with get_db_connection() as conn:
         row = conn.execute('''SELECT d.*, p.name AS product_name, p.image AS product_image, p.price AS normal_price,
-                                     p.description AS product_description, p.stock
+                                     p.description AS product_description, p.stock, p.status AS product_status
                               FROM group_deals d JOIN products p ON p.id = d.product_id WHERE d.id = ?''', (deal_id,)).fetchone()
-        if not row:
+        if not row or (row['product_status'] != 'active' and not (current_user.is_authenticated and current_user.is_admin)):
             abort(404)
         deal = deal_info(conn, row, uid)
         variants = load_variants(conn, row['product_id'])
@@ -50,7 +50,8 @@ def join_deal(deal_id):
         quantity = 1
     with get_db_connection() as conn:
         deal = conn.execute('''SELECT d.id, d.product_id, d.max_per_buyer, p.stock FROM group_deals d JOIN products p ON p.id = d.product_id
-                               WHERE d.id = ? AND d.status = 'active' AND d.ends_at > ?''', (deal_id, utc_now_str())).fetchone()
+                               WHERE d.id = ? AND p.status = 'active' AND d.status = 'active' AND d.ends_at > ?''',
+                            (deal_id, utc_now_str())).fetchone()
         if not deal:
             flash('Sorry, this Pamoja deal has ended.', 'info')
             return redirect(url_for('deals.deal_page', deal_id=deal_id))

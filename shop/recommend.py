@@ -3,7 +3,7 @@
 - Recently viewed: the last products a shopper opened, kept in their session cookie (works
   for guests too, nothing is stored on the server).
 - You may also like: first products that customers bought together with these ones (from real
-  orders), then products from the same category at a similar price. In-stock items only.
+  orders), then products from the same category at a similar price. In-stock items on sale only.
 """
 from flask import session
 
@@ -27,7 +27,8 @@ def _products(conn, ids):
     if not ids:
         return []
     marks = ', '.join('?' for _ in ids)
-    rows = {r['id']: dict(r) for r in conn.execute(f'SELECT * FROM products WHERE id IN ({marks})', ids).fetchall()}
+    rows = {r['id']: dict(r) for r in conn.execute(f"SELECT * FROM products WHERE id IN ({marks}) AND status = 'active'",
+                                                   ids).fetchall()}
     return [rows[i] for i in ids if i in rows]
 
 
@@ -48,7 +49,7 @@ def also_like(conn, product_ids, limit=8):
         FROM order_items oi1
         JOIN orders o ON o.id = oi1.order_id AND o.status NOT IN ({status_marks})
         JOIN order_items oi2 ON oi2.order_id = oi1.order_id AND oi2.product_id NOT IN ({marks})
-        JOIN products p ON p.id = oi2.product_id AND p.stock > 0
+        JOIN products p ON p.id = oi2.product_id AND p.stock > 0 AND p.status = 'active'
         WHERE oi1.product_id IN ({marks})
         GROUP BY oi2.product_id ORDER BY n DESC, oi2.product_id DESC LIMIT ?''',
         (*NOT_COUNTED, *product_ids, *product_ids, limit)).fetchall()
@@ -62,7 +63,7 @@ def also_like(conn, product_ids, limit=8):
                 continue
             skip = product_ids + picked
             skip_marks = ', '.join('?' for _ in skip)
-            more = conn.execute(f'''SELECT id FROM products WHERE category = ? AND stock > 0 AND id NOT IN ({skip_marks})
+            more = conn.execute(f'''SELECT id FROM products WHERE category = ? AND stock > 0 AND status = 'active' AND id NOT IN ({skip_marks})
                                     ORDER BY ABS(price - ?), id DESC LIMIT ?''',
                                 (b['category'], *skip, float(b['price'] or 0), limit - len(picked))).fetchall()
             picked += [r['id'] for r in more]

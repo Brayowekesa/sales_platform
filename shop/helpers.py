@@ -92,16 +92,17 @@ PRODUCT_CATEGORY_CHOICES = [
 
 
 def product_category_choices(extra=None):
-    """Standard categories plus any category already used by a product, so editing an
-    older product never silently switches it to the first option."""
-    names = [c[0] for c in PRODUCT_CATEGORY_CHOICES]
+    """The shop's categories (Admin > Categories, in menu order), plus the product's own if it isn't one,
+    so editing an older product never silently switches it to the first option."""
+    from shop import categories
+    names = []
     try:
         with get_db_connection() as conn:
-            for row in conn.execute("SELECT DISTINCT category FROM products WHERE category IS NOT NULL AND category != '' ORDER BY category"):
-                if row['category'] not in names:
-                    names.append(row['category'])
+            names = categories.names(conn)
     except DatabaseError as e:
         current_app.logger.error(f"Could not load product categories: {e}")
+    if not names:
+        names = [c[0] for c in PRODUCT_CATEGORY_CHOICES]
     if extra and extra not in names:
         names.append(extra)
     return [(n, n) for n in names]
@@ -120,19 +121,14 @@ def utility_processor():
             current_app.logger.error(f"Error fetching cart count for context processor: {e}")
             pass # Default to 0 if error
     
-    # Categories for navbar
+    # Categories for navbar: the owner's order (Admin > Categories), only ones with something on sale
     nav_categories = [choice[0] for choice in PRODUCT_CATEGORY_CHOICES]
     try:
+        from shop import categories
         with get_db_connection() as conn:
-            categories_data = conn.execute(
-                "SELECT DISTINCT category FROM products WHERE category IS NOT NULL AND category != '' ORDER BY category LIMIT 7"
-            ).fetchall()
-            product_categories = [row['category'] for row in categories_data]
-            if product_categories:
-                nav_categories = product_categories
+            nav_categories = categories.menu(conn) or nav_categories
     except Exception as e:
-         current_app.logger.error(f"Error fetching categories for navbar: {e}")
-
+        current_app.logger.error(f"Error fetching categories for navbar: {e}")
 
     # Products already in the user's wishlist (so cards can show a filled heart)
     wishlist_ids = set()
