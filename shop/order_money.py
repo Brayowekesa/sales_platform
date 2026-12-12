@@ -34,6 +34,8 @@ def mark_paid(conn, order_id, amount=None):
 def on_released(conn, order_id):
     """The order was cancelled (its stock and wallet money already went back): money that came in by
     M-Pesa or cash is now owed back to the customer."""
+    # The deal saving no longer applies on its own: the whole payment is owed back now
+    conn.execute('UPDATE orders SET deal_refund_due = 0 WHERE id = ? AND deal_refund_due > 0', (order_id,))
     o = _order(conn, order_id)
     if not o or o['payment_status'] == S.PAY_REFUNDED:
         return
@@ -111,6 +113,9 @@ def record_refund(conn, order_id, amount, method, reference, staff_id):
                         reference or 'WALLET', order_id, o['refund_due']))
     if cur.rowcount == 0:
         raise RefundError('This refund was just changed by someone else - check the order and try again.')
+    # A Pamoja saving shown to the customer as "we'll send it back" shrinks with what was sent
+    conn.execute('UPDATE orders SET deal_refund_due = CASE WHEN deal_refund_due > ? THEN ? ELSE deal_refund_due END WHERE id = ?',
+                 (left, left, order_id))
     where = 'to your wallet' if method == 'wallet' else f'by {REFUND_METHODS[method]}' + (f' ({reference})' if reference else '')
     record_order_status(conn, order_id, 'Refund sent', f'KSh {amount:,.0f} sent back {where}')
     return left

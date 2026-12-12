@@ -82,14 +82,17 @@ def test_payment_method_and_phone_validation(login, checkout_details):
     assert b'Enter a Safaricom number' in r.data
 
 
-def test_mpesa_unreachable_keeps_cart_and_shows_one_error(login, db, checkout_details, monkeypatch):
+def test_mpesa_unreachable_keeps_the_order_to_pay_again(login, db, checkout_details, monkeypatch):
     import shop.views.orders as ov
     monkeypatch.setattr(ov, 'lipa_na_mpesa_stk_push', lambda *a: {'ResponseCode': '1', 'ResponseDescription': 'M-Pesa is not reachable right now.'})
     jane = login('jane', 'janepass'); jane.post('/cart/add/3', data={'quantity': 1})
-    r = jane.post('/checkout', data={**checkout_details, 'payment_method': 'Lipa na M-Pesa', 'phone_number': '+254712345678'})
-    assert r.data.count(b'alert-danger') == 1 and b'not reachable' in r.data
-    assert db().execute('SELECT COUNT(*) FROM carts').fetchone()[0] == 1
-    assert db().execute('SELECT COUNT(*) FROM orders').fetchone()[0] == 0
+    before = db().execute('SELECT stock FROM products WHERE id=3').fetchone()[0]
+    r = jane.post('/checkout', data={**checkout_details, 'payment_method': 'Lipa na M-Pesa', 'phone_number': '+254712345678'},
+                  follow_redirects=True)
+    assert r.data.count(b'alert-danger') == 1 and b'not reachable' in r.data and b'Your order is saved' in r.data
+    assert b'Pay again with M-Pesa' in r.data and b'Pay when I collect it instead' in r.data
+    assert db().execute('SELECT status FROM orders').fetchone()[0] == 'Payment Failed'
+    assert db().execute('SELECT stock FROM products WHERE id=3').fetchone()[0] == before       # taken, then back on sale meanwhile
 
 
 def test_cancel_returns_stock_once_and_reopen_takes_it_again(login, db, checkout_details):

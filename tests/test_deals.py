@@ -75,7 +75,7 @@ def test_mpesa_buyers_get_refund_note_and_cancelled_dont_count(app, login, db, d
     monkeypatch.setattr(orders_view, 'lipa_na_mpesa_stk_push', lambda *a: {'ResponseCode': '0', 'CheckoutRequestID': 'ws_CO_9'})
     amos = login('amos', 'pass1234')
     join_and_order(amos, db, deal, payment='Lipa na M-Pesa')
-    c = db(); c.execute("UPDATE orders SET status='Paid'"); c.commit()
+    c = db(); c.execute("UPDATE orders SET status='Paid', payment_status='paid', amount_paid=total_amount"); c.commit()
     beth = login('beth', 'pass1234')
     join_and_order(beth, db, deal)
     carol = login('carol', 'pass1234')
