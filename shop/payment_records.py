@@ -101,7 +101,8 @@ def settle(conn, order_id, checkout_request_id, result_code, result_desc, amount
     if waiting and order['status'] == S.PENDING_PAYMENT:
         # Less than the order total: keep the money on the order and let staff sort it out
         _update(conn, pay['id'], MISMATCH, result_code, result_desc, amount, receipt)
-        conn.execute('UPDATE orders SET amount_paid = COALESCE(amount_paid, 0) + ? WHERE id = ?', (amount, order_id))
+        conn.execute('UPDATE orders SET amount_paid = COALESCE(amount_paid, 0) + ?, paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP) WHERE id = ?',
+                     (amount, order_id))
         record_order_status(conn, order_id, 'Payment received',
                             f"KSh {amount:,.0f} received by M-Pesa ({receipt or 'no receipt'}), less than the order total. "
                             f"Our team will contact you.")
@@ -109,7 +110,8 @@ def settle(conn, order_id, checkout_request_id, result_code, result_desc, amount
     # The order wasn't waiting for this money: record it as owed back
     _update(conn, pay['id'], LATE, result_code, result_desc, amount, receipt)
     conn.execute(f'''UPDATE orders SET amount_paid = COALESCE(amount_paid, 0) + ?, refund_due = COALESCE(refund_due, 0) + ?,
-                            payment_status = '{S.REFUND_DUE}' WHERE id = ?''', (amount, amount, order_id))
+                            payment_status = '{S.REFUND_DUE}', paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP) WHERE id = ?''',
+                 (amount, amount, order_id))
     record_order_status(conn, order_id, 'Payment received',
                         f"KSh {amount:,.0f} received by M-Pesa ({receipt or 'no receipt'}) after the order was "
                         f"{order['status'].lower()}. We'll send it back to you.")

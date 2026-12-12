@@ -116,6 +116,8 @@ def record_refund(conn, order_id, amount, method, reference, staff_id):
     # A Pamoja saving shown to the customer as "we'll send it back" shrinks with what was sent
     conn.execute('UPDATE orders SET deal_refund_due = CASE WHEN deal_refund_due > ? THEN ? ELSE deal_refund_due END WHERE id = ?',
                  (left, left, order_id))
+    conn.execute('INSERT INTO refunds (order_id, amount, method, reference, staff_id) VALUES (?, ?, ?, ?, ?)',
+                 (order_id, amount, method, reference, staff_id))
     where = 'to your wallet' if method == 'wallet' else f'by {REFUND_METHODS[method]}' + (f' ({reference})' if reference else '')
     record_order_status(conn, order_id, 'Refund sent', f'KSh {amount:,.0f} sent back {where}')
     return left

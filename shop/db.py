@@ -708,6 +708,25 @@ def _migration_23_outbox_and_jobs(conn):
     conn.execute(f'ALTER TABLE payments ADD COLUMN checked_at {t["TS"]}')     # last STK Push Query
 
 
+def _migration_24_refunds(conn):
+    """Each refund staff send back (amount, how, when), so "money received" can take it off on the right day."""
+    t = _TYPES[conn.dialect]
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS refunds (
+        id {t['ID']},
+        order_id INTEGER NOT NULL REFERENCES orders(id),   -- no cascade: money history is kept
+        amount {t['MONEY']} NOT NULL,
+        method TEXT NOT NULL,                      -- mpesa, cash, wallet
+        reference TEXT,
+        staff_id INTEGER,
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_refunds_order ON refunds(order_id)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_refunds_created ON refunds(created_at)')
+    # Refunds recorded before this table existed: one row each, dated when the order was paid (best known)
+    conn.execute("""INSERT INTO refunds (order_id, amount, method, reference, created_at)
+                    SELECT id, refunded_amount, 'mpesa', refund_reference, COALESCE(paid_at, order_date)
+                    FROM orders WHERE refunded_amount > 0""")
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -733,6 +752,7 @@ MIGRATIONS = [
     (21, 'payment status apart from order status, refund due', _migration_21_payment_status),
     (22, 'M-Pesa payments record', _migration_22_payments),
     (23, 'message outbox; M-Pesa follow-up checks', _migration_23_outbox_and_jobs),
+    (24, 'refunds record', _migration_24_refunds),
 ]
 
 
