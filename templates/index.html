@@ -57,12 +57,15 @@
                     <div class="promo-track">
                         {% for promo in promotions %}
                         {% set has_img = promo.image_path and product_img(promo.image_path) != product_img(None) %}
+                        {% set from_product = not has_img and promo.product_image and product_img(promo.product_image) != product_img(None) %}
                         {# Promotions aren't linked to a product, so a "was" price / -% badge can't be checked
                            against the honest-price rules (shop/pricing.py): only the promo price is shown. #}
                         <a class="promo-tile" href="{{ promo.target_url|safe_link }}" aria-roledescription="slide" aria-label="{{ loop.index }} of {{ loop.length }}: {{ promo.title }}">
-                            <div class="promo-media {% if not has_img %}is-plain{% endif %}">
+                            <div class="promo-media {% if from_product %}is-product{% elif not has_img %}is-plain{% endif %}">
                                 {% if has_img %}
                                     <img src="{{ product_img(promo.image_path, 'promo') }}" alt="{{ promo.alt_text or promo.title }}" loading="{{ 'eager' if loop.index <= 3 else 'lazy' }}">
+                                {% elif from_product %}
+                                    <img src="{{ product_img(promo.product_image, 'card') }}" alt="{{ promo.alt_text or promo.title }}" loading="{{ 'eager' if loop.index <= 3 else 'lazy' }}">
                                 {% else %}
                                     <i class="fas fa-tags" aria-hidden="true"></i>
                                 {% endif %}
