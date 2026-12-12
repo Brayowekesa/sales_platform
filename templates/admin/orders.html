@@ -14,7 +14,7 @@
 <div class="filter-bar">
     <nav class="status-tabs" aria-label="Filter by status">
         <a href="{{ url_for('admin.admin_orders', q=q or None) }}" class="status-tab {{ 'active' if current_status_filter == 'All' }}" {% if current_status_filter == 'All' %}aria-current="page"{% endif %}>All <span class="count">{{ all_count }}</span></a>
-        {% for st in ['Pending', 'Pending Payment', 'Processing', 'Paid', 'Shipped', 'Delivered', 'Cancelled', 'Payment Failed', 'Refunded'] %}
+        {% for st in ['Pending', 'Pending Payment', 'Processing', 'Paid', 'Shipped', 'Delivered', 'Cancelled', 'Payment Failed', 'Refunded', 'Refund due'] %}
             {% if status_counts.get(st) or current_status_filter == st or st in ('Processing', 'Shipped', 'Delivered') %}
             <a href="{{ url_for('admin.admin_orders', status=st, q=q or None) }}" class="status-tab {{ 'active' if current_status_filter == st }}" {% if current_status_filter == st %}aria-current="page"{% endif %}>{{ st }} <span class="count">{{ status_counts.get(st, 0) }}</span></a>
             {% endif %}

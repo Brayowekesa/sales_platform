@@ -32,8 +32,9 @@ def test_stock_goes_back_only_once(login, db, order):
     for _ in range(3):                                                   # double/triple click on Cancel
         admin.post(f'/admin/orders/update_status/{order}', data={'status': 'Cancelled'})
     assert stock(db) == before + 1
-    admin.post(f'/admin/orders/update_status/{order}', data={'status': 'Refunded'})
-    assert stock(db) == before + 1                                       # refunding a cancelled order keeps stock
+    admin.post(f'/admin/orders/update_status/{order}', data={'status': 'Refunded'})   # not allowed from Cancelled
+    assert stock(db) == before + 1
+    assert db().execute('SELECT status FROM orders WHERE id=?', (order,)).fetchone()[0] == 'Cancelled'
     admin.post(f'/admin/orders/update_status/{order}', data={'status': 'Processing'})
     assert stock(db) == before                                           # reopened: taken out again, once
     admin.post(f'/admin/orders/update_status/{order}', data={'status': 'Paid'})
