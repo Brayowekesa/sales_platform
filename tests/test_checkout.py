@@ -129,9 +129,9 @@ def pending_mpesa_order(app, db):
     return oid, sig
 
 
-def callback_body(code, amount):
+def callback_body(code, amount, receipt='R1'):
     return {'Body': {'stkCallback': {'ResultCode': code, 'CheckoutRequestID': 'ws_CO_1', 'ResultDesc': 'x',
-                                     'CallbackMetadata': {'Item': [{'Name': 'Amount', 'Value': amount}, {'Name': 'MpesaReceiptNumber', 'Value': 'R1'}]}}}}
+                                     'CallbackMetadata': {'Item': [{'Name': 'Amount', 'Value': amount}, {'Name': 'MpesaReceiptNumber', 'Value': receipt}]}}}}
 
 
 def test_mpesa_callback_security_and_amount_check(app, db, pending_mpesa_order):
@@ -140,12 +140,20 @@ def test_mpesa_callback_security_and_amount_check(app, db, pending_mpesa_order):
     status = lambda: db().execute('SELECT status FROM orders WHERE id=?', (oid,)).fetchone()[0]
     assert cl.post(f'/mpesa_callback?order_id={oid}', json=callback_body(0, 500)).status_code == 403
     assert cl.post(f'/mpesa_callback?order_id={oid}&sig={"0" * 64}', json=callback_body(0, 500)).status_code == 403
-    cl.post(f'/mpesa_callback?order_id={oid}&sig={sig}', json=callback_body(0, 1))
-    assert status() == 'Pending Payment'                                     # underpaid
     cl.post(f'/mpesa_callback?order_id={oid}&sig={sig}', json=callback_body(0, 500))
     assert status() == 'Paid'
     cl.post(f'/mpesa_callback?order_id={oid}&sig={sig}', json=callback_body(1032, 0))
     assert status() == 'Paid'                                                # a late failure can't undo it
+
+
+def test_underpaid_mpesa_waits_for_staff(app, db, pending_mpesa_order):
+    oid, sig = pending_mpesa_order
+    cl = app.test_client()
+    cl.post(f'/mpesa_callback?order_id={oid}&sig={sig}', json=callback_body(0, 1))
+    assert db().execute('SELECT status, amount_paid FROM orders WHERE id=?', (oid,)).fetchone() == ('Pending Payment', 1)
+    assert db().execute('SELECT status FROM payments WHERE order_id=?', (oid,)).fetchone()[0] == 'mismatch'
+    cl.post(f'/mpesa_callback?order_id={oid}&sig={sig}', json=callback_body(0, 500))    # the same prompt again: ignored
+    assert db().execute('SELECT status FROM orders WHERE id=?', (oid,)).fetchone()[0] == 'Pending Payment'
 
 
 def test_failed_mpesa_payment_returns_stock(app, db, pending_mpesa_order):

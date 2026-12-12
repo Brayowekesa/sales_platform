@@ -6,6 +6,7 @@ import hmac
 from datetime import datetime
 import requests
 from flask import current_app
+from shop import statuses as S
 
 
 ALLOWED_PAYMENT_METHODS = ('Cash on Delivery', 'Lipa na M-Pesa')
@@ -33,7 +34,7 @@ def payment_methods():
     return ALLOWED_PAYMENT_METHODS if mpesa_enabled() else ('Cash on Delivery',)
 
 
-STOCK_RELEASED_STATUSES = ('Cancelled', 'Payment Failed')
+STOCK_RELEASED_STATUSES = S.STOCK_RELEASED
 
 
 class CheckoutError(Exception):
@@ -52,7 +53,7 @@ ORDER_STEPS_DELIVERY = ['Order placed', 'Confirmed', 'On the way', 'Delivered']
 ORDER_STEPS_PICKUP = ['Order placed', 'Confirmed', 'Ready for pickup', 'Collected']
 
 
-STATUS_STEP = {'Pending': 0, 'Pending Payment': 0, 'Processing': 1, 'Paid': 1, 'Shipped': 2, 'Delivered': 3}
+STATUS_STEP = {S.PENDING: 0, S.PENDING_PAYMENT: 0, S.PROCESSING: 1, S.PAID: 1, S.SHIPPED: 2, S.DELIVERED: 3}
 
 
 def order_progress(order):
@@ -64,7 +65,9 @@ def order_progress(order):
 def record_order_status(conn, order_id, status, note=None):
     """Add a step to the order's timeline (shown on the customer's order page)."""
     conn.execute('INSERT INTO order_status_history (order_id, status, note) VALUES (?, ?, ?)', (order_id, status, note))
-    if status == 'Delivered':
+    if status == S.DELIVERED:
+        from shop.order_money import mark_paid
+        mark_paid(conn, order_id)                 # cash on delivery: the money came in at the door
         from shop.referrals import reward_on_delivery
         reward_on_delivery(conn, order_id)        # an invited friend's first order: the inviter earns their credit
 
@@ -85,6 +88,8 @@ def release_order_stock(conn, order_id):
     give_back(conn, order_id)                     # and any store credit it used
     from shop import wallet
     wallet.give_back(conn, order_id)              # and the customer's wallet money
+    from shop.order_money import on_released
+    on_released(conn, order_id)                   # M-Pesa/cash already received is now owed back (refund due)
 
 
 def reserve_order_stock(conn, order_id):
@@ -92,6 +97,8 @@ def reserve_order_stock(conn, order_id):
     Raises CheckoutError if there isn't enough stock left."""
     if conn.execute('UPDATE orders SET stock_released = 0 WHERE id = ? AND stock_released = 1', (order_id,)).rowcount == 0:
         return                                    # stock is already taken for this order
+    from shop.order_money import on_reserved
+    on_reserved(conn, order_id)                   # refuses if the payment was already refunded
     from shop.promos import retake_use
     from shop.referrals import take_again
     retake_use(conn, order_id)

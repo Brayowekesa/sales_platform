@@ -219,6 +219,7 @@ a.cell-title:hover{color:var(--brand)}
 .tag{display:inline-block;font-size:.72rem;font-weight:700;border-radius:6px;padding:.1rem .45rem;margin-left:.3rem;vertical-align:middle}
 .tag-admin{background:var(--navy);color:#fff}
 .tag-warn{background:#fef3c7;color:#92400e}
+.tag-ok{background:#dcfce7;color:#166534}
 .tag-muted{background:#e2e8f0;color:#334155}
 tr.is-clickable{cursor:pointer}
 

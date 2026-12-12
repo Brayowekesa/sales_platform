@@ -628,6 +628,65 @@ def _migration_20_checkout_token(conn):
     conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS ux_orders_checkout_token ON orders(checkout_token)')
 
 
+def _migration_21_payment_status(conn):
+    """Payment kept apart from delivery: whether the shop has the money, and any refund owed."""
+    t = _TYPES[conn.dialect]
+    conn.execute("ALTER TABLE orders ADD COLUMN payment_status TEXT DEFAULT 'unpaid'")   # see shop/statuses.py
+    conn.execute(f"ALTER TABLE orders ADD COLUMN amount_paid {t['MONEY']} DEFAULT 0")  # M-Pesa/cash received (wallet: wallet_used)
+    conn.execute(f"ALTER TABLE orders ADD COLUMN paid_at {t['TS']}")
+    conn.execute(f"ALTER TABLE orders ADD COLUMN refund_due {t['MONEY']} DEFAULT 0")   # still to send back
+    conn.execute(f"ALTER TABLE orders ADD COLUMN refunded_amount {t['MONEY']} DEFAULT 0")
+    conn.execute('ALTER TABLE orders ADD COLUMN refund_reference TEXT')                # M-Pesa codes of refunds sent
+    paid_time = """COALESCE((SELECT MIN(h.created_at) FROM order_status_history h
+                             WHERE h.order_id = orders.id AND h.status IN ('Paid', 'Delivered')), order_date)"""
+    # Paid online and not cancelled; or cash on delivery that was delivered
+    conn.execute(f"""UPDATE orders SET payment_status = 'paid', amount_paid = total_amount, paid_at = {paid_time}
+                     WHERE (status IN ('Paid', 'Shipped', 'Delivered') AND payment_method IN ('Lipa na M-Pesa', 'Wallet'))
+                        OR (status = 'Delivered' AND payment_method = 'Cash on Delivery')""")
+    # Refunded before this change: the amount and reference weren't kept, so count it as fully refunded
+    conn.execute(f"""UPDATE orders SET payment_status = 'refunded', amount_paid = total_amount,
+                            refunded_amount = total_amount, paid_at = {paid_time} WHERE status = 'Refunded'""")
+    # Paid by M-Pesa, then cancelled: nothing recorded a refund, so show it as owed until staff record one
+    conn.execute(f"""UPDATE orders SET payment_status = 'refund_due', amount_paid = total_amount, refund_due = total_amount,
+                            paid_at = {paid_time}
+                     WHERE status = 'Cancelled' AND payment_method = 'Lipa na M-Pesa' AND total_amount > 0
+                       AND EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id = orders.id AND h.status = 'Paid')""")
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_payment_status ON orders(payment_status)')
+
+
+def _migration_22_payments(conn):
+    """One row per M-Pesa prompt and its result, so payments can be matched against the Safaricom statement."""
+    t = _TYPES[conn.dialect]
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS payments (
+        id {t['ID']},
+        order_id INTEGER NOT NULL REFERENCES orders(id),   -- no cascade: payment history is kept
+        method TEXT NOT NULL DEFAULT 'mpesa',
+        checkout_request_id TEXT,                  -- Daraja CheckoutRequestID of the prompt
+        mpesa_receipt TEXT,                        -- receipt code from the customer's M-Pesa message
+        phone_hash TEXT,                           -- keyed hash of the paying number (no phone numbers stored here)
+        amount_requested {t['MONEY']},
+        amount_paid {t['MONEY']},
+        status TEXT NOT NULL DEFAULT 'requested',  -- see shop/payment_records.py
+        result_code INTEGER,
+        result_desc TEXT,
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP,
+        updated_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS ux_payments_checkout ON payments(checkout_request_id)')
+    conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS ux_payments_receipt ON payments(mpesa_receipt)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_payments_order ON payments(order_id)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status, created_at)')
+    # Prompts sent before this change: one row each, so their callbacks are recorded too
+    conn.execute("""INSERT INTO payments (order_id, checkout_request_id, amount_requested, amount_paid, status, created_at, updated_at)
+                    SELECT id, transaction_id, total_amount,
+                           CASE WHEN payment_status IN ('paid', 'refund_due', 'refunded', 'partly_refunded') THEN total_amount END,
+                           CASE WHEN status = 'Pending Payment' THEN 'requested'
+                                WHEN payment_status IN ('paid', 'refund_due', 'refunded', 'partly_refunded') THEN 'paid'
+                                WHEN status = 'Payment Failed' THEN 'failed'
+                                ELSE 'cancelled' END,
+                           order_date, order_date
+                    FROM orders WHERE payment_method = 'Lipa na M-Pesa' AND transaction_id IS NOT NULL""")
+
+
 # Add new schema changes at the end as (version, description, function). Never edit old ones.
 MIGRATIONS = [
     (1, 'initial schema', _migration_1_initial_schema),
@@ -650,6 +709,8 @@ MIGRATIONS = [
     (18, 'saved delivery addresses', _migration_18_saved_addresses),
     (19, 'wallet (customer balance)', _migration_19_wallet),
     (20, 'checkout token (no duplicate orders on a double tap)', _migration_20_checkout_token),
+    (21, 'payment status apart from order status, refund due', _migration_21_payment_status),
+    (22, 'M-Pesa payments record', _migration_22_payments),
 ]
 
 

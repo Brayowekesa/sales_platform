@@ -10,6 +10,7 @@ from shop.db import DatabaseError, get_db_connection
 from shop.notifications import notify_order_event, sms_enabled
 from shop.payments import CheckoutError, STOCK_RELEASED_STATUSES, record_order_status, release_order_stock, reserve_order_stock
 from shop.security import admin_required, log_activity
+from shop import order_money, payment_records, statuses as S
 
 from shop.admin import bp
 
@@ -21,7 +22,10 @@ def order_list_filters(args):
     """
     conditions, params, query_params = [], [], {}
     status_filter = args.get('status')
-    if status_filter and status_filter != 'All':
+    if status_filter == 'Refund due':       # money to send back (cancelled or refunded after payment)
+        conditions.append("o.payment_status IN ('refund_due', 'partly_refunded') AND o.refund_due > 0")
+        query_params['status'] = status_filter
+    elif status_filter and status_filter != 'All':
         conditions.append('o.status = ?')
         params.append(status_filter)
         query_params['status'] = status_filter   # for pagination and download links
@@ -108,6 +112,8 @@ def admin_orders():
             # Counts for the status tabs ("what do I pack today")
             status_counts = {r['status']: r['n'] for r in conn.execute(
                 'SELECT status, COUNT(id) AS n FROM orders WHERE status IS NOT NULL GROUP BY status').fetchall()}
+            status_counts['Refund due'] = conn.execute(
+                "SELECT COUNT(*) FROM orders WHERE payment_status IN ('refund_due', 'partly_refunded') AND refund_due > 0").fetchone()[0]
 
     except DatabaseError as e:
         error_msg = f"Database error in admin_orders: {e}"
@@ -179,6 +185,7 @@ def admin_order_details(order_id):
             'SELECT status, note, created_at FROM order_status_history WHERE order_id = ? ORDER BY created_at, id',
             (order_id,)).fetchall()
         proofs = conn.execute('SELECT id, kind, created_at FROM order_proofs WHERE order_id = ? ORDER BY id', (order_id,)).fetchall()
+        payments = payment_records.for_order(conn, order_id)
         deals_open = open_deal_ids_for_order(conn, order_id)
         order_items = conn.execute('''
             SELECT oi.quantity, oi.price, oi.variant_label, v.sku, p.name, p.image, p.id as product_id
@@ -194,21 +201,18 @@ def admin_order_details(order_id):
     return render_template('admin/order_details.html', order=order, order_items=order_items, history=history,
                            open_deal=deals_open[0] if deals_open else None,
                            proofs=proofs, rider_link=rider_link, max_proof_files=MAX_PROOF_FILES,
-                           sms_enabled=sms_enabled(), title=f'Order #{order_id}')
+                           sms_enabled=sms_enabled(), next_statuses=S.allowed_next(order.get('status')),
+                           payment_label=S.PAYMENT_LABELS.get(order.get('payment_status') or S.UNPAID, order.get('payment_status')),
+                           refund_methods=order_money.REFUND_METHODS, payments=payments,
+                           payment_labels=payment_records.LABELS, title=f'Order #{order_id}')
 
 
 @bp.route('/orders/update_status/<int:order_id>', methods=['POST'])
 @login_required
 @admin_required
 def admin_update_order_status(order_id):
-    # CSRF token validation is implicitly handled by Flask-WTF if this was a WTForm submission.
-    # Since it's a simple form in the template, ensure your template includes the CSRF token
-    # and your main app setup has CSRFProtect(app).
     new_status = request.form.get('status')
-    # Consider defining valid_statuses more globally or in current_app.config
-    valid_statuses = ['Pending', 'Pending Payment', 'Processing', 'Paid', 'Shipped', 'Delivered', 'Cancelled', 'Refunded', 'Payment Failed'] 
-    
-    if new_status not in valid_statuses:
+    if new_status not in S.ALL:
         flash('Invalid order status selected.', 'danger')
         return redirect(url_for('admin.admin_order_details', order_id=order_id))
     try:
@@ -218,6 +222,10 @@ def admin_update_order_status(order_id):
                 flash('Order not found.', 'danger')
                 return redirect(url_for('admin.admin_orders'))
             old_status = order['status']
+            if new_status != old_status and not S.can_move(old_status, new_status):
+                allowed = ', '.join(S.allowed_next(old_status)) or 'nothing (this is a final status)'
+                flash(f'An order that is {old_status} can only move to: {allowed}.', 'warning')
+                return redirect(url_for('admin.admin_order_details', order_id=order_id))
             pin_row = conn.execute('SELECT delivery_pin, delivered_with_pin FROM orders WHERE id = ?', (order_id,)).fetchone()
             override_reason = (request.form.get('override_reason') or '').strip()[:200]
             if new_status in ('Shipped', 'Delivered') and open_deal_ids_for_order(conn, order_id):
@@ -232,9 +240,13 @@ def admin_update_order_status(order_id):
                 flash('This order was just changed by someone else - check it and try again.', 'warning')
                 return redirect(url_for('admin.admin_order_details', order_id=order_id))
             if new_status in STOCK_RELEASED_STATUSES:
-                release_order_stock(conn, order_id)   # cancelled: items go back on sale (only once)
-            elif new_status != 'Refunded':
+                release_order_stock(conn, order_id)   # cancelled: items go back on sale (only once); paid money becomes refund due
+            elif new_status == S.REFUNDED:
+                order_money.on_refunded(conn, order_id)   # what the customer paid is owed back
+            else:
                 reserve_order_stock(conn, order_id)   # active again: take the items out of stock (only if they were put back)
+            if new_status == S.PAID and old_status != S.PAID:
+                order_money.mark_paid(conn, order_id)   # staff confirmed the money came in
             if new_status == 'Shipped' and old_status != 'Shipped':
                 # Customer gets a PIN to give the rider (or show at pickup) only once they have the parcel.
                 # A new PIN also makes older rider links stop working.
@@ -255,9 +267,29 @@ def admin_update_order_status(order_id):
     except CheckoutError as ce:
         flash(str(ce), 'warning')
     except Exception as e:
-        current_app.logger.error(f"Error updating order status for {order_id}: {e}")
-        flash(f'Error updating order status: {str(e)}', 'danger')
+        current_app.logger.error(f"Error updating order status for {order_id}: {e}", exc_info=True)
+        flash('Sorry, the status could not be updated. Please try again.', 'danger')
         log_activity("Admin update order status failed", user_id=current_user.id, details=f"Order ID: {order_id}, Error: {str(e)}")
+    return redirect(url_for('admin.admin_order_details', order_id=order_id))
+
+
+@bp.route('/orders/<int:order_id>/refund', methods=['POST'])
+@login_required
+@admin_required
+def admin_record_refund(order_id):
+    """Staff sent money back for a cancelled or refunded order: record the amount and the M-Pesa code."""
+    try:
+        with get_db_connection() as conn:
+            left = order_money.record_refund(conn, order_id, request.form.get('amount'), request.form.get('method'),
+                                             request.form.get('reference'), current_user.id)
+            conn.commit()
+    except order_money.RefundError as e:
+        flash(str(e), 'warning')
+        return redirect(url_for('admin.admin_order_details', order_id=order_id))
+    log_activity('Admin recorded order refund', user_id=current_user.id,
+                 details=f"Order ID: {order_id}, Amount: {request.form.get('amount')}, Method: {request.form.get('method')}")
+    notify_order_event(order_id, 'status')
+    flash('Refund recorded.' + (f' KSh {left:,.0f} is still due.' if left > 0 else ''), 'success')
     return redirect(url_for('admin.admin_order_details', order_id=order_id))
 
 

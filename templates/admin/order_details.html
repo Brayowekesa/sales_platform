@@ -145,13 +145,14 @@
             <div class="card">
                 {% call card_head('Update status', 'fa-sync-alt') %}{% endcall %}
                 <div class="card-body">
+                    {% if next_statuses %}
                     <form action="{{ url_for('admin.admin_update_order_status', order_id=order.id) }}" method="POST">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="form-group">
-                            <label for="status" class="form-label">Status</label>
+                            <label for="status" class="form-label">Move from <strong>{{ order.status }}</strong> to</label>
                             <select name="status" id="status" class="form-control">
-                                {% for st in ['Pending', 'Pending Payment', 'Processing', 'Paid', 'Shipped', 'Delivered', 'Cancelled', 'Refunded', 'Payment Failed'] %}
-                                <option value="{{ st }}" {% if order.status == st %}selected{% endif %}>{{ st }}</option>
+                                {% for st in next_statuses %}
+                                <option value="{{ st }}">{{ st }}</option>
                                 {% endfor %}
                             </select>
                         </div>
@@ -168,8 +169,39 @@
                         <button type="submit" class="btn btn-primary btn-block">Update status</button>
                         <small class="form-text text-muted">The customer is notified by email{{ ' and SMS' if sms_enabled }}.</small>
                     </form>
+                    {% else %}
+                    <p class="mb-0 text-muted">This order is <strong>{{ order.status }}</strong>, a final status. It can't be changed.</p>
+                    {% endif %}
                 </div>
             </div>
+
+            {% if order.payment_status in ('refund_due', 'partly_refunded') and order.refund_due %}
+            <div class="card border-warning">
+                {% call card_head('Refund due: ' ~ (order.refund_due|money), 'fa-undo') %}{% endcall %}
+                <div class="card-body">
+                    <p class="small text-muted">The customer paid for this order and it was {{ order.status|lower }}. Send the money back, then record it here.</p>
+                    <form action="{{ url_for('admin.admin_record_refund', order_id=order.id) }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="form-group">
+                            <label for="refund_amount" class="form-label">Amount sent (KSh)</label>
+                            <input type="number" name="amount" id="refund_amount" class="form-control" min="1" step="1" max="{{ order.refund_due|round(0, 'ceil')|int }}" value="{{ order.refund_due|round(0, 'floor')|int }}" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="refund_method" class="form-label">Sent by</label>
+                            <select name="method" id="refund_method" class="form-control">
+                                {% for key, label in refund_methods.items() %}<option value="{{ key }}">{{ label|capitalize if key != 'mpesa' else label }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="refund_reference" class="form-label">M-Pesa code (or CASH-...)</label>
+                            <input type="text" name="reference" id="refund_reference" class="form-control" maxlength="30" autocomplete="off" placeholder="e.g. SLK4H7X2PQ">
+                            <small class="form-text text-muted">Not needed when it goes to their wallet.</small>
+                        </div>
+                        <button type="submit" class="btn btn-warning btn-block">Record refund</button>
+                    </form>
+                </div>
+            </div>
+            {% endif %}
 
             <div class="card">
                 {% call card_head('Customer & ' ~ ('pickup' if order.delivery_method == 'pickup' else 'delivery'), 'fa-user') %}{% endcall %}
@@ -188,8 +220,12 @@
                         {% if order.delivery_method != 'pickup' %}<dt>Address</dt><dd class="pre-line">{{ order.shipping_address if order.shipping_address else "Not provided" }}</dd>{% endif %}
                         {% if order.delivery_landmark %}<dt>Landmark</dt><dd>{{ order.delivery_landmark }}</dd>{% endif %}
                         {% if order.delivery_lat is not none and order.delivery_lng is not none %}<dt>Map pin</dt><dd><a href="https://www.google.com/maps/search/?api=1&query={{ order.delivery_lat }},{{ order.delivery_lng }}" target="_blank" rel="noopener"><i class="fas fa-map-marked-alt" aria-hidden="true"></i> Open in Google Maps</a></dd>{% endif %}
-                        <dt>Payment</dt><dd>{{ order.payment_method if order.payment_method else 'N/A' }}</dd>
-                        {% if order.transaction_id %}<dt>M-Pesa code</dt><dd>{{ order.transaction_id }}</dd>{% endif %}
+                        <dt>Payment</dt><dd>{{ order.payment_method if order.payment_method else 'N/A' }} · <span class="tag {{ 'tag-ok' if order.payment_status == 'paid' else ('tag-warn' if order.payment_status in ('refund_due', 'partly_refunded') else 'tag-muted') }} ml-0">{{ payment_label }}</span>
+                            {% if order.amount_paid %}<br><small class="text-muted">Received {{ order.amount_paid|money }}{% if order.paid_at %} on {{ order.paid_at|localtime }}{% endif %}</small>{% endif %}
+                            {% if order.refunded_amount %}<br><small class="text-muted">Refunded {{ order.refunded_amount|money }}{% if order.refund_reference %} ({{ order.refund_reference }}){% endif %}</small>{% endif %}</dd>
+                        {% for p in payments %}
+                        <dt>{{ 'M-Pesa' if loop.first else '' }}</dt><dd>{{ p.mpesa_receipt or 'No receipt' }} · {{ payment_labels.get(p.status, p.status) }}{% if p.amount_paid %} · {{ p.amount_paid|money }}{% endif %}<br><small class="text-muted">{{ p.created_at|localtime }}{% if p.result_desc and p.status not in ('paid',) %} - {{ p.result_desc }}{% endif %}</small></dd>
+                        {% endfor %}
                     </dl>
                 </div>
             </div>
