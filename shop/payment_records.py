@@ -57,13 +57,16 @@ def settle(conn, order_id, checkout_request_id, result_code, result_desc, amount
         pay = conn.execute('SELECT * FROM payments WHERE checkout_request_id = ?', (checkout_request_id,)).fetchone()
     if not pay or pay['order_id'] != order['id']:
         return 'unknown'
-    waiting = order['status'] == S.PENDING_PAYMENT and order['transaction_id'] == checkout_request_id
+    # A failure only counts for the latest prompt (the customer may have asked for a new one);
+    # money from any prompt of a waiting order pays it
+    latest = order['status'] == S.PENDING_PAYMENT and order['transaction_id'] == checkout_request_id
+    waiting = order['status'] == S.PENDING_PAYMENT
 
     if result_code != 0:
         if pay['status'] != REQUESTED:
             return 'repeat'                       # Safaricom sends results again; the first one counts
         _update(conn, pay['id'], FAILED, result_code, result_desc)
-        if not waiting:
+        if not latest:
             return 'ignored'                      # an older prompt, or the order already moved on
         if conn.execute('UPDATE orders SET status = ? WHERE id = ? AND status = ?',
                         (S.PAYMENT_FAILED, order_id, S.PENDING_PAYMENT)).rowcount == 0:

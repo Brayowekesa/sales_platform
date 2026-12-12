@@ -311,4 +311,11 @@ $(document).ready(function() {
         });
     });
 
+    // 11. Forms that must be sent only once (pay again, switch to cash on delivery)
+    $('body').on('submit', 'form.js-once', function (e) {
+        if (this.dataset.sent === '1') { e.preventDefault(); return; }
+        this.dataset.sent = '1';
+        $(this).find('button[type=submit]').prop('disabled', true);
+    });
+
 });

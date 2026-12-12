@@ -95,9 +95,10 @@
             <div class="order-stopped">
                 <i class="fas fa-times-circle"></i>
                 <div><strong>{{ order.status }}</strong>
-                    <p class="mb-0">{% if order.status == 'Payment Failed' %}The M-Pesa payment didn't go through. Your items were returned to stock - you can order again any time.{% else %}This order is no longer active. Contact us if you have questions.{% endif %}</p>
+                    <p class="mb-0">{% if order.status == 'Payment Failed' and pay_on_delivery %}The M-Pesa payment didn't go through. Your order is kept with the same prices{% if order.promo_code %} and code {{ order.promo_code }}{% endif %} - pay again below, or pay when it arrives.{% elif order.status == 'Payment Failed' %}The M-Pesa payment didn't go through. Your items were returned to stock - you can order again any time.{% else %}This order is no longer active. Contact us if you have questions.{% endif %}</p>
                 </div>
             </div>
+            {% if order.status == 'Payment Failed' and pay_on_delivery %}{% set pay_label = 'Pay again with M-Pesa' %}{% include 'includes/_pay_again.html' %}{% endif %}
         {% else %}
             <ol class="order-tracker">
                 {% for step in progress.steps %}
@@ -107,7 +108,8 @@
                 </li>
                 {% endfor %}
             </ol>
-            {% if order.status == 'Pending Payment' %}<p class="order-tracker-note"><i class="fas fa-mobile-alt mr-1"></i> Waiting for your M-Pesa payment.</p>{% endif %}
+            {% if order.status == 'Pending Payment' %}<p class="order-tracker-note" id="waiting-note" role="status"><i class="fas fa-mobile-alt mr-1"></i> Waiting for your M-Pesa payment.</p>
+            {% if pay_on_delivery %}<div id="resend-box" {% if resend_in %}hidden{% endif %}><p class="small text-muted mb-2">No prompt on your phone, or it timed out?</p>{% set pay_label = 'Send the prompt again' %}{% include 'includes/_pay_again.html' %}</div>{% endif %}{% endif %}
         {% endif %}
 
         {% if history %}
@@ -275,11 +277,20 @@
 {% block scripts_extra %}
 {% if order.status == 'Pending Payment' %}
 <script>
-// Waiting for M-Pesa: check again every 10 seconds (for up to 5 minutes)
+// Waiting for M-Pesa: ask the shop every 5 seconds (for up to 10 minutes) and reload only when something changed.
+// "Send the prompt again" appears after a minute.
 (function () {
-    var n = parseInt(new URLSearchParams(window.location.search).get('w') || '0', 10);
-    if (n >= 30) return;   // stop after ~5 minutes
-    setTimeout(function () { window.location.replace(window.location.pathname + '?w=' + (n + 1)); }, 10000);
+    var url = {{ url_for('orders.payment_status', order_id=order.id)|tojson }}, tries = 0;
+    var box = document.getElementById('resend-box');
+    setTimeout(function () { if (box) box.hidden = false; }, {{ (resend_in or 0) * 1000 }});
+    function check() {
+        if (++tries > 120) return;
+        fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) { if (d && !d.waiting) { window.location.replace(window.location.pathname); } else { setTimeout(check, 5000); } })
+            .catch(function () { setTimeout(check, 10000); });
+    }
+    setTimeout(check, 5000);
 })();
 </script>
 {% endif %}
