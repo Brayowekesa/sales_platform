@@ -40,11 +40,25 @@
                         {{ form.alt_text(class="form-control" + (" is-invalid" if form.alt_text.errors else ""), placeholder="e.g. A stack of exercise books") }}
                         {{ errors(form.alt_text) }}
                     </div>
-                    <div class="form-group mb-0">
-                        {{ form.target_url.label(class="form-label") }}
-                        {{ form.target_url(class="form-control" + (" is-invalid" if form.target_url.errors else ""), placeholder="/?category=Electronics") }}
-                        {{ errors(form.target_url) }}
-                        <small class="form-text text-muted">Where a tap on the banner goes. Leave empty if it shouldn't be clickable.</small>
+                    {% set current_link = form.target_url.data or '' %}
+                    {% set known_links = [] %}{% for _, items in link_choices %}{% for url, _ in items %}{% set _ = known_links.append(url) %}{% endfor %}{% endfor %}
+                    <div class="form-group mb-0" data-link-picker>
+                        <label for="link-pick" class="form-label">When someone taps the banner, open</label>
+                        <select id="link-pick" class="form-control link-pick" hidden>
+                            <option value="" {{ 'selected' if not current_link }}>Nothing (banner is not clickable)</option>
+                            {% for group, items in link_choices %}
+                            <optgroup label="{{ group }}">
+                                {% for url, label in items %}<option value="{{ url }}" {{ 'selected' if url == current_link }}>{{ label }}</option>{% endfor %}
+                            </optgroup>
+                            {% endfor %}
+                            <option value="__other" {{ 'selected' if current_link and current_link not in known_links }}>Other link…</option>
+                        </select>
+                        <div class="link-other mt-2">
+                            {{ form.target_url.label(class="form-label link-other-label") }}
+                            {{ form.target_url(class="form-control" + (" is-invalid" if form.target_url.errors else ""), placeholder="/?category=Electronics or https://...") }}
+                            {{ errors(form.target_url) }}
+                        </div>
+                        <small class="form-text text-muted">Pick a category, product or Pamoja deal. "Other link" lets you type any page on this shop (starting with /) or a full https:// address.</small>
                     </div>
                 </div>
             </div>
@@ -100,3 +114,5 @@
     </div>
 </form>
 {% endblock %}
+
+{% block admin_scripts_extra %}<script src="{{ url_for('static', filename='js/promo_link.js') }}" defer></script>{% endblock %}

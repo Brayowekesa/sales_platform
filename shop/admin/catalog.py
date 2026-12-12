@@ -340,6 +340,29 @@ def admin_promotions():
     return render_template('admin/promotions_list.html', promotions=promotions_list, title="Manage Promotions")
 
 
+
+def promotion_link_choices():
+    """What a home-page banner can link to, for the picker on the promotion form:
+    [(group label, [(url, label), ...]), ...]. The link box below it stays for anything else."""
+    from shop.deals import open_deals
+    from shop.helpers import money_filter
+    with get_db_connection() as conn:
+        products = conn.execute('SELECT id, name, price, stock FROM products ORDER BY lower(name)').fetchall()
+        categories = [r[0] for r in conn.execute(
+            "SELECT DISTINCT category FROM products WHERE category IS NOT NULL AND category <> '' ORDER BY category").fetchall()]
+        open_now = [dict(d) for d in open_deals(conn)]
+    groups = [('Pages', [(url_for('store.index'), 'Home page: all products'), (url_for('deals.deal_list'), 'All Pamoja deals')])]
+    if categories:
+        groups.append(('Categories', [(url_for('store.index', category=c), c) for c in categories]))
+    deals = [(url_for('deals.deal_page', deal_id=d['id']), d['title'] or d['product_name']) for d in open_now]
+    if deals:
+        groups.append(('Pamoja deals (open now)', deals))
+    if products:
+        groups.append(('Products', [(url_for('store.product_details', product_id=p['id']),
+                                     f"{p['name']} · {money_filter(p['price'])}" + ('' if (p['stock'] or 0) > 0 else ' · sold out'))
+                                    for p in products]))
+    return groups
+
 @bp.route('/promotions/add', methods=['GET', 'POST'])
 @login_required
 @admin_required # Assuming you have this decorator
@@ -395,7 +418,7 @@ def admin_add_promotion():
             current_app.logger.error(f"Unexpected error adding promotion: {e_generic}", exc_info=True)
             flash(f'An unexpected error occurred: {str(e_generic)}', 'danger')
 
-    return render_template('admin/add_edit_promotion.html', form=form, title='Add Promotion', action='Add', promotion=None,
+    return render_template('admin/add_edit_promotion.html', link_choices=promotion_link_choices(), form=form, title='Add Promotion', action='Add', promotion=None,
                            max_upload_mb=max_upload_mb())
 
 
@@ -485,7 +508,7 @@ def admin_edit_promotion(promo_id):
         form.is_active.data = bool(promotion_data_dict['is_active'])
         form.display_order.data = promotion_data_dict['display_order']
         return render_template(
-            'admin/add_edit_promotion.html',
+            'admin/add_edit_promotion.html', link_choices=promotion_link_choices(),
             form=form,
             title='Edit Promotion',
             action='Edit',
@@ -495,7 +518,7 @@ def admin_edit_promotion(promo_id):
 
     # POST that failed validation (or failed to save): show the form again with its errors
     return render_template(
-        'admin/add_edit_promotion.html',
+        'admin/add_edit_promotion.html', link_choices=promotion_link_choices(),
         form=form,
         title='Edit Promotion',
         action='Edit',
