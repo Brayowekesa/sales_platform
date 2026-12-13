@@ -279,6 +279,26 @@ $(document).ready(function() {
     });
 
     // 9. Cart quantity steppers: change the number and save straight away
+    // Cart: a typed quantity saves by itself when the box is left (phones hide the Update button)
+    $('body').on('change', '.cart-qty input[name=quantity]', function () {
+        if (this.value !== this.defaultValue && this.checkValidity() && this.form) this.form.submit();
+    });
+
+    // Sticky buy/checkout bar on phones: only shown while the page's own button is off screen,
+    // so it never sits on top of the button it repeats (or the text just above it)
+    if ('IntersectionObserver' in window) {
+        document.querySelectorAll('.buy-bar[data-watch]').forEach(function (bar) {
+            var target = document.querySelector(bar.dataset.watch);
+            if (!target) return;
+            new IntersectionObserver(function (entries) {
+                var visible = entries[entries.length - 1].isIntersecting;
+                bar.classList.toggle('is-away', visible);
+                bar.setAttribute('aria-hidden', visible ? 'true' : 'false');
+                bar.querySelectorAll('a,button').forEach(function (el) { el.tabIndex = visible ? -1 : 0; });
+            }).observe(target);
+        });
+    }
+
     $('body').on('click', '.qty-step', function () {
         var input = document.getElementById(this.dataset.target);
         if (!input) return;

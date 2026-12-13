@@ -913,7 +913,16 @@ body.with-navbar{padding-top:62px}
 .cart-after form{margin:0}
 .cart-after .btn{min-height:44px}
 .summary-save dt,.summary-save dd{color:var(--ok)!important;font-weight:700}
-@media(max-width:576px){.cart-remove-label{display:none}.cart-remove{width:44px}}
+@media(max-width:576px){
+  .cart-remove-label{display:none}.cart-remove{width:44px}
+  /* -, number, + and the bin fit a 320 px screen: with JavaScript a typed number saves by itself */
+  .cart-controls{flex-wrap:wrap;gap:.25rem}
+  .js .qty-update{display:none}
+}
+/* Sticky buy bar slides away while the page's own button is on screen (main.js) */
+.buy-bar{transition:transform .2s ease,visibility .2s}
+.buy-bar.is-away{transform:translateY(110%);visibility:hidden}
+@media(prefers-reduced-motion:reduce){.buy-bar{transition:none}}
 
 /* ----- Checkout summary ----- */
 .summary-fold>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:.75rem;cursor:pointer}

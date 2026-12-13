@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
+    <script>document.documentElement.classList.add('js');</script>{# styles that only make sense with JavaScript on #}
     <title>{% block title %}{{ title ~ ' | ' ~ SITE_NAME if title else SITE_NAME }}{% endblock %}</title>
     {# Description for search engines and link previews (WhatsApp, Facebook, X). Pages can override these blocks. #}
     {% set page_description %}{% block meta_description %}{{ SHOP.tagline }}{% endblock %}{% endset %}

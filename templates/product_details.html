@@ -178,7 +178,7 @@
 
     {# Phones: price + Add to cart stay in reach while scrolling. Submits the same form as above (form= attribute). #}
     {% if in_stock %}
-    <div class="buy-bar d-md-none" role="region" aria-label="Buy {{ product.name }}">
+    <div class="buy-bar d-md-none" data-watch="#add-to-cart-form" role="region" aria-label="Buy {{ product.name }}">
         <div class="buy-bar-price">
             <span class="buy-bar-now">{{ product.price|money }}</span>
             {% if pct %}<span class="buy-bar-was">{{ product.original_price|money }}</span>{% endif %}
