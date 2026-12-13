@@ -31,12 +31,14 @@
         <div class="col-md-6 mb-3 mb-md-4">
             <div class="gallery">
                 <div class="gallery-main">
-                    <img id="gallery-main-img" src="{{ product_img(photos[0], 'large') }}" alt="{{ product.name }}">
+                    {# The photo is the biggest thing on the page: fetch it first, at the size this screen needs #}
+                    {% set srcset = product_srcset(photos[0], 'large') %}
+                    <img id="gallery-main-img" src="{{ product_img(photos[0], 'large') }}" {% if srcset %}srcset="{{ srcset }}" sizes="(min-width: 768px) 540px, 92vw" {% endif %}alt="{{ product.name }}" fetchpriority="high">
                 </div>
                 {% if photos|length > 1 %}
                 <div class="gallery-thumbs" role="list">
                     {% for p in photos %}
-                    <button type="button" class="gallery-thumb {{ 'is-active' if loop.first }}" data-src="{{ product_img(p, 'large') }}" aria-label="Show photo {{ loop.index }} of {{ loop.length }}" role="listitem">
+                    <button type="button" class="gallery-thumb {{ 'is-active' if loop.first }}" data-src="{{ product_img(p, 'large') }}" data-srcset="{{ product_srcset(p, 'large') }}" aria-label="Show photo {{ loop.index }} of {{ loop.length }}" role="listitem">
                         <img src="{{ product_img(p, 'thumb') }}" alt="" loading="lazy">
                     </button>
                     {% endfor %}
@@ -257,7 +259,9 @@ if (document.querySelector('.buy-bar')) { document.body.classList.add('has-buy-b
 // Product gallery: click a thumbnail to show it large
 document.querySelectorAll('.gallery-thumb').forEach(function (btn) {
     btn.addEventListener('click', function () {
-        document.getElementById('gallery-main-img').src = btn.dataset.src;
+        var main = document.getElementById('gallery-main-img');
+        if (btn.dataset.srcset) { main.srcset = btn.dataset.srcset; } else { main.removeAttribute('srcset'); }
+        main.src = btn.dataset.src;
         document.querySelectorAll('.gallery-thumb').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
     });
 });

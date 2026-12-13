@@ -8,7 +8,8 @@
 <article class="product-card {% if not in_stock %}is-sold-out{% endif %}">
     <div class="product-card-media">
         <a href="{{ url_for('store.product_details', product_id=P.id) }}" class="product-card-image" tabindex="-1" aria-hidden="true">
-            <img src="{{ product_img(P.image, 'card') }}" alt="" loading="lazy">
+            {% set srcset = product_srcset(P.image, 'card') %}
+            <img src="{{ product_img(P.image, 'card') }}" {% if srcset %}srcset="{{ srcset }}" sizes="(min-width: 992px) 250px, (min-width: 576px) 30vw, 40vw" {% endif %}alt="" loading="lazy" decoding="async">
         </a>
         {% if on_sale %}<span class="product-card-badge" title="Checked discount: it really sold at the old price">-{{ pct }}%</span>{% endif %}
         {% if not in_stock %}<span class="product-card-soldout">{{ 'No longer sold' if gone else 'Sold out' }}</span>{% endif %}
