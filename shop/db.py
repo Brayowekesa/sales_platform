@@ -851,6 +851,32 @@ def _migration_31_verified_phones(conn):
     conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS ux_users_phone_verified ON users(phone_verified) WHERE phone_verified IS NOT NULL')
 
 
+# (index name, table, columns): lookups that run on busy pages, and columns that point at a row
+# that can be deleted (without an index, PostgreSQL reads the whole table on every such delete).
+_LOOKUP_INDEXES = [
+    ('idx_product_images_product', 'product_images', 'product_id, sort_order'),   # every product page
+    ('idx_reviews_product', 'reviews', 'product_id'),                             # every product page
+    ('idx_group_deals_product', 'group_deals', 'product_id'),                     # Pamoja deal on a product page
+    ('idx_order_items_product', 'order_items', 'product_id'),                     # also bought, best sellers, reports
+    ('idx_order_status_history_order', 'order_status_history', 'order_id'),       # order pages
+    ('idx_orders_date', 'orders', 'order_date'),                                  # admin orders list, sales reports
+    ('idx_activity_logs_time', 'activity_logs', 'timestamp'),                     # activity log page, clean-up job
+    ('idx_activity_logs_user', 'activity_logs', 'user_id'),
+    ('idx_returns_user', 'return_requests', 'user_id'),
+    ('idx_return_photos_return', 'return_photos', 'return_id'),
+    ('idx_return_events_return', 'return_events', 'return_id'),
+    ('idx_return_items_order_item', 'return_items', 'order_item_id'),
+    ('idx_wishlists_product', 'wishlists', 'product_id'),
+    ('idx_carts_product', 'carts', 'product_id'),
+]
+
+
+def _migration_32_lookup_indexes(conn):
+    """Indexes for product pages, order pages, reports and deletes as the shop grows."""
+    for name, table, columns in _LOOKUP_INDEXES:
+        conn.execute(f'CREATE INDEX IF NOT EXISTS {name} ON {table}({columns})')
+
+
 ORDER_REF_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'    # no 0/O or 1/I, easy to read out on the phone
 
 
@@ -895,6 +921,7 @@ MIGRATIONS = [
     (29, 'banner start and end times', _migration_29_banner_schedule),
     (30, 'customer-facing order references', _migration_30_order_refs),
     (31, 'verified phone numbers', _migration_31_verified_phones),
+    (32, 'indexes for product pages, order pages and reports', _migration_32_lookup_indexes),
 ]
 
 
