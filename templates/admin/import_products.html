@@ -1,7 +1,7 @@
 {% extends "admin/admin_layout.html" %}
 {% from 'admin/_ui.html' import page_head, card_head, empty %}
 
-{% block admin_title %}Import products{% endblock %}
+{% block admin_title %}{{ title or "Import products" }}{% endblock %}
 
 {% set ACTIONS = {
     'new': ('New product', 'is-new'),

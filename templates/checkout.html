@@ -17,11 +17,12 @@
             {# ---------- Order summary (right on desktop, top on phones) ---------- #}
             <div class="col-lg-4 order-lg-last mb-4">
                 <div class="checkout-summary">
-                    {# Phones: the summary starts folded to one line so step 1 is on the first screen #}
+                    {# Phones: only the list of items folds away; the money lines below always show, so a total
+                       that changes (delivery, a code, credit, the wallet) shows why it changed #}
                     <details class="summary-fold" id="summary-fold">
                         <summary class="summary-fold-head">
                             <span class="checkout-step-title mb-0">Order summary <span class="badge summary-count">{{ cart_items|sum(attribute='quantity') }}</span></span>
-                            <span class="summary-fold-total"><span class="js-total">{{ total_amount|money }}</span> <i class="fas fa-chevron-down" aria-hidden="true"></i></span>
+                            <span class="summary-fold-total"><span class="summary-fold-show">Show items</span><span class="summary-fold-hide">Hide items</span> <i class="fas fa-chevron-down" aria-hidden="true"></i></span>
                         </summary>
                     <ul class="summary-items">
                         {% for item in cart_items %}
@@ -32,6 +33,7 @@
                         </li>
                         {% endfor %}
                     </ul>
+                    </details>
                     <dl class="summary-totals" data-subtotal="{{ subtotal }}" data-currency="{{ CURRENCY_SYMBOL }}"
                         data-items-off="{{ items_off }}" data-free-delivery="{{ 1 if free_delivery else 0 }}" data-credit="{{ credit_possible }}" data-wallet="{{ wallet_available }}">
                         <div><dt>Subtotal</dt><dd>{{ subtotal|money }}</dd></div>
@@ -41,7 +43,6 @@
                         {% if wallet_available > 0 %}<div class="summary-discount" id="wallet-row"{% if not use_wallet %} hidden{% endif %}><dt>From your wallet</dt><dd id="summary-wallet">- {{ wallet_used|money }}</dd></div>{% endif %}
                         <div class="summary-total"><dt>{{ 'To pay' if wallet_available > 0 else 'Total' }}</dt><dd id="summary-total">{{ total_amount|money }}</dd></div>
                     </dl>
-                    </details>
                     {% if phone_gift %}
                     <div class="credit-box"><p class="mb-0 small"><i class="fas fa-gift mr-1" aria-hidden="true"></i> Your friend sent you {{ phone_gift|money }} credit. <a href="{{ url_for('account.phone', next=url_for('orders.checkout')) }}">Confirm your phone number</a> to use it on this order.</p></div>
                     {% endif %}
@@ -72,12 +73,13 @@
                         <div class="promo-applied">
                             <span><i class="fas fa-tag mr-1" aria-hidden="true"></i> <strong>{{ promo.code }}</strong> · {{ promo_text }}</span>
                             <input type="hidden" name="promo_code" value="{{ promo.code }}">
+                            <input type="hidden" name="promo_shown" value="{{ promo.code }}">{# its discount is in the total shown #}
                             <button type="submit" name="remove_promo" value="1" class="btn btn-link btn-sm p-0" formnovalidate>Remove</button>
                         </div>
                         {% else %}
                         <label for="promo_code" class="promo-label">Have a promo code?</label>
                         <div class="input-group">
-                            {{ form.promo_code(class="form-control" + (" is-invalid" if promo_error or form.promo_code.errors else ""), placeholder="e.g. KARIBU10", autocomplete="off", autocapitalize="characters", spellcheck="false") }}
+                            {{ form.promo_code(class="form-control" + (" is-invalid" if promo_error or form.promo_code.errors else ""), placeholder="Your code", autocomplete="off", autocapitalize="characters", spellcheck="false") }}
                             <div class="input-group-append"><button type="submit" name="apply_promo" value="1" class="btn btn-outline-primary" formnovalidate>Apply</button></div>
                         </div>
                         {% if form.promo_code.errors %}{{ field_errors(form.promo_code) }}{% elif promo_error %}<div class="invalid-feedback d-block">{{ promo_error }}</div>{% endif %}
@@ -188,7 +190,8 @@
                                 <strong>{{ z.name }}</strong>
                                 <small>{% if z.eta %}{{ z.eta }}{% endif %}{% if z.details %} · {{ z.details }}{% endif %}</small>
                                 {% if z.kind == 'pickup' and SHOP.address %}<small><i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ SHOP.address }}{% if SHOP.hours %} · {{ SHOP.hours }}{% endif %}</small>{% endif %}
-                                {% if z.free_over and fee > 0 %}<small class="option-hint">Free when your items come to {{ z.free_over|money }}{% if items_off %} after your discount{% endif %}</small>{% endif %}
+                                {% if z.free_over and fee > 0 %}<small class="option-hint">Free when your items come to {{ z.free_over|money }}{% if items_off %} after your discount{% endif %}: add {{ (z.free_over - subtotal + (items_off or 0))|money }} more</small>
+                                {% elif z.free_over and z.fee and fee == 0 %}<small class="option-hint is-free">Free because your items come to over {{ z.free_over|money }}</small>{% endif %}
                             </span>
                             <span class="option-price">{{ 'Free' if fee == 0 else fee|money }}</span>
                         </label>

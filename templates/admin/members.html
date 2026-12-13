@@ -5,7 +5,7 @@
 
 {% block admin_content %}
 {% call page_head('Members', 'People', total_count ~ ' account' ~ ('' if total_count == 1 else 's') ~ ", newest first. Members with orders can't be deleted.") %}
-    <a href="{{ url_for('admin.admin_add_member') }}" class="btn btn-primary"><i class="fas fa-user-plus mr-1" aria-hidden="true"></i> Add member</a>
+    <a href="{{ url_for('admin.admin_add_member') }}" class="btn btn-cart"><i class="fas fa-user-plus mr-1" aria-hidden="true"></i> Add member</a>
 {% endcall %}
 
 <div class="card">

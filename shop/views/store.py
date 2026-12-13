@@ -32,21 +32,25 @@ _BANNER_TARGET = re.compile(r'^/(product|deals)/(\d+)(?:[/?#].*)?$')
 
 
 def add_product_photos_to_banners(conn, promotions):
-    """A banner without its own picture that links to a product or a Pamoja deal shows that product's photo."""
+    """A banner without its own picture that links to a product or a Pamoja deal shows that product's photo.
+    Honest prices: a banner shows a price only when it links to one product, and then it is always that
+    product's price today (a typed banner price could drift from what the cart charges)."""
     for promo in promotions:
-        if promo.get('image_path'):
-            continue
+        promo['banner_price'] = None
         m = _BANNER_TARGET.match(promo.get('target_url') or '')
         if not m:
             continue
         kind, ref = m.group(1), int(m.group(2))
         if kind == 'product':
-            row = conn.execute('SELECT image FROM products WHERE id = ?', (ref,)).fetchone()
+            row = conn.execute('SELECT image, price, status FROM products WHERE id = ?', (ref,)).fetchone()
+            if row and row['status'] == 'active':
+                promo['banner_price'] = row['price']
         else:
             row = conn.execute('SELECT p.image FROM group_deals d JOIN products p ON p.id = d.product_id WHERE d.id = ?',
                                (ref,)).fetchone()
-        if row and row[0]:
-            promo['product_image'] = row[0]
+        if row and row['image'] and not promo.get('image_path'):
+            promo['product_image'] = row['image']
+
 
 @bp.route('/')  # public: visitors can browse without an account # Keep this if you want the homepage to require login
 def index():

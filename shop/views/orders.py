@@ -167,9 +167,19 @@ def checkout():
         return show_form()
 
     if form.validate_on_submit():
+        dropped_code = None
         if promo_error:
-            form.promo_code.errors.append(promo_error + ' Remove it to order without a code.')
-            return show_form()
+            if request.form.get('promo_shown') == code:
+                # The page they pressed showed this code's discount in the total, so the total has gone up:
+                # show the new total first. The box is emptied, so pressing Place order again goes ahead.
+                form.promo_code.data = ''
+                session.pop('promo_code', None)
+                form.promo_code.errors.append(f'{promo_error} The total is now without code {code}. '
+                                              'Press Place order to go ahead.')
+                return show_form()
+            # A code typed but not applied: the total they saw never had its discount, so a code that
+            # doesn't apply doesn't stop the order. It goes through at that total, and we say so.
+            dropped_code = code
         if bad_pick:
             flash('That saved address is not on your account. Please choose one of yours or enter the address.', 'danger')
             return show_form()
@@ -267,6 +277,8 @@ def checkout():
 
             session.pop('promo_code', None)
             session.pop('checkout_token', None)       # the next checkout gets a fresh one
+            if dropped_code:
+                flash(f'Your order is placed without code {dropped_code}. {promo_error}', 'warning')
             saved_as, save_problem = remember_address(form, picked, is_pickup, {
                 'contact_name': receiver_name, 'contact_phone': receiver_phone, 'delivery_zone_id': selected_zone['id'],
                 'address': shipping_address, 'landmark': landmark, 'lat': lat, 'lng': lng, 'is_gift': is_gift})
@@ -449,7 +461,7 @@ def order_history():
     with get_db_connection() as conn:
         total = conn.execute('SELECT COUNT(*) FROM orders WHERE user_id = ?', (current_user.id,)).fetchone()[0] or 0
         orders_raw = conn.execute('''
-            SELECT id, ref, order_date, total_amount, status, payment_method, delivery_method, is_gift, contact_name
+            SELECT id, ref, order_date, total_amount, wallet_used, status, payment_method, delivery_method, is_gift, contact_name
             FROM orders
             WHERE user_id = ?
             ORDER BY order_date DESC, id DESC

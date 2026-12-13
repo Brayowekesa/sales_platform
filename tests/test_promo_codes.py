@@ -75,7 +75,7 @@ def test_once_per_customer_and_cancel_gives_the_use_back(login, db):
     jane.post('/checkout', data=order_data(db, 'KARIBU10'))
     oid = last_order(db)[0]
     jane.post('/cart/add/3', data={'quantity': 1})
-    r = jane.post('/checkout', data=order_data(db, 'KARIBU10'), follow_redirects=True)
+    r = jane.post('/checkout', data=order_data(db, 'KARIBU10', apply_promo='1'))
     assert b"already used that code" in r.data and last_order(db)[0] == oid   # refused, nothing ordered
     jane.post(f'/orders/{oid}/cancel', data={'reason': 'changed_mind'})
     assert uses(db) == 0
@@ -107,15 +107,18 @@ def test_free_delivery_first_order_only_and_wrong_codes(login, db):
     jane.post('/cart/add/3', data={'quantity': 1})
     assert b'valid. Please check the spelling' in jane.post('/checkout', data=order_data(db, 'NOPE', apply_promo='1')).data
     assert b'has expired' in jane.post('/checkout', data=order_data(db, 'oldcode', apply_promo='1')).data
-    # a bad code blocks "Place order" with a clear message instead of silently charging full price
-    r = jane.post('/checkout', data=order_data(db, 'NOPE'))
-    assert b'Remove it to order without a code' in r.data and last_order(db) is None
     jane.post('/checkout', data=order_data(db, 'FREESHIP'))
     _, subtotal, delivery, discount, total, _ = last_order(db)
     assert delivery == fee(db) and discount == delivery and total == subtotal
     jane.post('/cart/add/3', data={'quantity': 1})
     r = jane.post('/checkout', data=order_data(db, 'FREESHIP', apply_promo='1'))
-    assert b'first orders only' in r.data
+    assert b'first orders only' in r.data and b'placeholder="Your code"' in r.data
+    # a typed code that doesn't apply doesn't stop the order: the total shown never had its discount,
+    # so the order goes through at that total and the customer is told why the code wasn't used
+    r = jane.post('/checkout', data=order_data(db, 'NOPE'), follow_redirects=True)
+    assert b'Your order is placed without code NOPE. That code isn&#39;t valid' in r.data
+    _, subtotal, delivery, discount, total, code = last_order(db)
+    assert code is None and discount == 0 and total == subtotal + delivery
 
 
 def test_shared_link_saves_the_code_for_checkout(login, db):

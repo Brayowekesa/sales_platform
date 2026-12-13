@@ -20,7 +20,7 @@ def require_admin():
         flash('For security, admins must turn on two-step login before using the admin panel.', 'warning')
         return redirect(url_for('account.setup'))
     # Each staff role opens only its own pages (shop/roles.py); a page not listed there is owner-only
-    if request.endpoint and not roles.can(current_user, request.endpoint):
+    if request.endpoint and request.endpoint != 'admin.admin_home' and not roles.can(current_user, request.endpoint):
         home = roles.home(current_user)
         if request.endpoint != 'admin.admin_dashboard':
             flash(f"Your staff role ({roles.LABELS[roles.role_of(current_user)]}) can't open that page. "
