@@ -7,7 +7,7 @@
 
 {% block admin_content %}
 {% call page_head('Promo codes', 'Marketing', 'Codes customers type at checkout, e.g. KARIBU10 for 10% off a first order. Each code also has a link you can post on Instagram, TikTok or WhatsApp: tapping it saves the code for checkout.') %}
-    <a href="#code-form" class="btn btn-primary"><i class="fas fa-plus mr-1" aria-hidden="true"></i> New code</a>
+    <a href="#code-form" class="btn btn-cart"><i class="fas fa-plus mr-1" aria-hidden="true"></i> New code</a>
 {% endcall %}
 
 <div class="card">
@@ -93,7 +93,7 @@
             </div>
             <p class="small text-muted mb-3"><i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Codes don't take money off Pamoja deal items (they already have the group price). A cancelled order gives its use back.</p>
             <div class="form-actions">
-                {{ form.submit(class="btn btn-primary", value=('Save changes' if editing else 'Add code')) }}
+                {{ form.submit(class=("btn btn-primary" if editing else "btn btn-cart"), value=('Save changes' if editing else 'Add code')) }}
                 {% if editing %}<a href="{{ url_for('admin.admin_promo_codes') }}" class="btn btn-link">Cancel</a>{% endif %}
             </div>
         </form>

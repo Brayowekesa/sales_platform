@@ -30,7 +30,7 @@
                         <td><strong>{{ log_entry.action }}</strong></td>
                         <td class="log-details">
                             {% if log_entry.product_names %}<span class="d-block">{{ log_entry.product_names|join(', ') }}</span>{% endif %}
-                            <small class="text-muted">{{ log_entry.details if log_entry.details else '-' }}</small>
+                            <small class="text-muted">{{ log_entry.details_html }}</small>
                         </td>
                     </tr>
                     {% endfor %}

@@ -73,10 +73,10 @@
                             <small class="form-text text-muted">It must be true: only say "50% OFF" if the linked products really sold at the higher price before.</small>
                         </div>
                         <div class="form-group col-md-6">
-                            {{ form.promo_price.label(class="form-label") }}
-                            {{ form.promo_price(class="form-control" + (" is-invalid" if form.promo_price.errors else ""), value=money_value(form.promo_price), placeholder="e.g. 1299") }}
-                            {{ errors(form.promo_price) }}
-                            <small class="form-text text-muted">What customers really pay when they follow the link.</small>
+                            <span class="form-label d-block">Price on the banner</span>
+                            <p class="small text-muted mb-0 banner-price-note"><i class="fas fa-check-circle text-success mr-1" aria-hidden="true"></i>
+                                When the banner links to one product, it shows that product's price automatically, so it always matches what the cart charges.
+                                To show a lower price, change it on the product. Banners for a category, a deal or a page show no price.</p>
                         </div>
                     </div>
                     <details class="small">
@@ -116,7 +116,7 @@
                         <small class="form-text text-muted">Nairobi time. Set both to run a sale banner by itself, e.g. Black Friday.</small>
                     </div>
                     <div class="form-actions">
-                        {{ form.submit(class="btn btn-primary btn-block", value=('Add promotion' if action == 'Add' else 'Save promotion')) }}
+                        {{ form.submit(class=("btn btn-cart btn-block" if action == 'Add' else "btn btn-primary btn-block"), value=('Add promotion' if action == 'Add' else 'Save promotion')) }}
                         <a href="{{ url_for('admin.admin_promotions') }}" class="btn btn-link btn-block">Cancel</a>
                     </div>
                 </div>

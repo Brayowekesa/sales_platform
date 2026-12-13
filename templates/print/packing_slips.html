@@ -31,6 +31,8 @@
         </div>
     </header>
 
+    {% if order.status in ['Cancelled', 'Refunded', 'Payment Failed'] %}<p class="slip-flag warn">{{ order.status|upper }} - don't pack or send this order.</p>{% endif %}
+    {% if not order['items'] %}<p class="slip-flag warn">NO ITEMS on this order - check it in the admin panel before packing or collecting any money.</p>{% endif %}
     {% if order.is_gift %}<p class="slip-flag gift">GIFT - Tuma kwa Mama. No prices in this parcel.</p>{% endif %}
     {% if order.deal_open %}<p class="slip-flag warn">In a Pamoja deal that hasn't ended - don't send yet.</p>{% endif %}
     {% if not order.is_paid and not cod %}<p class="slip-flag warn">Not paid yet ({{ order.status }}) - wait for the M-Pesa payment before sending.</p>{% endif %}

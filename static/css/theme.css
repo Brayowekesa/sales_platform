@@ -251,12 +251,27 @@ select.form-control{padding-right:2rem;text-overflow:ellipsis}
 .promo-dot:focus-visible{outline:none;box-shadow:var(--focus)}
 .promo-strip.is-static .promo-nav,.promo-strip.is-static .promo-dots{display:none}
 @media(max-width:991px){.promo-prev{left:4px}.promo-next{right:4px}}
+/* Phones: a short banner (picture on the left, words on the right, about 140 px tall) so products
+   show on the first screen; it used to be a 16:10 picture over the text, filling the screen. */
 @media(max-width:576px){
   .promo-nav{display:none}
-  .promo-strip[data-count="1"] .promo-tile{flex-direction:column}
-  .promo-strip[data-count="1"] .promo-media{flex:none;aspect-ratio:16/10;min-height:0}
-  .promo-strip[data-count="1"] .promo-title{font-size:1.15rem}
+  .promo-tile,.promo-strip[data-count="1"] .promo-tile{flex-direction:row;align-items:stretch}
+  .promo-media,.promo-strip[data-count="1"] .promo-media{flex:0 0 38%;aspect-ratio:1/1;min-height:0;height:auto}
+  .promo-media.is-plain i{font-size:2rem}
+  .promo-pill{top:8px;left:8px;font-size:.7rem;padding:.15rem .45rem}
+  .promo-body,.promo-strip[data-count="1"] .promo-body{padding:.65rem .8rem;gap:.2rem;justify-content:center}
+  .promo-title,.promo-strip[data-count="1"] .promo-title{font-size:1rem}
+  .promo-now{font-size:1.05rem}
+  .promo-sub{font-size:.82rem}
+  .promo-cta{padding-top:.15rem;font-size:.85rem}
+  .promo-dots{margin-top:.5rem}
 }
+/* Phones: a real search box at the top of the home page (the header only has room for an icon) */
+.home-search{display:flex;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;margin:0 0 .6rem;box-shadow:var(--shadow)}
+.home-search input{flex:1;min-width:0;border:0;background:none;padding:.6rem .8rem;font-size:1rem;min-height:44px;color:var(--ink)}
+.home-search input:focus{outline:none}
+.home-search:focus-within{box-shadow:var(--focus)}
+.home-search button{border:0;background:none;width:48px;min-height:44px;color:var(--navy)}
 /* image-less promos get one of three brand gradients so neighbouring tiles look different */
 .promo-tile:nth-child(3n+2) .promo-media.is-plain{background:linear-gradient(135deg,#c2410c 0%,var(--accent) 100%)}
 .promo-tile:nth-child(3n+3) .promo-media.is-plain{background:linear-gradient(135deg,var(--brand-dark) 0%,var(--sky) 100%)}
@@ -458,11 +473,15 @@ a.contact-card:hover{border-color:var(--sky);box-shadow:var(--shadow);text-decor
 /* ===== Built for phones: data saver + WhatsApp ===== */
 .data-saver-pill{color:#bbf7d0;border:1px solid rgba(187,247,208,.4);border-radius:999px;padding:.1rem .55rem;font-size:.75rem;font-weight:600;margin-right:auto;margin-left:.25rem}
 .data-saver-pill:hover{color:#fff;text-decoration:none}
-.wa-float{position:fixed;right:16px;bottom:16px;z-index:1040;display:flex;align-items:center;gap:.4rem;background:#25d366;color:#fff;
-  border-radius:999px;padding:.65rem 1rem;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.18);transition:transform .15s}
-.wa-float i{font-size:1.4rem}
+/* A small round button (it used to be a wide "Chat" pill that sat on top of prices, the order tracker
+   and product-card hearts). The page ends with room for it, so the last line is never under it. */
+.wa-float{position:fixed;right:14px;bottom:14px;z-index:1040;display:flex;align-items:center;justify-content:center;width:48px;height:48px;
+  background:#25d366;color:#fff;border-radius:50%;box-shadow:0 4px 14px rgba(0,0,0,.2);transition:transform .15s}
+.wa-float i{font-size:1.5rem}
+.wa-float span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .wa-float:hover{color:#fff;text-decoration:none;transform:translateY(-2px)}
-@media(max-width:576px){.wa-float span{display:none}.wa-float{padding:.75rem;right:12px;bottom:12px}}
+body:has(.wa-float) .site-footer-pro .footer-bottom{padding-bottom:calc(1rem + 62px)}
+@media(max-width:576px){.wa-float{right:10px;bottom:10px;width:46px;height:46px}}
 .btn-whatsapp{background:#25d366;border-color:#25d366;color:#fff;font-weight:700}
 .btn-whatsapp:hover{background:#1ebe5a;color:#fff}
 @media print{.wa-float{display:none}}
@@ -618,6 +637,10 @@ a:focus-visible,.btn:focus-visible,button:focus-visible,summary:focus-visible{ou
 .cart-line-total{font-weight:800;color:var(--navy);white-space:nowrap;font-size:1.05rem}
 .summary-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.25rem 1.4rem;position:sticky;top:84px}
 .summary-card-title{font-size:1.1rem;font-weight:700;margin-bottom:.75rem}
+.free-delivery-note{display:flex;gap:.5rem;align-items:baseline;margin:.75rem 0 0;padding:.55rem .7rem;border-radius:10px;background:var(--brand-soft);color:var(--ink);font-size:.88rem;line-height:1.4}
+.free-delivery-note i{color:var(--brand)}
+.free-delivery-note.is-free{background:#ecfdf5}
+.free-delivery-note.is-free i{color:var(--ok)}
 .summary-perks{list-style:none;padding:.9rem 0 0;margin:1rem 0 0;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted)}
 .summary-perks li{display:flex;gap:.5rem;align-items:center;padding:.15rem 0}
 .summary-perks i{color:var(--sky);width:16px;text-align:center}
@@ -638,6 +661,7 @@ a:focus-visible,.btn:focus-visible,button:focus-visible,summary:focus-visible{ou
 .order-row-main small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .order-row-side{display:flex;flex-direction:column;align-items:flex-end;gap:.25rem}
 .order-row-total{font-weight:800;color:var(--navy);white-space:nowrap}
+.order-row-paid{display:block;font-size:.72rem;font-weight:600;color:var(--ok);text-align:right}
 .order-row-go{color:#aebfd2}
 .badge-warning{background:#fef3c7;color:#92400e}
 .badge-info{background:var(--brand-soft);color:var(--brand-dark)}
@@ -931,6 +955,11 @@ body.with-navbar{padding-top:62px}
 .summary-fold-total{font-weight:800;color:var(--navy);white-space:nowrap}
 .summary-fold-total i{font-size:.75rem;color:var(--muted);margin-left:.25rem;transition:transform .2s}
 .summary-fold[open] .summary-fold-total i{transform:rotate(180deg)}
+.summary-fold-total{font-weight:600;font-size:.88rem;color:var(--brand)}
+.summary-fold-hide,.summary-fold[open] .summary-fold-show{display:none}
+.summary-fold[open] .summary-fold-hide{display:inline}
+.summary-fold:not([open])+.summary-totals{margin-top:.75rem}
+.option-hint.is-free{color:var(--ok)}
 @media(min-width:992px){.summary-fold>summary{pointer-events:none}.summary-fold-total{display:none}}
 .summary-items li{align-items:center;gap:.65rem}
 .summary-thumb{width:40px;height:40px;flex:none;border-radius:8px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;overflow:hidden}

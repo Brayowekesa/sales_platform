@@ -346,3 +346,26 @@ def delivery_fee_for(zone, subtotal):
     if zone.get('free_over') and subtotal >= zone['free_over']:
         return 0
     return float(zone.get('fee') or 0)
+
+
+def _names(names):
+    return names[0] if len(names) == 1 else ', '.join(names[:-1]) + ' and ' + names[-1]
+
+
+def free_delivery_hint(zones, items_total, zone_id=None):
+    """What the cart says about free delivery, or None when no delivery area has a free-delivery amount.
+    {'left': shillings still to add (0 = already free), 'over': the amount, 'where': area names}.
+    With the customer's usual area (zone_id) it speaks about that area only; otherwise about the
+    area(s) with the lowest amount. `items_total` is what the items cost (before any promo code)."""
+    offers = [z for z in zones if z.get('kind') == 'delivery' and z.get('free_over')]
+    if zone_id is not None:
+        mine = [z for z in offers if z['id'] == zone_id]
+        if mine:
+            offers = mine
+        elif any(z['id'] == zone_id for z in zones):
+            return None                                 # their area has no free-delivery offer
+    if not offers:
+        return None
+    over = min(float(z['free_over']) for z in offers)
+    where = [z['name'] for z in offers if float(z['free_over']) == over]
+    return {'left': max(0.0, over - float(items_total or 0)), 'over': over, 'where': _names(where)}

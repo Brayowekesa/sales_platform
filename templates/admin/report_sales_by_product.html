@@ -40,7 +40,7 @@
 </div>
 
 <div class="card">
-    {% call card_head('Products sold', 'fa-box') %}<span class="text-muted">{{ start_date }} to {{ end_date }}</span>{% endcall %}
+    {% call card_head('Products sold', 'fa-box') %}<span class="text-muted">{{ period_label }}</span>{% endcall %}
     <div class="card-body p-0">
         {% if sales_data %}
         <div class="table-responsive">

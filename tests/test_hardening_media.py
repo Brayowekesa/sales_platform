@@ -138,7 +138,8 @@ def test_promo_banner_shows_no_unverified_discount(app, db, login):
               "VALUES ('Big kettle sale', 10000, 5000, NULL, 1)")
     c.commit()
     page = app.test_client().get('/').data.decode()
-    assert 'Big kettle sale' in page and 'KSh 5,000' in page
+    # a typed banner price can't be checked against any product: it isn't shown either
+    assert 'Big kettle sale' in page and 'KSh 5,000' not in page
     assert '-50%' not in page and 'promo-was' not in page and 'KSh 10,000' not in page
 
     form = login('admin', 'adminpass').get('/admin/promotions/add').data.decode()

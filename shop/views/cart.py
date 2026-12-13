@@ -8,6 +8,7 @@ from shop.forms import UpdateCartForm
 from shop.recommend import also_like, recently_viewed
 from shop.security import log_activity, same_site_referrer
 from shop.variants import resolve_choice, variant_label
+from shop.helpers import active_delivery_zones, free_delivery_hint
 
 
 bp = Blueprint('cart', __name__)
@@ -81,6 +82,16 @@ def _refuse(message, status=400, product_id=None):
     return redirect(url_for('store.product_details', product_id=product_id) if product_id else url_for('store.index'))
 
 
+def _usual_zone():
+    """The delivery area of the customer's default saved address, if they have one."""
+    if not current_user.is_authenticated:
+        return None
+    with get_db_connection() as conn:
+        row = conn.execute('SELECT delivery_zone_id FROM saved_addresses WHERE user_id = ? AND is_default = 1',
+                           (current_user.id,)).fetchone()
+    return row[0] if row and row[0] else None
+
+
 @bp.route('/cart')
 def view_cart():
     update_forms = {} # To hold a form for each line
@@ -105,7 +116,9 @@ def view_cart():
             item['was_price'] = item['normal_price']
             savings += (float(item['normal_price']) - float(item['price'])) * item['quantity']
     item_count = sum(item['quantity'] for item in cart_items)
+    delivery_hint = free_delivery_hint(active_delivery_zones(), total_price, _usual_zone()) if cart_items else None
     return render_template('cart.html', cart_items=cart_items, total_price=total_price, savings=savings, item_count=item_count,
+                           delivery_hint=delivery_hint,
                            update_forms=update_forms, has_problem=any(i['problem'] for i in cart_items), title='Your Cart',
                            suggestions=suggestions, guest=not current_user.is_authenticated)
 
