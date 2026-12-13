@@ -36,8 +36,8 @@
     <link rel="manifest" href="{{ url_for('pages.manifest') }}">
     <!-- Bootstrap CSS -->
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-4.6.2/css/bootstrap.min.css') }}">
-    <!-- Font Awesome CSS -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome-free-5.15.4/css/all.min.css') }}">
+    <!-- Icons: only the Font Awesome icons the shop uses (deploy/build_icons.py) -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='icons/icons.css') }}">
     <!-- Your Custom CSS -->
     {% include 'includes/_font.html' %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">

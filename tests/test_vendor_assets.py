@@ -56,7 +56,7 @@ def test_pages_load_libraries_from_static_vendor(app, login, db, checkout_detail
     assert any('jquery-3.7.1/jquery.min.js' in a for a in assets)
     assert any('bootstrap-4.6.2/js/bootstrap.bundle.min.js' in a for a in assets)
     assert any('bootstrap-4.6.2/css/bootstrap.min.css' in a for a in assets)
-    assert any('fontawesome-free-5.15.4/css/all.min.css' in a for a in assets)
+    assert '/static/icons/icons.css' in page             # the shop's own small Font Awesome (deploy/build_icons.py)
 
     adm = login('admin', 'adminpass')
     pages = {
