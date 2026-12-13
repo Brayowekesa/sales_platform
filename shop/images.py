@@ -15,7 +15,9 @@ Image.MAX_IMAGE_PIXELS = 40_000_000    # refuse "decompression bomb" images
 # name: (max width/height in px, WebP quality)
 SIZES = {
     'thumb': (160, 72),
+    'small': (320, 76),        # product cards on most phones (srcset)
     'card': (480, 78),
+    'medium': (720, 80),       # product photo on most phones (srcset)
     'large': (1000, 82),
     'promo': (800, 78),
     # data-saver versions
@@ -27,6 +29,8 @@ SIZES = {
     # because some phones' WhatsApp shows no picture for WebP. Usually 50-150 KB (WhatsApp wants < 300 KB).
     'og': (1200, 80),
 }
+# srcset choices: the phone downloads the smallest copy that is still sharp on its screen
+SRCSETS = {'card': ('small', 'card'), 'large': ('card', 'medium', 'large')}
 CANVAS = {'og': (1200, 630)}       # sizes padded to an exact width x height
 JPEG_SIZES = {'og'}                # sizes saved as JPEG instead of WebP
 RASTER = {'.png', '.jpg', '.jpeg', '.gif', '.webp'}
@@ -56,6 +60,18 @@ def sized_url(path, size, absolute=False):
     if data_saver_on() and f'{size}_lite' in SIZES:
         size = f'{size}_lite'
     return url_for('pages.image', size=size, path=path, v=version)
+
+
+def sized_srcset(path, size):
+    """srcset="..." value offering several widths of a photo, or '' (data saver, or a file that can't be resized).
+
+    Data saver keeps the single small copy from sized_url, so it never downloads a bigger one."""
+    if size not in SRCSETS or data_saver_on():
+        return ''
+    urls = [(sized_url(path, s), SIZES[s][0]) for s in SRCSETS[size]]
+    if not all(url for url, _ in urls):
+        return ''
+    return ', '.join(f'{url} {width}w' for url, width in urls)
 
 
 def cached_copy(path, size):

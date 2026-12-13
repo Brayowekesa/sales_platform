@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
+    <script>document.documentElement.classList.add('js');</script>{# styles that only make sense with JavaScript on #}
     <title>{% block title %}{{ title ~ ' | ' ~ SITE_NAME if title else SITE_NAME }}{% endblock %}</title>
     {# Description for search engines and link previews (WhatsApp, Facebook, X). Pages can override these blocks. #}
     {% set page_description %}{% block meta_description %}{{ SHOP.tagline }}{% endblock %}{% endset %}
@@ -36,13 +37,10 @@
     <link rel="manifest" href="{{ url_for('pages.manifest') }}">
     <!-- Bootstrap CSS -->
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-4.6.2/css/bootstrap.min.css') }}">
-    <!-- Font Awesome CSS -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome-free-5.15.4/css/all.min.css') }}">
+    <!-- Icons: only the Font Awesome icons the shop uses (deploy/build_icons.py) -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='icons/icons.css') }}">
     <!-- Your Custom CSS -->
-    {% if not data_saver %}{# data saver: use the phone's own font instead of downloading one #}
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    {% endif %}
+    {% include 'includes/_font.html' %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
     {% block head_extra %}{% endblock %}
 </head>

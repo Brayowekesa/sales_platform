@@ -32,6 +32,12 @@ def product_img(path, size=None):
     return url_for('static', filename=PLACEHOLDER_IMAGE)
 
 
+def product_srcset(path, size):
+    """srcset for <img>: product_srcset(product.image, 'card') -> 'url 320w, url 480w' (or '' to leave it out)."""
+    from shop.images import sized_srcset
+    return sized_srcset(path, size)
+
+
 SAFE_LINK_RE = re.compile(r'^(/(?!/)[^\s]*|https?://[^\s]+)$', re.I)
 
 

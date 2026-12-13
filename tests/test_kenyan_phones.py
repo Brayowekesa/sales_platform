@@ -45,9 +45,9 @@ def test_resized_webp_photos_and_data_saver(app, photo):
     r = client.get('/data-saver/on?next=/')
     assert r.status_code == 302 and r.headers['Location'].endswith('/')
     page = client.get('/?category=Electronics').data.decode()
-    assert '/img/card_lite/' in page and 'fonts.googleapis.com' not in page and 'Data saver: ON' in page
+    assert '/img/card_lite/' in page and 'inter-latin-wght-normal.woff2' not in page and 'Data saver: ON' in page
     client.get('/data-saver/off')
-    assert 'fonts.googleapis.com' in client.get('/').data.decode()
+    assert 'inter-latin-wght-normal.woff2' in client.get('/').data.decode()
 
 
 def test_image_route_refuses_bad_requests(app, photo):
@@ -108,3 +108,29 @@ def test_installable_app_files(app):
     assert b'rel="manifest"' in home.data and b'install-app' in home.data
     assert "worker-src 'self'" in home.headers['Content-Security-Policy']
     assert 'geolocation=(self)' in home.headers['Permissions-Policy']
+
+
+def test_phones_get_photos_sized_for_their_screen(app, photo):
+    import html
+    import re
+    client = app.test_client()
+    page = client.get('/?category=Electronics').data.decode()
+    card = re.search(r'srcset="([^"]*/img/small/' + re.escape(photo) + r'[^"]*)"', page)
+    assert card and ' 320w, ' in card.group(1) and card.group(1).endswith(' 480w')
+    small = html.unescape(card.group(1).split(' 320w')[0])
+    im = Image.open(io.BytesIO(client.get(small).data))
+    assert max(im.size) == 320
+
+    product = client.get('/product/1').data.decode()
+    main = re.search(r'<img id="gallery-main-img"[^>]*>', product).group(0)
+    assert 'fetchpriority="high"' in main and 'loading=' not in main      # the main photo is fetched first
+    assert re.search(r'srcset="[^"]*/img/card/[^"]* 480w, [^"]*/img/medium/[^"]* 720w, [^"]*/img/large/[^"]* 1000w"', main)
+
+    client.get('/data-saver/on')       # data saver: one small copy only, never a bigger one from srcset
+    assert 'srcset=' not in client.get('/?category=Electronics').data.decode()
+    assert 'srcset=' not in re.search(r'<img id="gallery-main-img"[^>]*>', client.get('/product/1').data.decode()).group(0)
+
+
+def test_srcset_left_out_for_the_placeholder(app):
+    page = app.test_client().get('/?category=Books').data.decode()     # no photos uploaded in the test shop
+    assert 'srcset=' not in page

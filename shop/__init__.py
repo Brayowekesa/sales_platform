@@ -80,12 +80,12 @@ def create_app(overrides=None):
     assert load_user and handle_needs_login
 
     # --- templates: globals, filters, shared values, security headers ---
-    from shop.helpers import localtime_filter, money_filter, order_no, product_img, safe_link_filter, utility_processor
+    from shop.helpers import localtime_filter, money_filter, order_no, product_img, product_srcset, safe_link_filter, utility_processor
     from shop.security import set_security_headers
     from shop.pricing import honest_discount
     app.jinja_env.globals.update(SITE_NAME=app.config['SITE_NAME'], honest_discount=honest_discount,
                                  CURRENCY_SYMBOL=app.config['CURRENCY_SYMBOL'],
-                                 product_img=product_img, order_no=order_no)
+                                 product_img=product_img, product_srcset=product_srcset, order_no=order_no)
     app.jinja_env.filters.update(money=money_filter, localtime=localtime_filter, safe_link=safe_link_filter)
     app.context_processor(utility_processor)
     app.after_request(set_security_headers)
