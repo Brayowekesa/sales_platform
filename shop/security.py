@@ -47,8 +47,8 @@ CSP = "; ".join([
     # jQuery, Bootstrap, Font Awesome and Chart.js are served from static/vendor - no CDN hosts.
     # 'unsafe-inline' stays until the inline <script>/<style> blocks in the templates move to static files.
     "script-src 'self' 'unsafe-inline'",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",   # Google Fonts stylesheet (Inter)
-    "font-src 'self' https://fonts.gstatic.com data:",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",                    # Inter and the icon font are served from static/vendor
     "img-src 'self' data:",
     "connect-src 'self'",
     "worker-src 'self'",

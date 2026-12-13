@@ -32,8 +32,8 @@ def test_csp_has_no_cdn_hosts():
     script_src = _csp_directive('script-src')
     assert script_src == "script-src 'self' 'unsafe-inline'"
     assert not re.search(r'https?://', script_src)
-    assert _csp_directive('style-src') == "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com"
-    assert _csp_directive('font-src') == "font-src 'self' https://fonts.gstatic.com data:"
+    assert _csp_directive('style-src') == "style-src 'self' 'unsafe-inline'"
+    assert _csp_directive('font-src') == "font-src 'self' data:"          # Inter is served from static/vendor too
     for host in CDN_HOSTS:
         assert host not in CSP
 

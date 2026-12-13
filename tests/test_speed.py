@@ -40,3 +40,13 @@ def test_images_and_pages_not_gzipped_here(app):
 def test_whatsapp_icon_does_not_need_the_brand_font(app):
     css = app.test_client().get('/static/css/theme.css').data.decode()
     assert '.fab.fa-whatsapp::before' in css and 'data:image/svg+xml,' in css
+
+
+def test_inter_font_is_served_from_this_site_and_preloaded(app):
+    client = app.test_client()
+    for page in (client.get("/").data.decode(),):
+        assert 'fonts.googleapis.com' not in page and 'fonts.gstatic.com' not in page
+        m = re.search(r'<link rel="preload" href="(/static/vendor/inter-variable-[\d.]+/inter-latin-wght-normal\.woff2[^"]*)" as="font" type="font/woff2" crossorigin>', page)
+        assert m and "font-family:'Inter'" in page and 'font-display:swap' in page
+        r = client.get(m.group(1))
+        assert r.status_code == 200 and r.data[:4] == b'wOF2' and 'immutable' in r.headers['Cache-Control']

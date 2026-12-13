@@ -45,9 +45,9 @@ def test_resized_webp_photos_and_data_saver(app, photo):
     r = client.get('/data-saver/on?next=/')
     assert r.status_code == 302 and r.headers['Location'].endswith('/')
     page = client.get('/?category=Electronics').data.decode()
-    assert '/img/card_lite/' in page and 'fonts.googleapis.com' not in page and 'Data saver: ON' in page
+    assert '/img/card_lite/' in page and 'inter-latin-wght-normal.woff2' not in page and 'Data saver: ON' in page
     client.get('/data-saver/off')
-    assert 'fonts.googleapis.com' in client.get('/').data.decode()
+    assert 'inter-latin-wght-normal.woff2' in client.get('/').data.decode()
 
 
 def test_image_route_refuses_bad_requests(app, photo):

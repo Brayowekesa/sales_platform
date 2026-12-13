@@ -39,10 +39,7 @@
     <!-- Font Awesome CSS -->
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome-free-5.15.4/css/all.min.css') }}">
     <!-- Your Custom CSS -->
-    {% if not data_saver %}{# data saver: use the phone's own font instead of downloading one #}
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    {% endif %}
+    {% include 'includes/_font.html' %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
     {% block head_extra %}{% endblock %}
 </head>
