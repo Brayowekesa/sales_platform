@@ -90,7 +90,8 @@ def run_checks():
         out.append(_check('fail', "SMS uses Africa's Talking test system (sandbox)",
                           'Real customers will not get texts. Use your live AT_USERNAME and AT_API_KEY.'))
     elif not sms_enabled():
-        out.append(_check('warn', 'SMS is not set up', "Optional: Africa's Talking (AT_USERNAME, AT_API_KEY) for order texts and delivery PINs."))
+        out.append(_check('warn', 'SMS is not set up', "Optional: Africa's Talking (AT_USERNAME, AT_API_KEY) for order texts and delivery PINs. "
+                          "Invite credit also needs it: invited friends confirm their phone number by SMS code."))
     else:
         out.append(_check('ok', 'SMS is set up'))
 

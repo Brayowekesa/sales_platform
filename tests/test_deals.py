@@ -6,10 +6,25 @@ from werkzeug.security import generate_password_hash
 
 import shop.views.orders as orders_view
 from shop.deals import TierError, parse_tiers, price_for
+from shop.payments import mpesa_callback_signature
 
 
 def zone_id(db, name):
     return str(db().execute('SELECT id FROM delivery_zones WHERE name=?', (name,)).fetchone()[0])
+
+
+@pytest.fixture(autouse=True)
+def fake_mpesa(monkeypatch):
+    monkeypatch.setattr(orders_view, 'lipa_na_mpesa_stk_push', lambda amount, phone, oid: {'ResponseCode': '0', 'CheckoutRequestID': f'ws_{oid}'})
+
+
+def pay(app, db, oid):
+    cr, total = db().execute('SELECT transaction_id, total_amount FROM orders WHERE id=?', (oid,)).fetchone()
+    with app.app_context():
+        sig = mpesa_callback_signature(str(oid))
+    app.test_client().post(f'/mpesa_callback?order_id={oid}&sig={sig}', json={'Body': {'stkCallback': {
+        'ResultCode': 0, 'CheckoutRequestID': cr, 'ResultDesc': 'ok', 'CallbackMetadata': {
+            'Item': [{'Name': 'Amount', 'Value': total}, {'Name': 'MpesaReceiptNumber', 'Value': f'RCPT{oid:06d}'}]}}}})
 
 
 @pytest.fixture
@@ -24,10 +39,14 @@ def deal(db):
     return c.execute('SELECT MAX(id) FROM group_deals').fetchone()[0]
 
 
-def join_and_order(client, db, deal_id, qty=1, payment='Cash on Delivery'):
+def join_and_order(client, db, deal_id, qty=1, payment='Lipa na M-Pesa', app=None):
+    """Join and check out (deals are paid upfront); with `app`, the M-Pesa payment also comes in."""
     client.post(f'/deals/{deal_id}/join', data={'quantity': qty})
-    return client.post('/checkout', data={'contact_name': 'Buyer', 'contact_phone': '0712345678', 'delivery_zone': zone_id(db, 'Nairobi CBD'),
-                                          'shipping_address': 'Moi Ave', 'payment_method': payment})
+    r = client.post('/checkout', data={'contact_name': 'Buyer', 'contact_phone': '0712345678', 'delivery_zone': zone_id(db, 'Nairobi CBD'),
+                                       'shipping_address': 'Moi Ave', 'payment_method': payment})
+    if app is not None:
+        pay(app, db, db().execute('SELECT MAX(id) FROM orders').fetchone()[0])
+    return r
 
 
 def test_tier_rules():
@@ -42,21 +61,21 @@ def test_tier_rules():
 def test_everyone_pays_the_lowest_price_reached(app, login, db, deal):
     amos = login('amos', 'pass1234')
     assert 'Join · KSh 2,000'.encode() in amos.get(f'/deals/{deal}').data
-    join_and_order(amos, db, deal)
+    join_and_order(amos, db, deal, app=app)
     beth = login('beth', 'pass1234')
     assert 'Join · KSh 1,800'.encode() in beth.get(f'/deals/{deal}').data           # 2nd buyer price
-    join_and_order(beth, db, deal, qty=2)
+    join_and_order(beth, db, deal, qty=2, app=app)
     page = app.test_client().get(f'/deals/{deal}').data.decode()
     assert '2</strong> people have joined' in page and '1 more</strong> to unlock KSh 1,600' in page
     # orders are held while the deal runs
     oid = db().execute("SELECT o.id FROM orders o JOIN users u ON u.id=o.user_id WHERE u.username='amos'").fetchone()[0]
     admin = login('admin', 'adminpass')
     admin.post(f'/admin/orders/update_status/{oid}', data={'status': 'Shipped'})
-    assert db().execute('SELECT status FROM orders WHERE id=?', (oid,)).fetchone()[0] == 'Processing'
+    assert db().execute('SELECT status FROM orders WHERE id=?', (oid,)).fetchone()[0] == 'Paid'
     assert b'In a Pamoja deal' in admin.get(f'/admin/orders/{oid}').data
 
     carol = login('carol', 'pass1234')
-    join_and_order(carol, db, deal)                                          # 3rd buyer: 1,600 unlocked
+    join_and_order(carol, db, deal, app=app)                                 # 3rd buyer: 1,600 unlocked
     admin.post(f'/admin/deals/{deal}/end')
     rows = db().execute('''SELECT u.username, oi.price, o.subtotal, o.total_amount FROM orders o JOIN users u ON u.id=o.user_id
                            JOIN order_items oi ON oi.order_id=o.id ORDER BY o.id''').fetchall()
@@ -72,14 +91,13 @@ def test_everyone_pays_the_lowest_price_reached(app, login, db, deal):
 
 
 def test_mpesa_buyers_get_refund_note_and_cancelled_dont_count(app, login, db, deal, monkeypatch):
-    monkeypatch.setattr(orders_view, 'lipa_na_mpesa_stk_push', lambda *a: {'ResponseCode': '0', 'CheckoutRequestID': 'ws_CO_9'})
     amos = login('amos', 'pass1234')
     join_and_order(amos, db, deal, payment='Lipa na M-Pesa')
     c = db(); c.execute("UPDATE orders SET status='Paid', payment_status='paid', amount_paid=total_amount"); c.commit()
     beth = login('beth', 'pass1234')
-    join_and_order(beth, db, deal)
+    join_and_order(beth, db, deal, app=app)
     carol = login('carol', 'pass1234')
-    join_and_order(carol, db, deal)
+    join_and_order(carol, db, deal, app=app)
     c = db(); c.execute("UPDATE orders SET status='Cancelled' WHERE user_id=(SELECT id FROM users WHERE username='carol')"); c.commit()
     login('admin', 'adminpass').post(f'/admin/deals/{deal}/end')
     assert db().execute('SELECT final_price, final_buyers FROM group_deals').fetchone() == (1800, 2)   # carol cancelled
@@ -108,7 +126,7 @@ def test_max_per_buyer_and_cart_price(login, db, deal):
     assert 'KSh 2,000 each' in page and 'Pamoja price' in page
     c = db(); c.execute('UPDATE carts SET quantity = 5'); c.commit()
     r = amos.post('/checkout', data={'contact_name': 'A', 'contact_phone': '0712345678', 'delivery_zone': zone_id(db, 'Nairobi CBD'),
-                                     'shipping_address': 'Moi Ave', 'payment_method': 'Cash on Delivery'})
+                                     'shipping_address': 'Moi Ave', 'payment_method': 'Lipa na M-Pesa'})
     assert r.status_code == 302 and '/cart' in r.headers['Location']
     assert db().execute('SELECT COUNT(*) FROM orders').fetchone()[0] == 0
 
@@ -125,3 +143,30 @@ def test_admin_creates_and_validates_deals(login, db):
     assert b'Join a Pamoja deal: pay as little as KSh 1,900' in admin.get('/product/5').data
     home = admin.get('/').data
     assert b'Kettle week' in home and b'/deals/' in home
+
+
+def test_deals_are_paid_upfront(app, login, db, deal):
+    amos = login('amos', 'pass1234')
+    amos.post(f'/deals/{deal}/join', data={'quantity': 1})
+    page = amos.get('/checkout').data.decode()
+    assert 'deals are paid upfront' in page and 'value="Cash on Delivery"' not in page
+    r = join_and_order(amos, db, deal, payment='Cash on Delivery')
+    assert b'Pamoja deals are paid upfront' in r.data
+    assert db().execute('SELECT COUNT(*) FROM orders').fetchone()[0] == 0
+    # paying from the wallet is fine
+    uid = db().execute("SELECT id FROM users WHERE username='amos'").fetchone()[0]
+    login('admin', 'adminpass').post(f'/admin/wallets/{uid}', data={'action': 'topup', 'amount': '5000', 'reference': 'SLK0000001'})
+    amos.post('/checkout', data={'contact_name': 'Buyer', 'contact_phone': '0712345678', 'delivery_zone': zone_id(db, 'Nairobi CBD'),
+                                 'shipping_address': 'Moi Ave', 'use_wallet': '1'})
+    assert db().execute('SELECT payment_method, status FROM orders').fetchone() == ('Wallet', 'Paid')
+
+
+def test_failed_deal_payment_cant_switch_to_cash(app, login, db, deal):
+    amos = login('amos', 'pass1234')
+    join_and_order(amos, db, deal)
+    oid = db().execute('SELECT MAX(id) FROM orders').fetchone()[0]
+    c = db(); c.execute("UPDATE orders SET status='Payment Failed' WHERE id=?", (oid,)); c.commit()
+    assert b'on delivery instead' not in amos.get(f'/orders/{oid}').data
+    r = amos.post(f'/orders/{oid}/pay-on-delivery', follow_redirects=True)
+    assert b'Pamoja deals are paid upfront' in r.data
+    assert db().execute('SELECT payment_method FROM orders WHERE id=?', (oid,)).fetchone()[0] == 'Lipa na M-Pesa'

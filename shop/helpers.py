@@ -333,7 +333,8 @@ def active_delivery_zones():
 
 
 def delivery_fee_for(zone, subtotal):
-    """Fee for a delivery option, honouring its free-delivery threshold."""
+    """Fee for a delivery option, honouring its free-delivery threshold.
+    `subtotal` is what the items cost after promo-code discounts."""
     if not zone:
         return 0
     if zone.get('free_over') and subtotal >= zone['free_over']:

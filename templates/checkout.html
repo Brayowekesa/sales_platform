@@ -42,6 +42,9 @@
                         <div class="summary-total"><dt>{{ 'To pay' if wallet_available > 0 else 'Total' }}</dt><dd id="summary-total">{{ total_amount|money }}</dd></div>
                     </dl>
                     </details>
+                    {% if phone_gift %}
+                    <div class="credit-box"><p class="mb-0 small"><i class="fas fa-gift mr-1" aria-hidden="true"></i> Your friend sent you {{ phone_gift|money }} credit. <a href="{{ url_for('account.phone', next=url_for('orders.checkout')) }}">Confirm your phone number</a> to use it on this order.</p></div>
+                    {% endif %}
                     {% if credit_available > 0 %}
                     <div class="credit-box">
                         {% if credit_possible %}
@@ -175,7 +178,7 @@
                     <h2 class="checkout-step-title"><span class="step-no">2</span> How do you want to get your order?</h2>
                     <div class="option-list" role="radiogroup" aria-label="Delivery options">
                         {% for z in zones %}
-                        {% set fee = 0 if (z.free_over and subtotal >= z.free_over) else z.fee %}
+                        {% set fee = 0 if (z.free_over and subtotal - (items_off or 0) >= z.free_over) else z.fee %}
                         <label class="option-card" for="zone-{{ z.id }}">
                             <input type="radio" id="zone-{{ z.id }}" name="delivery_zone" value="{{ z.id }}"
                                    data-kind="{{ z.kind }}" data-fee="{{ fee }}" required
@@ -185,7 +188,7 @@
                                 <strong>{{ z.name }}</strong>
                                 <small>{% if z.eta %}{{ z.eta }}{% endif %}{% if z.details %} · {{ z.details }}{% endif %}</small>
                                 {% if z.kind == 'pickup' and SHOP.address %}<small><i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ SHOP.address }}{% if SHOP.hours %} · {{ SHOP.hours }}{% endif %}</small>{% endif %}
-                                {% if z.free_over and fee > 0 %}<small class="option-hint">Free when you spend {{ z.free_over|money }}</small>{% endif %}
+                                {% if z.free_over and fee > 0 %}<small class="option-hint">Free when your items come to {{ z.free_over|money }}{% if items_off %} after your discount{% endif %}</small>{% endif %}
                             </span>
                             <span class="option-price">{{ 'Free' if fee == 0 else fee|money }}</span>
                         </label>
@@ -228,15 +231,18 @@
                 <section class="checkout-step">
                     <h2 class="checkout-step-title"><span class="step-no">3</span> Payment</h2>
                     <p class="wallet-paid-note mb-0" id="wallet-paid-note"{% if not paid_by_wallet %} hidden{% endif %}><i class="fas fa-check-circle text-success mr-1" aria-hidden="true"></i> Your wallet pays for the whole order - nothing more to pay.</p>
+                    {% if has_deal %}<p class="small text-muted mb-2" id="deal-pay-note"><i class="fas fa-users mr-1" aria-hidden="true"></i> Your cart has a Pamoja deal: deals are paid upfront{% if mpesa_on %} by M-Pesa or{% else %} from{% endif %} your wallet. If the price drops, the difference comes back to you.</p>{% endif %}
                     <div class="payment-options" id="payment-options"{% if paid_by_wallet %} hidden{% endif %}>
+                        {% if not has_deal %}
                         <label class="payment-option" for="cod">
                             <input id="cod" name="payment_method" type="radio" value="Cash on Delivery" required {% if form.payment_method.data == 'Cash on Delivery' or not mpesa_on %}checked{% endif %}>
                             <span class="payment-icon"><i class="fas fa-money-bill-wave"></i></span>
                             <span><strong>Cash on Delivery</strong><small class="gift-hide">Pay with cash or M-Pesa when your order arrives</small><small class="gift-only" hidden>They pay with cash or M-Pesa when it arrives - we'll tell them the amount</small></span>
                         </label>
+                        {% endif %}
 {% if mpesa_on %}
                         <label class="payment-option" for="mpesa">
-                            <input id="mpesa" name="payment_method" type="radio" value="Lipa na M-Pesa" required {% if form.payment_method.data == 'Lipa na M-Pesa' %}checked{% endif %}>
+                            <input id="mpesa" name="payment_method" type="radio" value="Lipa na M-Pesa" required {% if form.payment_method.data == 'Lipa na M-Pesa' or has_deal %}checked{% endif %}>
                             <span class="payment-icon mpesa"><i class="fas fa-mobile-alt"></i></span>
                             <span><strong>Lipa na M-Pesa</strong><small>Get a payment prompt on your phone now</small></span>
                         </label>

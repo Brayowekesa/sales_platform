@@ -59,12 +59,35 @@ def balance(conn, user_id):
 
 
 def welcome_new_customer(conn, new_user_id, inviter_id, settings=None):
-    """Called when an account is created from an invite link."""
-    amount = reward_amount(settings)
+    """Called when an account is created from an invite link. The welcome credit itself comes
+    once the new customer confirms their phone number (give_welcome_credit)."""
     conn.execute('UPDATE users SET referred_by = ? WHERE id = ?', (inviter_id, new_user_id))
-    if amount:
-        conn.execute("INSERT INTO credits (user_id, amount, kind, friend_id, note) VALUES (?, ?, 'welcome', ?, ?)",
-                     (new_user_id, amount, inviter_id, 'Welcome gift from your friend\'s invite'))
+
+
+def waiting_for_phone(conn, user_id):
+    """An invited customer who hasn't confirmed a phone number yet: their welcome credit is waiting."""
+    row = conn.execute('SELECT referred_by, phone_verified FROM users WHERE id = ?', (user_id,)).fetchone()
+    if not row or not row['referred_by'] or row['phone_verified'] or not reward_amount():
+        return False
+    return not conn.execute("SELECT 1 FROM credits WHERE user_id = ? AND kind = 'welcome'", (user_id,)).fetchone()
+
+
+def give_welcome_credit(conn, user_id, settings=None):
+    """The invited customer confirmed their phone number: give the welcome credit (once).
+    Not when it's the inviter's own number. Returns the amount given."""
+    row = conn.execute('SELECT referred_by, phone_verified FROM users WHERE id = ?', (user_id,)).fetchone()
+    amount = reward_amount(settings)
+    if not row or not row['referred_by'] or not row['phone_verified'] or not amount:
+        return 0
+    if conn.execute("SELECT 1 FROM credits WHERE user_id = ? AND kind = 'welcome'", (user_id,)).fetchone():
+        return 0
+    inviter = conn.execute('SELECT phone, phone_verified FROM users WHERE id = ?', (row['referred_by'],)).fetchone()
+    from shop.notifications import to_international
+    if inviter and row['phone_verified'] in {inviter['phone_verified'], to_international(inviter['phone'])}:
+        return 0
+    conn.execute("INSERT INTO credits (user_id, amount, kind, friend_id, note) VALUES (?, ?, 'welcome', ?, ?)",
+                 (user_id, amount, row['referred_by'], 'Welcome gift from your friend\'s invite'))
+    return amount
 
 
 def credit_for_checkout(available, items_after_discount, items_subtotal, settings=None):
@@ -114,21 +137,22 @@ def take_again(conn, order_id):
 
 def reward_on_delivery(conn, order_id):
     """An order was delivered: if it's an invited friend's first one, the inviter earns their reward."""
-    order = conn.execute('''SELECT o.user_id, o.subtotal, o.contact_phone, o.sender_phone, u.referred_by
+    order = conn.execute('''SELECT o.user_id, o.subtotal, o.contact_phone, o.sender_phone, u.referred_by, u.phone_verified
                             FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ?''', (order_id,)).fetchone()
-    if not order or not order['referred_by']:
-        return None
+    if not order or not order['referred_by'] or not order['phone_verified']:
+        return None                                   # no reward until the friend confirmed a phone number
     if conn.execute("SELECT 1 FROM credits WHERE kind = 'referral' AND friend_id = ?", (order['user_id'],)).fetchone():
         return None                                   # already rewarded for this friend
     settings = get_shop_settings()
     amount = reward_amount(settings)
-    inviter = conn.execute('SELECT id, phone FROM users WHERE id = ?', (order['referred_by'],)).fetchone()
+    inviter = conn.execute('SELECT id, phone, phone_verified FROM users WHERE id = ?', (order['referred_by'],)).fetchone()
     if not amount or not inviter or (order['subtotal'] or 0) < min_order(settings):
         return None
     from shop.notifications import to_international
     phones = {to_international(order['contact_phone']), to_international(order['sender_phone'])} - {''}
-    if inviter['phone'] and to_international(inviter['phone']) in phones:
-        return None                                   # the "friend" sent it to the inviter's own phone
+    phones.add(order['phone_verified'])
+    if inviter['phone_verified'] in phones or (inviter['phone'] and to_international(inviter['phone']) in phones):
+        return None                                   # the "friend" is the inviter's own phone
     friend = conn.execute('SELECT username FROM users WHERE id = ?', (order['user_id'],)).fetchone()
     conn.execute("INSERT INTO credits (user_id, amount, kind, order_id, friend_id, note) VALUES (?, ?, 'referral', ?, ?, ?)",
                  (inviter['id'], amount, order_id, order['user_id'], f"{friend['username']} joined with your invite and got their first order"))

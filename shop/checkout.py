@@ -21,6 +21,10 @@ from shop.variants import take_stock
 
 MPESA = 'Lipa na M-Pesa'
 COD = 'Cash on Delivery'
+DEAL_PAY_UPFRONT = ('Pamoja deals are paid upfront, so the price can drop for everyone who is in. '
+                    'Please choose Lipa na M-Pesa or pay from your wallet.')
+DEAL_PAY_WALLET_ONLY = ('Pamoja deals are paid upfront. Online M-Pesa payment is not available yet, so please pay from your '
+                        'wallet (top it up first if needed) or remove the deal item.')
 PAY_AGAIN_HOURS = 24          # a failed M-Pesa order can be paid again (same prices and code) for this long
 
 
@@ -57,7 +61,6 @@ def quote(user_id, lines, zone, promo_code=None, use_credit=True, use_wallet=Fal
     """Price the cart. Order of money off: promo code (items or delivery), then store credit, then the wallet."""
     q = Quote(lines=lines)
     q.subtotal = sum(i['price'] * i['quantity'] for i in lines)
-    q.delivery_fee = delivery_fee_for(zone, q.subtotal)
     promo_subtotal = sum(i['price'] * i['quantity'] for i in lines if not i['deal'])
     with get_db_connection() as conn:
         if promo_code:
@@ -68,6 +71,9 @@ def quote(user_id, lines, zone, promo_code=None, use_credit=True, use_wallet=Fal
         q.credit_available = referrals.balance(conn, user_id)
         q.wallet_available = wallet.balance(conn, user_id)
     q.items_off = promos.items_discount(q.promo, promo_subtotal)
+    # Free delivery counts what the items cost after the promo code's discount (credit and the wallet
+    # are ways of paying, so they don't change it).
+    q.delivery_fee = delivery_fee_for(zone, q.subtotal - q.items_off)
     q.free_delivery = bool(q.promo and q.promo['kind'] == 'free_delivery')
     q.discount = q.items_off + (q.delivery_fee if q.free_delivery else 0)
     q.credit_possible, q.credit_note = referrals.credit_for_checkout(q.credit_available, q.subtotal - q.items_off, q.subtotal)
@@ -170,6 +176,10 @@ def start_mpesa(order_id, phone, push=lipa_na_mpesa_stk_push):
             record_order_status(conn, order_id, S.PAYMENT_FAILED, f'M-Pesa could not start the payment: {reason}')
         conn.commit()
         return False, reason
+
+
+def has_deal_items(conn, order_id):
+    return bool(conn.execute('SELECT 1 FROM order_items WHERE order_id = ? AND deal_id IS NOT NULL', (order_id,)).fetchone())
 
 
 def can_pay_again(order):

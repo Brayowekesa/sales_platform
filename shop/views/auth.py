@@ -5,6 +5,7 @@ import hmac
 import secrets
 import time
 from datetime import datetime, timedelta
+from markupsafe import Markup
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from itsdangerous import BadSignature
@@ -200,6 +201,11 @@ def verify_email():
             next_page = session.pop(guest_cart.SIGNUP_KEY, None)
             login_user(load_user(user['id']))
             flash('Your account is verified and you are logged in.', 'success')
+            with get_db_connection() as conn:
+                invited = referrals.waiting_for_phone(conn, user['id'])
+            if invited:
+                flash(Markup('Your friend sent you {}. <a href="{}">Confirm your phone number</a> to get it.').format(
+                    f'KSh {referrals.reward_amount():,.0f} credit', url_for('account.phone', next=next_page if is_safe_next_url(next_page) else None)), 'info')
             return redirect(next_page if is_safe_next_url(next_page) else url_for('store.index'))
         flash('Your account has been verified! You can now log in.', 'success')
         return redirect(url_for('auth.login'))

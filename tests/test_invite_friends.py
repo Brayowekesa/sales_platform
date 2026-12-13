@@ -10,7 +10,7 @@ def jane_code(login, db):
     return jane, code
 
 
-def sign_up_with(app, db, code, name='amina', phone=None):
+def sign_up_with(app, db, code, name='amina', phone=None, confirm='0722000111'):
     guest = app.test_client()
     r = guest.get(f'/r/{code.lower()}', follow_redirects=True)
     assert b'Your friend invited you' in r.data
@@ -19,7 +19,19 @@ def sign_up_with(app, db, code, name='amina', phone=None):
     c = db()
     c.execute('UPDATE users SET confirmed = 1, phone = ? WHERE username = ?', (phone, name))
     c.commit()
+    if confirm:
+        confirm_phone(app, name, confirm)
     return c.execute('SELECT id, referred_by FROM users WHERE username = ?', (name,)).fetchone()
+
+
+def confirm_phone(app, name, number, password='Secretpass1!'):
+    """Log in and confirm a phone number with the SMS code (SMS is off in tests: the code is kept for us)."""
+    client = app.test_client()
+    client.post('/login', data={'login_identifier': name, 'password': password})
+    client.post('/account/phone', data={'step': 'send', 'p-phone': number})
+    r = client.post('/account/phone', data={'step': 'confirm', 'c-code': app.extensions['last_phone_code']},
+                    follow_redirects=True)
+    return r.data.decode()
 
 
 def credit(db, user):
@@ -124,3 +136,54 @@ def test_signup_without_invite_gets_nothing(app, db):
     c.execute("INSERT INTO users(username,email,password_hash,confirmed) VALUES('bob','bob@example.com',?,1)",
               (generate_password_hash('x'),)); c.commit()
     assert credit(db, 'bob') == 0
+
+
+def test_welcome_credit_waits_for_a_confirmed_phone(app, login, db):
+    _, code = jane_code(login, db)
+    sign_up_with(app, db, code, confirm=None)
+    assert credit(db, 'amina') == 0
+    amina = login('amina', 'Secretpass1!')
+    assert 'Confirm your phone number' in checkout(amina, db, product=1, apply_promo='1').data.decode()
+    page = confirm_phone(app, 'amina', '0722 000 111')
+    assert 'KSh 200 welcome credit is now in your account' in page and credit(db, 'amina') == 200
+    assert db().execute("SELECT phone_verified FROM users WHERE username='amina'").fetchone()[0] == '+254722000111'
+    confirm_phone(app, 'amina', '0722000111')                     # again: no second gift
+    assert credit(db, 'amina') == 200
+
+
+def test_one_account_per_phone_number(app, login, db):
+    _, code = jane_code(login, db)
+    sign_up_with(app, db, code, name='amina', confirm='0722000111')
+    sign_up_with(app, db, code, name='amina2', confirm=None)
+    client = app.test_client()
+    client.post('/login', data={'login_identifier': 'amina2', 'password': 'Secretpass1!'})
+    r = client.post('/account/phone', data={'step': 'send', 'p-phone': '+254722000111'}, follow_redirects=True)
+    assert b'already confirmed on another account' in r.data and credit(db, 'amina2') == 0
+
+
+def test_no_welcome_credit_on_the_inviters_own_number(app, login, db):
+    _, code = jane_code(login, db)
+    confirm_phone(app, 'jane', '0711222333', password='janepass')
+    c = db(); c.execute("UPDATE users SET phone_verified = NULL WHERE username = 'jane'"); c.execute("UPDATE users SET phone = '0711222333' WHERE username = 'jane'"); c.commit()
+    sign_up_with(app, db, code, confirm='0711222333')
+    assert credit(db, 'amina') == 0
+
+
+def test_no_inviter_reward_without_the_friends_confirmed_phone(app, login, db):
+    _, code = jane_code(login, db)
+    sign_up_with(app, db, code, confirm=None)
+    amina = login('amina', 'Secretpass1!')
+    checkout(amina, db, product=1)
+    deliver(login, last_order(db)[0])
+    assert credit(db, 'jane') == 0
+
+
+def test_wrong_phone_codes_are_limited(app, login, db):
+    client = login('jane', 'janepass')
+    client.post('/account/phone', data={'step': 'send', 'p-phone': '0711000999'})
+    for _ in range(5):
+        r = client.post('/account/phone', data={'step': 'confirm', 'c-code': '000000'}, follow_redirects=True)
+    assert b'not right' in r.data
+    r = client.post('/account/phone', data={'step': 'confirm', 'c-code': app.extensions['last_phone_code']}, follow_redirects=True)
+    assert b'Too many wrong codes' in r.data
+    assert db().execute("SELECT phone_verified FROM users WHERE username='jane'").fetchone()[0] is None

@@ -1,0 +1,42 @@
+{% extends "layout.html" %}
+{% block title %}Confirm your phone number - {{ SITE_NAME }}{% endblock %}
+{% block content %}
+<div class="container page-shell" style="max-width: 560px;">
+    <div class="page-head"><h1 class="page-heading">Your phone number</h1></div>
+    {% if verified %}
+    <div class="info-card">
+        <p class="mb-1"><i class="fas fa-check-circle text-success mr-1" aria-hidden="true"></i> <strong>{{ verified }}</strong> is confirmed.</p>
+        <p class="small text-muted mb-0">To use a different number, confirm it below.</p>
+    </div>
+    {% elif waiting and amount %}
+    <div class="info-card"><p class="mb-0">Confirm your phone number to get your <strong>{{ amount|money }}</strong> welcome credit from your friend's invite.</p></div>
+    {% endif %}
+
+    <div class="info-card">
+        {% if not available %}
+        <p class="text-muted mb-0">Phone checks aren't available right now. Please try again later.</p>
+        {% else %}
+        <form method="POST" action="{{ url_for('account.phone', next=next) }}">
+            {{ form.hidden_tag() }}
+            <input type="hidden" name="step" value="send">
+            <div class="form-group">
+                {{ form.phone.label(class="form-label") }}
+                {{ form.phone(class="form-control form-control-lg", inputmode="tel", autocomplete="tel", placeholder="07XX XXX XXX") }}
+            </div>
+            {{ form.submit(class="btn btn-outline-primary btn-block", value=('Send a new code' if pending else 'Text me a code')) }}
+        </form>
+        {% if pending %}
+        <hr>
+        <form method="POST" action="{{ url_for('account.phone', next=next) }}" autocomplete="off">
+            {{ code_form.hidden_tag() }}
+            <input type="hidden" name="step" value="confirm">
+            <label class="form-label" for="{{ code_form.code.id }}">Code we sent to {{ pending.phone }}</label>
+            {{ code_form.code(class="form-control form-control-lg code-input", inputmode="numeric", autocomplete="one-time-code", autofocus=true, placeholder="······") }}
+            {{ code_form.submit(class="btn btn-primary btn-lg btn-block mt-3", value='Confirm') }}
+        </form>
+        {% endif %}
+        {% endif %}
+        <p class="small text-muted mt-3 mb-0">We use your number for order texts and to keep invite rewards fair: one account per number.</p>
+    </div>
+</div>
+{% endblock %}

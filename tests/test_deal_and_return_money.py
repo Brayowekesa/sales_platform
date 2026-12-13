@@ -35,6 +35,13 @@ def join(login, db, deal_id, who, payment):
     return client, db().execute('SELECT MAX(id) FROM orders').fetchone()[0]
 
 
+def paid_join(app, login, db, deal_id, who):
+    """Join, check out with M-Pesa and pay (deals are paid upfront)."""
+    client, oid = join(login, db, deal_id, who, 'Lipa na M-Pesa')
+    pay(app, db, oid)
+    return client, oid
+
+
 def pay(app, db, oid, amount=None):
     cr, total = db().execute('SELECT transaction_id, total_amount FROM orders WHERE id=?', (oid,)).fetchone()
     with app.app_context():
@@ -49,7 +56,7 @@ def money(db, oid):
 
 
 def test_unpaid_mpesa_orders_dont_lower_the_price(app, login, db, deal):
-    join(login, db, deal, 'amos', 'Cash on Delivery')
+    paid_join(app, login, db, deal, 'amos')
     join(login, db, deal, 'beth', 'Lipa na M-Pesa')                    # prompt sent, never paid
     login('admin', 'adminpass').post(f'/admin/deals/{deal}/end')
     assert db().execute('SELECT final_price, final_buyers FROM group_deals').fetchone() == (2000, 1)
@@ -58,7 +65,7 @@ def test_unpaid_mpesa_orders_dont_lower_the_price(app, login, db, deal):
 def test_paid_mpesa_buyer_counts_and_is_owed_the_saving(app, login, db, deal):
     _, amos = join(login, db, deal, 'amos', 'Lipa na M-Pesa')
     pay(app, db, amos)
-    join(login, db, deal, 'beth', 'Cash on Delivery')
+    paid_join(app, login, db, deal, 'beth')
     admin = login('admin', 'adminpass')
     admin.post(f'/admin/deals/{deal}/end')
     assert db().execute('SELECT final_buyers FROM group_deals').fetchone()[0] == 2
@@ -70,11 +77,8 @@ def test_paid_mpesa_buyer_counts_and_is_owed_the_saving(app, login, db, deal):
 
 
 def test_unpaid_order_gets_the_lower_price_without_a_refund_promise(app, login, db, deal):
-    join(login, db, deal, 'amos', 'Cash on Delivery')
-    beth_client, beth = join(login, db, deal, 'beth', 'Cash on Delivery')
-    c = db(); c.execute("UPDATE orders SET payment_method='Lipa na M-Pesa', status='Pending Payment', transaction_id='ws_x' WHERE id=?", (beth,))
-    c.execute("INSERT INTO payments (order_id, checkout_request_id, amount_requested) SELECT id, 'ws_x', total_amount FROM orders WHERE id=?", (beth,))
-    c.commit()
+    paid_join(app, login, db, deal, 'amos')
+    beth_client, beth = join(login, db, deal, 'beth', 'Lipa na M-Pesa')      # prompt sent, not paid yet
     login('admin', 'adminpass').post(f'/admin/deals/{deal}/end')
     total, status, due, deal_due = money(db, beth)
     assert (status, due, deal_due) == ('unpaid', 0, 0)
@@ -84,10 +88,10 @@ def test_unpaid_order_gets_the_lower_price_without_a_refund_promise(app, login, 
 
 
 def test_overpaying_the_old_amount_after_the_price_fell_is_owed_back(app, login, db, deal):
-    join(login, db, deal, 'amos', 'Cash on Delivery')
+    paid_join(app, login, db, deal, 'amos')
     _, beth = join(login, db, deal, 'beth', 'Lipa na M-Pesa')
     old_total = db().execute('SELECT total_amount FROM orders WHERE id=?', (beth,)).fetchone()[0]
-    # Only amos (cash, confirmed) counts; make one buyer enough for 1,800 so the price still falls
+    # Only amos (paid) counts; make one buyer enough for 1,800 so the price still falls
     c = db(); c.execute("UPDATE group_deals SET tiers=? WHERE id=?", (json.dumps([[1, 1800]]), deal)); c.commit()
     c = db(); c.execute("UPDATE order_items SET price=2000 WHERE deal_id=?", (deal,)); c.commit()
     login('admin', 'adminpass').post(f'/admin/deals/{deal}/end')
@@ -101,7 +105,7 @@ def test_cancelling_a_paid_deal_order_owes_the_whole_payment_once(app, login, db
     _, amos = join(login, db, deal, 'amos', 'Lipa na M-Pesa')
     pay(app, db, amos)
     paid = db().execute('SELECT amount_paid FROM orders WHERE id=?', (amos,)).fetchone()[0]
-    join(login, db, deal, 'beth', 'Cash on Delivery')
+    paid_join(app, login, db, deal, 'beth')
     admin = login('admin', 'adminpass')
     admin.post(f'/admin/deals/{deal}/end')
     admin.post(f'/admin/orders/update_status/{amos}', data={'status': 'Cancelled'})

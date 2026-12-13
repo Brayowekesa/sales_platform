@@ -6,7 +6,7 @@ import re
 import secrets
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user, login_required
-from shop import addresses, alerts, returns
+from shop import addresses, alerts, referrals, returns
 from shop.jobs import close_deals_from_web
 from shop.db import IntegrityError, get_db_connection
 from shop.extensions import csrf
@@ -141,8 +141,12 @@ def checkout():
         form.contact_name.data = form.contact_name.data or last_name or current_user.username
         form.contact_phone.data = form.contact_phone.data or saved_phone
 
+    with get_db_connection() as conn:
+        phone_gift = referrals.reward_amount() if referrals.waiting_for_phone(conn, current_user.id) else 0
+    has_deal = any(i['deal'] for i in cart_items_raw)      # Pamoja deals are paid upfront (M-Pesa or wallet)
+
     def show_form():
-        return render_template('checkout.html', form=form, cart_items=cart_items_raw, subtotal=subtotal,
+        return render_template('checkout.html', form=form, phone_gift=phone_gift, has_deal=has_deal, cart_items=cart_items_raw, subtotal=subtotal,
                                delivery_fee=delivery_fee, total_amount=total_amount, zones=zones,
                                selected_zone=selected_zone, mpesa_on=mpesa_enabled(), title='Checkout',
                                promo=promo, promo_text=promos.describe(promo) if promo else None, promo_error=promo_error,
@@ -174,6 +178,9 @@ def checkout():
         if not paid_by_wallet and payment_method not in payment_methods():
             flash('Please choose Cash on Delivery or Lipa na M-Pesa.' if mpesa_enabled()
                   else 'Please choose Cash on Delivery - online M-Pesa payment is not available yet.', 'danger')
+            return show_form()
+        if has_deal and not paid_by_wallet and payment_method != checkout_service.MPESA:
+            flash(checkout_service.DEAL_PAY_UPFRONT if mpesa_enabled() else checkout_service.DEAL_PAY_WALLET_ONLY, 'warning')
             return show_form()
         if not selected_zone:
             form.delivery_zone.errors.append('Please choose a delivery area or pickup point.')
@@ -500,6 +507,7 @@ def order_details(order_id):
         open_deal = deal_info(conn, deal_rows[0], current_user.id) if deal_rows else None
         return_requests = returns.requests_for_order(conn, order_id)
         return_ok, return_why = returns.can_request(conn, order)
+        deal_order = checkout_service.has_deal_items(conn, order_id)
 
     order_dict = dict(order)
     gift_link = None
@@ -512,7 +520,7 @@ def order_details(order_id):
                            gift_link=gift_link, sms_on=sms_enabled(), open_deal=open_deal,
                            progress=order_progress(order_dict), can_cancel=order_dict['status'] in CANCELLABLE or (order_dict['status'] == 'Paid' and order_dict.get('payment_method') == WALLET_PAYMENT),
                            pay_again=checkout_service.can_pay_again(order_dict) and mpesa_enabled(),
-                           pay_on_delivery=checkout_service.can_pay_again(order_dict),
+                           pay_on_delivery=checkout_service.can_pay_again(order_dict), deal_order=deal_order,
                            resend_in=resend_wait_seconds(order_id), mpesa_phone=order_dict.get('contact_phone'),
                            cancel_reasons=CANCEL_REASONS, return_requests=return_requests, return_ok=return_ok,
                            return_why=return_why, title=f"Order #{order_id}")
@@ -680,6 +688,9 @@ def pay_on_delivery(order_id):
         order = _own_order(conn, order_id)
         if not checkout_service.can_pay_again(order):
             flash('This order can no longer be changed from here. Please contact us.', 'warning')
+            return back
+        if checkout_service.has_deal_items(conn, order_id):
+            flash(checkout_service.DEAL_PAY_UPFRONT, 'warning')
             return back
         try:
             checkout_service.reopen_for_payment(conn, order_id, checkout_service.COD)

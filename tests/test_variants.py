@@ -265,7 +265,9 @@ def shirt_deal(db, shirt):
     return c.execute('SELECT MAX(id) FROM group_deals').fetchone()[0]
 
 
-def test_deal_asks_for_the_size_before_joining(login, db, shirt, shirt_deal):
+def test_deal_asks_for_the_size_before_joining(login, db, shirt, shirt_deal, monkeypatch):
+    import shop.views.orders as orders_view
+    monkeypatch.setattr(orders_view, 'lipa_na_mpesa_stk_push', lambda amount, phone, oid: {'ResponseCode': '0', 'CheckoutRequestID': f'ws_{oid}'})
     jane = login('jane', 'janepass')
     page = jane.get(f'/deals/{shirt_deal}').data.decode()
     assert 'class="variant-picker"' in page and 'name="size"' in page
@@ -278,7 +280,7 @@ def test_deal_asks_for_the_size_before_joining(login, db, shirt, shirt_deal):
     assert lines == [(shirt['M-White'], 1, shirt_deal), (shirt['L-Black'], 1, shirt_deal)]
     r = jane.post(f'/deals/{shirt_deal}/join', data={'quantity': 1, 'variant_id': shirt['M-Black']}, follow_redirects=True)
     assert 'allows 2 per person' in r.data.decode()
-    assert checkout(jane, db).status_code == 302
+    assert checkout(jane, db, payment='Lipa na M-Pesa').status_code == 302      # deals are paid upfront
     items = db().execute('SELECT variant_label, price, deal_id FROM order_items ORDER BY id').fetchall()
     assert [(i[0], float(i[1]), i[2]) for i in items] == [('M · White', 850.0, shirt_deal), ('L · Black', 850.0, shirt_deal)]
     assert stock_of(db, shirt['M-White']) == 2 and stock_of(db, shirt['L-Black']) == 4
@@ -290,7 +292,7 @@ def test_deal_limit_counts_every_size_at_checkout(login, db, shirt, shirt_deal):
     c.execute('INSERT INTO carts (user_id, product_id, variant_id, quantity, deal_id) VALUES (2, ?, ?, 2, ?)', (SHIRT, shirt['M-White'], shirt_deal))
     c.execute('INSERT INTO carts (user_id, product_id, variant_id, quantity, deal_id) VALUES (2, ?, ?, 1, ?)', (SHIRT, shirt['L-Black'], shirt_deal))
     c.commit()
-    r = checkout(jane, db)
+    r = checkout(jane, db, payment='Lipa na M-Pesa')
     assert r.headers['Location'].endswith('/cart') and db().execute('SELECT COUNT(*) FROM orders').fetchone()[0] == 0
 
 
@@ -318,7 +320,7 @@ def test_cart_line_for_a_product_that_got_sizes_later_must_be_rechosen(login, db
     c.execute('UPDATE products SET stock = 5, has_variants = 1 WHERE id = ?', (SHIRT,))
     c.commit()
     assert 'now comes in different sizes' in jane.get('/cart').data.decode()
-    r = checkout(jane, db)
+    r = checkout(jane, db, payment='Lipa na M-Pesa')
     assert r.headers['Location'].endswith('/cart') and db().execute('SELECT COUNT(*) FROM orders').fetchone()[0] == 0
 
 
