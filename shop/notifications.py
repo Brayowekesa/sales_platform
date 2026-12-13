@@ -189,7 +189,8 @@ def notify_order_event(order_id, event):
                                message=message, note=note, order_url=order_url, shop=shop, event=event)
         text = render_template('emails/order_update.txt', order=order, items=items, headline=headline,
                                message=message, note=note, order_url=order_url, shop=shop, event=event)
-        sms_text = f"{SITE_NAME}: {headline} ({order_no(order)}). {message}" + (f" {note}" if note else '')
+        ref = '' if order_no(order) in headline else f" ({order_no(order)})"      # "Order ESA-7KQ4M2 received" already names it
+        sms_text = f"{SITE_NAME}: {headline}{ref}. {message}" + (f" {note}" if note else '')
         if event == 'placed' and any(i.get('variant_label') for i in items):
             # sizes/colours in the confirmation text, so a wrong size can be caught early
             sms_text += ' Items: ' + ', '.join(f"{i['name']} ({i['variant_label']}) x{i['quantity']}" if i.get('variant_label')

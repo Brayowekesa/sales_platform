@@ -99,3 +99,13 @@ def test_mpesa_live_settings(live_ready):
         assert by_title(run_checks(), 'TEST mode')[0]['level'] == 'fail'
         live_ready.config['MPESA_ENV'] = 'prod'
         assert by_title(run_checks(), 'MPESA_ENV is "prod"')[0]['level'] == 'fail'
+
+
+def test_mpesa_callback_must_point_at_this_shop(live_ready):
+    live_ready.config.update(MPESA_ENABLED=True, MPESA_ENV='production', MPESA_BUSINESS_SHORT_CODE='600123')
+    with live_ready.app_context():
+        live_ready.config['MPESA_CALLBACK_URL'] = 'https://esa-shop.co.ke/mpesa_callback'
+        assert not by_title(run_checks(), 'MPESA_CALLBACK_URL')
+        for wrong in ('https://abc123.ngrok-free.app/mpesa_callback', 'https://esa-shop.co.ke/callback'):
+            live_ready.config['MPESA_CALLBACK_URL'] = wrong
+            assert by_title(run_checks(), 'MPESA_CALLBACK_URL')[0]['level'] == 'fail'
