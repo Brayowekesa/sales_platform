@@ -154,7 +154,8 @@ a.mini-stat:hover{color:var(--ink);text-decoration:none;border-color:#b9dcf5}
 /* ===== Design pass 2: every admin page in the dashboard's look ===== */
 /* Topbar: page name, live site, account menu */
 .admin-topbar{gap:.75rem}
-.admin-topbar .page-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-topbar .page-title{min-width:0;overflow:hidden;white-space:nowrap}
+.admin-topbar .page-title-text{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .topbar-live{margin-left:auto;white-space:nowrap}
 .admin-user{margin-left:0}
 .admin-user-btn{display:flex;align-items:center;gap:.55rem;border:0;background:none;padding:.2rem .3rem;border-radius:10px;color:var(--ink);text-align:left}
@@ -243,6 +244,9 @@ tr.is-clickable{cursor:pointer}
 .admin-main .form-label,.admin-main label.form-control-label{font-weight:600;font-size:.9rem;margin-bottom:.3rem}
 .admin-main .form-text{font-size:.8rem}
 @media(max-width:1199.98px){.form-layout{grid-template-columns:1fr}.form-side{position:static}}
+/* Product form: Save sits in the side column on wide screens, and in a bar fixed to the bottom of the screen when the form is one column */
+.product-save-bar{display:none}
+@media(max-width:1199.98px){.product-save-bar{display:flex}.product-side-actions{display:none}}
 /* File inputs as a dashed drop zone */
 .file-drop{position:relative;display:flex;align-items:center;gap:.8rem;border:2px dashed #c5d3e2;border-radius:12px;padding:.9rem 1rem;background:#f8fbfe;cursor:pointer;transition:border-color .15s,background .15s}
 .file-drop:hover,.file-drop:focus-within{border-color:var(--sky);background:var(--brand-soft)}

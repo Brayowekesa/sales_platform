@@ -122,11 +122,7 @@ def run_checks():
                           'Admin > Shop settings. Customers need a way to reach you before paying.'))
     else:
         out.append(_check('ok', 'Shop contact details are filled in'))
-    if not (shop.get('alert_phones') or shop.get('alert_email')):
-        out.append(_check('warn', 'Nobody gets new-order and problem alerts',
-                          'Admin > Shop settings > Order alerts: add staff phones or an email.'))
-    else:
-        out.append(_check('ok', 'Staff get order and problem alerts'))
+    out.append(_alerts_check(shop))
     if not zones:
         out.append(_check('fail', 'No delivery areas switched on', 'Admin > Delivery.'))
     else:
@@ -154,3 +150,29 @@ def summary(checks):
     fails = sum(1 for x in checks if x['level'] == 'fail')
     warns = sum(1 for x in checks if x['level'] == 'warn')
     return fails, warns
+
+
+def _alerts_check(shop):
+    """Green only when an alert can really reach someone: a saved phone needs SMS or WhatsApp to be
+    connected on the server, and a saved email needs the shop's email sending to work."""
+    from shop import alerts
+    ch = alerts.channels(shop)
+    working = [label for key, label in (('sms', 'SMS'), ('whatsapp', 'WhatsApp'), ('email', 'email')) if ch[key]]
+    if working:
+        return _check('ok', 'Staff get order and problem alerts by ' + ' and '.join(working))
+    has_phones, has_email = bool(alerts.phones(shop)), bool(shop.get('alert_email'))
+    if not (has_phones or has_email):
+        return _check('warn', 'Nobody gets new-order and problem alerts',
+                      'Admin > Shop settings > Order alerts: add staff phones or an email.')
+    why = []
+    if has_phones:
+        why.append("staff phones are saved, but SMS and WhatsApp aren't connected, so the phones get nothing")
+    if has_email:
+        why.append("the alert email is saved, but the shop can't send email yet")
+    return _check('warn', 'Order alerts are set up but none can be sent yet',
+                  _sentence('; '.join(why)) + '. Your developer connects SMS (Africa\'s Talking), WhatsApp '
+                  'or the shop email on the server' + ('' if has_email else '; or add an alert email in Shop settings once email works') + '.')
+
+
+def _sentence(text):
+    return text[:1].upper() + text[1:]

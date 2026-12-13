@@ -39,6 +39,13 @@ def _values(form):
             1 if form.is_active.data else 0, (form.note.data or '').strip() or None)
 
 
+def _whole(number):
+    """500.0 -> 500, so the edit form shows the amount as it was typed (12.5 stays 12.5)."""
+    if isinstance(number, float) and number.is_integer():
+        return int(number)
+    return number
+
+
 def _dates_ok(form):
     ok = True
     for field in (form.starts_at, form.ends_at):
@@ -105,6 +112,8 @@ def admin_edit_promo_code(code_id):
     if request.method == 'GET':
         data = {**dict(promo), 'is_active': bool(promo['is_active']), 'first_order_only': bool(promo['first_order_only']),
                 'starts_at': _utc_to_input(promo['starts_at']), 'ends_at': _utc_to_input(promo['ends_at'])}
+        for key in ('value', 'max_discount', 'min_order'):
+            data[key] = _whole(data[key])
         form = PromoCodeForm(data=data)
     else:
         form = PromoCodeForm()

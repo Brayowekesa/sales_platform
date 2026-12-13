@@ -76,9 +76,16 @@
                 <dl class="summary-totals">
                     <div><dt>Subtotal ({{ item_count }} item{{ '' if item_count == 1 else 's' }})</dt><dd>{{ total_price|money }}</dd></div>
                     {% if savings > 0 %}<div class="summary-save"><dt>You save</dt><dd>{{ savings|money }}</dd></div>{% endif %}
-                    <div><dt>Delivery</dt><dd class="text-muted font-weight-normal">Chosen at checkout</dd></div>
+                    <div><dt>Delivery</dt><dd class="text-muted font-weight-normal">{% if delivery_hint and not delivery_hint.left %}Free in {{ delivery_hint.where }}{% else %}Chosen at checkout{% endif %}</dd></div>
                     <div class="summary-total"><dt>Total</dt><dd>{{ total_price|money }}</dd></div>
                 </dl>
+                {% if delivery_hint %}
+                <p class="free-delivery-note{{ ' is-free' if not delivery_hint.left }}" id="free-delivery-note">
+                    <i class="fas {{ 'fa-check-circle' if not delivery_hint.left else 'fa-truck' }}" aria-hidden="true"></i>
+                    {% if delivery_hint.left %}Add <strong>{{ delivery_hint.left|money }}</strong> more for free delivery in {{ delivery_hint.where }}.
+                    {% else %}Free delivery in {{ delivery_hint.where }}: your items come to over {{ delivery_hint.over|money }}.{% endif %}
+                </p>
+                {% endif %}
                 <a href="{{ url_for('orders.checkout') }}" class="btn btn-cart btn-block btn-lg mt-3" id="cart-checkout"><i class="fas fa-lock mr-1" aria-hidden="true"></i> Proceed to checkout</a>
                 {% if guest %}<p class="small text-muted mt-2 mb-0 text-center">Next you'll log in or create an account. Your cart comes with you.</p>{% endif %}
                 <ul class="summary-perks">

@@ -35,6 +35,11 @@
         </aside>
 
         <div class="banner-section-wrapper">
+            {# Phones: search right at the top (the header only has room for the search icon) #}
+            <form class="home-search d-lg-none" action="{{ url_for('store.search') }}" method="GET" role="search">
+                <input type="search" name="query" placeholder="Search products" aria-label="Search products" enterkeyhint="search">
+                <button type="submit" aria-label="Search"><i class="fas fa-search" aria-hidden="true"></i></button>
+            </form>
             <nav class="category-chips d-lg-none" aria-label="Categories">
                 <a href="{{ url_for('store.index', category='All') }}" class="chip {% if current_category == 'All' or not current_category %}active{% endif %}" {% if current_category == 'All' or not current_category %}aria-current="page"{% endif %}><i class="fas fa-th-large" aria-hidden="true"></i>All</a>
                 {% for cat_nav in categories_for_navbar %}
@@ -58,8 +63,8 @@
                         {% for promo in promotions %}
                         {% set has_img = promo.image_path and product_img(promo.image_path) != product_img(None) %}
                         {% set from_product = not has_img and promo.product_image and product_img(promo.product_image) != product_img(None) %}
-                        {# Promotions aren't linked to a product, so a "was" price / -% badge can't be checked
-                           against the honest-price rules (shop/pricing.py): only the promo price is shown. #}
+                        {# Honest prices: the only price a banner shows is the linked product's price today
+                           (store.add_product_photos_to_banners), never a typed one, and never a "was" price. #}
                         <a class="promo-tile" href="{{ promo.target_url|safe_link }}" aria-roledescription="slide" aria-label="{{ loop.index }} of {{ loop.length }}: {{ promo.title }}">
                             <div class="promo-media {% if from_product %}is-product{% elif not has_img %}is-plain{% endif %}">
                                 {% if has_img %}
@@ -75,8 +80,8 @@
                             </div>
                             <div class="promo-body">
                                 <h3 class="promo-title">{{ promo.title }}</h3>
-                                {% if promo.promo_price %}
-                                    <div class="promo-prices"><span class="promo-now">{{ promo.promo_price|money }}</span></div>
+                                {% if promo.banner_price %}
+                                    <div class="promo-prices"><span class="promo-now">{{ promo.banner_price|money }}</span></div>
                                 {% elif promo.discount_text %}
                                     <p class="promo-sub">{{ promo.discount_text }}</p>
                                 {% endif %}

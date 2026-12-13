@@ -1,9 +1,10 @@
 """Admin dashboard, reports and activity log."""
 import re
 from datetime import datetime, time, timedelta, timezone
-from flask import current_app, flash, render_template, request
-from flask_login import login_required
-from shop import categories as shop_categories, revenue, security
+from flask import current_app, flash, redirect, render_template, request, url_for
+from flask_login import current_user, login_required
+from markupsafe import Markup, escape
+from shop import categories as shop_categories, revenue, roles, security
 from shop.db import DatabaseError, get_db_connection
 from shop.helpers import SHOP_TZ
 from shop.security import admin_required
@@ -64,6 +65,14 @@ def refunds_between(conn, start_utc, end_utc=None):
     sql = f"""SELECT r.id, r.updated_at, r.refund_amount FROM return_requests r JOIN orders o ON o.id = r.order_id
               WHERE r.status = 'refunded' AND r.updated_at >= ? {'AND r.updated_at < ?' if end_utc else ''} AND {cond}"""
     return conn.execute(sql, (start_utc, *([end_utc] if end_utc else []), *vals)).fetchall()
+
+
+@bp.route('/')
+@login_required
+@admin_required
+def admin_home():
+    """/admin, the address staff type: their own start page (the dashboard, or Orders for packers)."""
+    return redirect(url_for(roles.home(current_user)))
 
 
 @bp.route('/dashboard')
@@ -247,6 +256,33 @@ ACTIVITY_KINDS = {
     'logins': ('login', 'Login', 'logged', 'Logged', 'password', 'Password', 'two-step', 'Two-step', 'Registration', 'verified'),
 }
 PRODUCT_ID_RE = re.compile(r'Product ID: (\d+)')
+PERSON_ID_RE = re.compile(r'\b(?:Customer|User) ID: (\d+)')
+ORDER_IDS_RE = re.compile(r'\bOrder IDs?: (\d+(?:, \d+)*)')
+DECIMAL_RE = re.compile(r'(?<![\d.])(\d+)\.(\d+)(?![\d.])')
+
+
+def _tidy_number(match):
+    """6697.0 -> 6,697 and 1249.5 -> 1,249.50, as the rest of the admin shows money."""
+    value = float(match.group(0))
+    return f'{value:,.0f}' if value.is_integer() else f'{value:,.2f}'
+
+
+def tidy_log_details(details, usernames):
+    """An activity log line as staff should read it: names instead of "Customer ID: 2",
+    "Order #12" linked to the order, and whole shillings instead of 6697.0."""
+    if not details:
+        return '-'
+    text = DECIMAL_RE.sub(_tidy_number, details)
+    text = PERSON_ID_RE.sub(lambda m: usernames.get(int(m.group(1)), m.group(0)), text)
+    out, last = [], 0
+    for m in ORDER_IDS_RE.finditer(text):
+        out.append(escape(text[last:m.start()]))
+        links = [Markup('<a href="{}">#{}</a>').format(url_for('admin.admin_order_details', order_id=int(n)), n)
+                 for n in m.group(1).split(', ')]
+        out.append(Markup('Order{} ').format('s' if len(links) > 1 else '') + Markup(', ').join(links))
+        last = m.end()
+    out.append(escape(text[last:]))
+    return Markup('').join(out)
 
 
 @bp.route('/activity_logs')
@@ -297,8 +333,15 @@ def admin_activity_logs():
         if ids:
             names = {r['id']: r['name'] for r in conn.execute(
                 f"SELECT id, name FROM products WHERE id IN ({','.join('?' * len(ids))})", list(ids)).fetchall()}
+        # ...and usernames instead of "Customer ID: 2"
+        people = {int(m) for log in logs for m in PERSON_ID_RE.findall(log.get('details') or '')}
+        usernames = {}
+        if people:
+            usernames = {r['id']: r['username'] for r in conn.execute(
+                f"SELECT id, username FROM users WHERE id IN ({','.join('?' * len(people))})", list(people)).fetchall()}
         for log in logs:
             log['product_names'] = [names[int(m)] for m in PRODUCT_ID_RE.findall(log.get('details') or '') if int(m) in names]
+            log['details_html'] = tidy_log_details(log.get('details'), usernames)
 
     return render_template(
         'admin/activity_logs.html',
@@ -365,7 +408,7 @@ def report_sales_over_time():
         total_sales_period=total_placed,
         total_received=round(sum(received_points), 2),
         total_orders_period=total_orders,
-        average_order_value=(total_placed / total_orders) if total_orders else 0,
+        average_order_value=round(total_placed / total_orders) if total_orders else 0,  # whole shillings
         total_refunds=total_refunds,
     )
 
@@ -481,6 +524,7 @@ def report_sales_by_product():
         returned=returned,
         start_date=start_date_str,
         end_date=end_date_str,
+        period_label=f"{start_date:%d %b %Y} – {end_date:%d %b %Y}",
         sort_by=sort_by,
         categories=categories,
         current_category=category_filter
