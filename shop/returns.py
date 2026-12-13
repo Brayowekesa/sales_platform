@@ -128,7 +128,7 @@ def full(conn, return_id):
 def refund_cap(conn, r):
     """Most this return may refund: the items in it (plus delivery when the whole order comes back),
     and never more than the customer paid minus what was already refunded on the order."""
-    order = conn.execute('''SELECT delivery_fee, total_amount, wallet_used, refunded_amount FROM orders WHERE id = ?''',
+    order = conn.execute('''SELECT delivery_fee, total_amount, wallet_used, amount_paid, refunded_amount FROM orders WHERE id = ?''',
                          (r['order_id'],)).fetchone()
     cap = float(r['value'] or 0)
     if not any(i['left'] for i in returnable_items(conn, r['order_id'])):
@@ -136,7 +136,12 @@ def refund_cap(conn, r):
     paid = float(order['total_amount'] or 0) + float(order['wallet_used'] or 0)
     others = conn.execute('''SELECT COALESCE(SUM(refund_amount), 0) FROM return_requests
                              WHERE order_id = ? AND status = 'refunded' AND id != ?''', (r['order_id'], r['id'])).fetchone()[0]
-    left_to_refund = paid - float(others or 0) - float(order['refunded_amount'] or 0)
+    # Money that came in above the order total (a Pamoja deal that ended cheaper after payment, or an M-Pesa
+    # overpayment) is refunded on the order without being part of the total, so sending it back doesn't use
+    # up what the items can refund; only refunds beyond it (e.g. the whole order refunded) do.
+    above_total = max(0.0, float(order['amount_paid'] or 0) - float(order['total_amount'] or 0))
+    refunded_of_total = max(0.0, float(order['refunded_amount'] or 0) - above_total)
+    left_to_refund = paid - float(others or 0) - refunded_of_total
     return round(max(0, min(cap, left_to_refund)), 2)
 
 

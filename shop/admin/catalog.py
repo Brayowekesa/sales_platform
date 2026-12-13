@@ -255,13 +255,25 @@ def admin_edit_product(product_id):
                     # Keep existing db_original_price if the new one is invalid, or set to None
                     db_original_price = product.get('original_price') # Revert to product's current original_price or None
 
+            # Stock changes by the difference from what the form showed, so items sold while the form was
+            # open aren't put back on sale (same as sizes/colours below)
+            try:
+                stock_was = int(request.form['stock_was'])
+            except (KeyError, TypeError, ValueError):
+                stock_was = None
             with get_db_connection() as conn:
                 shop_categories.ensure(conn, category)
-                conn.execute('''
+                if stock_was is None:
+                    stock_sql, stock_args = '?', (stock_val,)
+                else:
+                    delta = (stock_val or 0) - stock_was
+                    stock_sql, stock_args = 'CASE WHEN stock + ? < 0 THEN 0 ELSE stock + ? END', (delta, delta)
+                conn.execute(f'''
                     UPDATE products SET name = ?, price = ?, original_price = ?, description = ?,
-                    category = ?, stock = ?, image = ?, status = ? WHERE id = ?
-                ''', (name, current_price_val, db_original_price, description, category, stock_val, image_filename,
+                    category = ?, stock = {stock_sql}, image = ?, status = ? WHERE id = ?
+                ''', (name, current_price_val, db_original_price, description, category, *stock_args, image_filename,
                       status, product_id))
+                stock_val = conn.execute('SELECT stock FROM products WHERE id = ?', (product_id,)).fetchone()[0]
                 # Sizes/colours: saved with the product; when there are any, stock is their total
                 variant_total = save_admin_variants(conn, product_id, variant_rows, removed_variants)
                 if variant_total is not None:
@@ -306,7 +318,10 @@ def admin_edit_product(product_id):
             _, days = check_was_price(conn, product_id, product['original_price'])
         discount_status = {'shown': bool(honest_discount(product)), 'verified': bool(product.get('was_price_verified')),
                            'days': round(days, 1), 'need': VERIFY_DAYS}
+    # the stock the form was opened with (kept from the first opening when a save is shown again)
+    stock_was = request.form.get('stock_was') if request.method == 'POST' else product.get('stock')
     return render_template('admin/add_edit_product.html', form=form, title='Edit Product', product=product, action='Edit',
+                           stock_was=stock_was,
                            discount_status=discount_status, variant_rows=variant_rows, removed_variants=removed_variants,
                            photos=photos, max_photos=MAX_PRODUCT_PHOTOS, max_upload_mb=max_upload_mb())
 
