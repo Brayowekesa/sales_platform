@@ -184,6 +184,10 @@ def checkout():
             flash('That saved address is not on your account. Please choose one of yours or enter the address.', 'danger')
             return show_form()
         payment_method = WALLET_PAYMENT if paid_by_wallet else form.payment_method.data
+        if not paid_by_wallet and total_amount <= 0 and not has_deal:
+            # A code (and credit) covered everything, e.g. KSh 1,000 off a KSh 650 item at a pickup point:
+            # there is nothing to pay, so no M-Pesa prompt (Safaricom refuses KSh 0 and the order would fail)
+            payment_method = checkout_service.COD
         shipping_address = (form.shipping_address.data or '').strip()
         if not paid_by_wallet and payment_method not in payment_methods():
             flash('Please choose Cash on Delivery or Lipa na M-Pesa.' if mpesa_enabled()

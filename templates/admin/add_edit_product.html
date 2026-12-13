@@ -153,6 +153,7 @@
                             {{ form.stock(class="form-control", inputmode="numeric", min="0", readonly=True, value=variant_rows|sum(attribute='stock'), **{'aria-describedby': 'stock-from-variants'}) }}
                             {% else %}
                             {{ form.stock(class="form-control" + (" is-invalid" if form.stock.errors else ""), inputmode="numeric", min="0") }}
+                            {% if stock_was is defined and stock_was is not none and stock_was != '' %}<input type="hidden" name="stock_was" value="{{ stock_was }}">{% endif %}
                             {% endif %}
                             {{ errors(form.stock) }}
                         </div>
