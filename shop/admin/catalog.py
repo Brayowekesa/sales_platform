@@ -171,6 +171,12 @@ def admin_add_product():
             save_product_photos(new_product_id)
             flash('Product added successfully!', 'success')
             log_activity("Admin added product", user_id=current_user.id, details=f"Product Name: {name}")
+            if variant_rows and not stock_val:
+                # sizes typed without stock per size (the quick add makes them with 0): don't leave the
+                # product looking "sold out" without saying why - open it to fill in each size's stock
+                flash('The sizes/colours were added with 0 in stock, so customers can\'t buy this yet. '
+                      'Enter how many you have of each below.', 'warning')
+                return redirect(url_for('admin.admin_edit_product', product_id=new_product_id) + '#variants')
             return redirect(url_for('admin.admin_products'))
         except ValueError:
             current_app.logger.exception("Bad product data")
@@ -266,6 +272,9 @@ def admin_edit_product(product_id):
             if status == ACTIVE:      # no "back in stock" or price-drop emails for hidden products
                 send_wishlist_alerts(product_id, alerts)
             flash('Product updated successfully!', 'success')
+            if variant_total == 0 and status == ACTIVE:
+                flash('Every size/colour has 0 in stock, so customers can\'t buy this product. '
+                      'Enter how many you have of each under Sizes & colours.', 'warning')
             log_activity("Admin edited product", user_id=current_user.id, details=f"Product ID: {product_id}")
             return redirect(url_for('admin.admin_products'))
         except ValueError:

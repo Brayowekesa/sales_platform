@@ -100,7 +100,7 @@ def requests_for_order(conn, order_id):
 
 
 def full(conn, return_id):
-    r = conn.execute('''SELECT r.*, o.contact_name, o.contact_phone, o.total_amount + COALESCE(o.wallet_used, 0) AS order_total, o.payment_method,
+    r = conn.execute('''SELECT r.*, o.ref AS order_ref, o.contact_name, o.contact_phone, o.total_amount + COALESCE(o.wallet_used, 0) AS order_total, o.payment_method,
                                u.username, u.email
                         FROM return_requests r JOIN orders o ON o.id = r.order_id JOIN users u ON u.id = r.user_id
                         WHERE r.id = ?''', (return_id,)).fetchone()
@@ -121,6 +121,7 @@ def full(conn, return_id):
     d['wants_label'] = WANTS.get(d['wants'], d['wants'])
     d['label'], d['badge'], d['message'] = STATUS.get(d['status'], (d['status'], 'is-none', ''))
     d['next'] = NEXT.get(d['status'], ())
+    d['order_no'] = d.get('order_ref') or f"#{d['order_id']}"      # how the customer knows the order (ESA-7KQ4M2)
     return d
 
 
@@ -216,8 +217,13 @@ def notify_customer(return_id):
             r = full(conn, return_id)
         if not r:
             return
-        headline = f"Return for order #{r['order_id']}: {r['label'].lower()}"
+        headline = f"Return for order {r['order_no']}: {r['label'].lower()}"
         order_url = public_url('orders.order_details', order_id=r['order_id']) + '#returns'
+        if r['status'] == 'refunded' and r.get('refund_amount'):
+            # say how much and where, as the order page does
+            where = (' into your wallet - use it at checkout' if r.get('refund_ref') == 'WALLET'
+                     else (f" (M-Pesa {r['refund_ref']})" if r.get('refund_ref') else ''))
+            r['message'] = f"We have refunded KSh {r['refund_amount']:,.0f}{where}."
         ctx = dict(r=r, headline=headline, order_url=order_url, shop=get_shop_settings())
         if mail_configured() and r.get('email'):
             mail.send(Message(f'{headline} - {SITE_NAME}', recipients=[r['email']],

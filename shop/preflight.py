@@ -108,6 +108,14 @@ def run_checks():
                               'Until then set MPESA_ENABLED=0.'))
         else:
             out.append(_check('ok', 'M-Pesa online payment is on (live)'))
+        # Safaricom reports payments to MPESA_CALLBACK_URL: on another address (a test tunnel, an old domain)
+        # customers pay but their orders stay "waiting for payment"
+        from urllib.parse import urlsplit
+        callback = urlsplit((c.get('MPESA_CALLBACK_URL') or '').strip())
+        if url.startswith('https://') and (callback.netloc.lower() != urlsplit(url).netloc.lower()
+                                           or callback.path.rstrip('/') != '/mpesa_callback'):
+            out.append(_check('fail', 'MPESA_CALLBACK_URL is not this shop\'s payment address',
+                              f'Set MPESA_CALLBACK_URL={url}/mpesa_callback, then restart (docker compose up -d).'))
     else:
         out.append(_check('warn', 'M-Pesa online payment is off',
                           'Customers can only pay on delivery or pickup. Fine until your till is ready.'))

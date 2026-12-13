@@ -69,6 +69,7 @@ def test_admin_quick_add_creates_every_combination_and_stock_is_the_total(login,
     rows = db().execute('SELECT size, colour, stock FROM product_variants WHERE product_id = ? ORDER BY sort_order',
                         (SHIRT,)).fetchall()
     assert len(rows) == 8 and rows[0] == ('S', 'Black', 0) and rows[-1] == ('XL', 'White', 0)
+    assert b'0 in stock, so customers can&#39;t buy this product' in page      # not silently "sold out"
     assert db().execute('SELECT stock, has_variants FROM products WHERE id = ?', (SHIRT,)).fetchone() == (0, 1)
 
     form = admin.get(f'/admin/products/edit/{SHIRT}').data.decode()
@@ -393,3 +394,16 @@ def test_copy_to_postgres_copies_sizes_and_colours(tmp_path):
         d.rollback()
     finally:
         d.close()
+
+
+def test_new_product_with_sizes_but_no_stock_per_size_opens_for_stock(login, db):
+    """Typing sizes on a new product (and a stock number) makes the sizes with 0 each: say so and open it."""
+    admin = login('admin', 'adminpass')
+    r = admin.post('/admin/products/add', data={'name': 'Safari Sneakers', 'price': '3200', 'original_price': '',
+                                                'category': 'Fashion & Wear', 'stock': '10', 'description': 'Comfy',
+                                                'quick_sizes': '40, 41, 42', 'status': 'active'},
+                   content_type='multipart/form-data')
+    pid = db().execute("SELECT id FROM products WHERE name = 'Safari Sneakers'").fetchone()[0]
+    assert r.status_code == 302 and r.headers['Location'].endswith(f'/admin/products/edit/{pid}#variants')
+    page = admin.get(r.headers['Location']).data.decode()
+    assert 'added with 0 in stock' in page

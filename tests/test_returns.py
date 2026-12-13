@@ -129,6 +129,10 @@ def test_full_return_refund_with_stock_photos_and_messages(app, login, db, check
     assert row == ('refunded', 4999, 'SLK4H7X2PQ', 1)
     page = jane.get(f'/orders/{oid}').data.decode()
     assert 'Your refund has been sent.' in page and 'SLK4H7X2PQ' in page
+    # the customer's text names the order as they know it, and says how much came back and how
+    ref = db().execute('SELECT ref FROM orders WHERE id = ?', (oid,)).fetchone()[0]
+    refunded = [t for p, t in texts if p != '+254711000001' and 'refunded' in t][-1]
+    assert f'Return for order {ref}: refunded' in refunded and 'KSh 4,999 (M-Pesa SLK4H7X2PQ)' in refunded
     # the second headphone can still be returned
     assert 'Return an item' in page
     events = [e[0] for e in db().execute('SELECT status FROM return_events WHERE return_id = ? ORDER BY id', (rid,)).fetchall()]
