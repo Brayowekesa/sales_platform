@@ -5,7 +5,7 @@ MAX_LINES lines. Nothing is stored on the server until the visitor logs in or si
 their account cart (see merge_into, called on every login) and the session cart is emptied.
 
 Pamoja deal prices need an account (the per-person limit), so guest lines are always at the normal price.
-Checkout itself still needs an account.
+Guests can also check out with a name and phone number (shop/guest_orders.py); the order then lives on the server.
 """
 from flask import session
 

@@ -28,7 +28,8 @@ def admin_wallets():
 @admin_required
 def admin_wallet(user_id):
     with get_db_connection() as conn:
-        customer = conn.execute('SELECT id, username, email, phone FROM users WHERE id = ?', (user_id,)).fetchone()
+        customer = conn.execute('SELECT id, username, email, phone FROM users WHERE id = ? AND COALESCE(is_guest, 0) = 0',
+                                (user_id,)).fetchone()
     if not customer:
         flash('Customer not found.', 'danger')
         return redirect(url_for('admin.admin_wallets'))

@@ -23,7 +23,7 @@
                     <li><a href="{{ url_for('pages.page_delivery') }}">Delivery &amp; pickup</a></li>
                     <li><a href="{{ url_for('pages.page_returns') }}">Returns &amp; refunds</a></li>
                     <li><a href="{{ url_for('pages.page_honest_prices') }}">Honest prices</a></li>
-                    <li><a href="{{ url_for('orders.order_history') }}">Track my order</a></li>
+                    <li><a href="{{ url_for('orders.order_history') if current_user.is_authenticated else url_for('orders.find_order') }}">Track my order</a></li>
                     <li><a href="{{ url_for('pages.page_contact') }}">Contact us</a></li>
                 </ul>
             </div>

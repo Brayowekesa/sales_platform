@@ -66,8 +66,9 @@ def has_ordered_before(conn, user_id):
                         (user_id, *NOT_COUNTED)).fetchone() is not None
 
 
-def check(conn, code, user_id, eligible_subtotal, has_deal_items=False):
-    """The promo row if this customer can use the code on this cart, else PromoError."""
+def check(conn, code, user_id, eligible_subtotal, has_deal_items=False, guest_phone=None):
+    """The promo row if this customer can use the code on this cart, else PromoError.
+    Guests (user_id None) are counted by their phone number once they have typed one (guest_phone)."""
     promo = find(conn, code)
     if not promo or not promo['is_active']:
         raise PromoError("That code isn't valid. Please check the spelling.")
@@ -78,10 +79,16 @@ def check(conn, code, user_id, eligible_subtotal, has_deal_items=False):
         raise PromoError('That code has expired.')
     if promo['max_uses'] is not None and promo['uses'] >= promo['max_uses']:
         raise PromoError('That code has been fully used up.')
-    if promo['first_order_only'] and has_ordered_before(conn, user_id):
-        raise PromoError('That code is for first orders only.')
-    if customer_uses(conn, promo['id'], user_id) >= max(1, promo['per_customer'] or 1):
-        raise PromoError("You've already used that code.")
+    if user_id is None:
+        from shop import guest_orders
+        ordered_before = guest_orders.has_ordered_before(conn, guest_phone, NOT_COUNTED)
+        uses = guest_orders.promo_uses(conn, promo['id'], guest_phone, NOT_COUNTED)
+    else:
+        ordered_before, uses = has_ordered_before(conn, user_id), customer_uses(conn, promo['id'], user_id)
+    if promo['first_order_only'] and ordered_before:
+        raise PromoError('That code is for first orders only.' + (' This phone number has ordered before.' if user_id is None else ''))
+    if uses >= max(1, promo['per_customer'] or 1):
+        raise PromoError("You've already used that code." if user_id else 'That code was already used with this phone number.')
     if promo['kind'] != 'free_delivery' and eligible_subtotal <= 0:
         raise PromoError("Codes don't apply to Pamoja deal items - they already have the group price.")
     if promo['min_order'] and eligible_subtotal < promo['min_order']:

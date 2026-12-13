@@ -152,7 +152,7 @@ def admin_order_details(order_id):
     close_deals_from_web()
     with get_db_connection() as conn:
         raw_order = conn.execute('''
-            SELECT o.*, u.username, u.email
+            SELECT o.*, u.username, u.email, COALESCE(u.is_guest, 0) AS is_guest
             FROM orders o JOIN users u ON o.user_id = u.id
             WHERE o.id = ?
         ''', (order_id,)).fetchone()

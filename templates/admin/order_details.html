@@ -216,7 +216,7 @@
                     {% if order.deal_refund_due %}<div class="alert alert-info py-2 small"><i class="fas fa-undo" aria-hidden="true"></i> <strong>Refund {{ order.deal_refund_due|money }}</strong> to the customer's M-Pesa: the Pamoja deal ended at a lower price than they paid.</div>{% endif %}
                     {% if order.is_gift %}<div class="gift-note"><span class="tag tag-warn ml-0"><i class="fas fa-gift" aria-hidden="true"></i> Gift order</span> from <strong>{{ order.sender_name }}</strong> ({{ order.sender_phone }}){% if order.gift_message %}<br><small class="text-muted">Message: "{{ order.gift_message }}"</small>{% endif %}<br><small class="text-muted">Don't show prices to the receiver{% if order.payment_method == 'Cash on Delivery' %} - they pay {{ order.total_amount|money }} on delivery{% endif %}.</small></div>{% endif %}
                     <dl class="facts">
-                        <dt>Account</dt><dd>{{ order.username }}<br><small class="text-muted">{{ order.email }}</small></dd>
+                        <dt>Account</dt><dd>{% if order.is_guest %}<span class="tag ml-0">Guest checkout</span><br><small class="text-muted">No account: the customer gets texts and a tracking link, no email.</small>{% else %}{{ order.username }}<br><small class="text-muted">{{ order.email }}</small>{% endif %}</dd>
                         {% if order.contact_name %}<dt>{{ 'Receiver' if order.is_gift else 'Name' }}</dt><dd>{{ order.contact_name }}</dd>{% endif %}
                         {% if order.contact_phone %}
                         {% set wa = order.contact_phone|replace('+','') %}{% set wa = ('254' ~ wa[1:]) if wa.startswith('0') else wa %}
