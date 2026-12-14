@@ -239,3 +239,13 @@ def test_deal_page_preview_and_structured_data(site, db):
     c.execute("UPDATE group_deals SET status = 'closed', ends_at = '2020-01-01 00:00:00'"); c.commit()
     html = head(site.test_client().get(f'/deals/{deal_id}').get_data(as_text=True))
     assert meta(html, 'robots') == 'noindex, follow' and not json_ld(html)
+
+
+def test_category_page_shows_products_beside_the_category_list(app):
+    html = app.test_client().get('/?category=Electronics').data.decode()
+    header = html.index('class="category-header"')
+    grid = html.index('id="all-products"')
+    why = html.find('class="why-strip"')
+    assert 'home-page is-category' in html and header < grid
+    assert html.count('id="all-products"') == 1 and why == -1     # one grid, right under the header
+    assert '<h2 id="all-title" class="sr-only">' in html          # the name isn't shown twice
