@@ -1154,3 +1154,8 @@ body.with-navbar{padding-top:62px}
 .home-page.is-category .banner-section-wrapper>.all-products-section{margin-top:1rem}
 .home-page.is-category .all-products-section .section-title-row{justify-content:flex-end}
 @media(min-width:992px){.home-page.is-category .product-grid-5-per-line>[class*="col-"]{flex:0 0 25%;max-width:25%}}
+
+/* "Use my current location": what happened */
+.location-status.is-warn{color:#9a3412}
+.location-status.is-ok{color:var(--ink)}
+.btn-location:disabled{opacity:.75}
