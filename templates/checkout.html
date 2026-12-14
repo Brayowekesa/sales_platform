@@ -207,7 +207,7 @@
                         {{ form.landmark(class="form-control", id="landmark", placeholder="e.g. Green gate opposite Total petrol station, 2nd floor") }}
                         {{ form.location(type="hidden", id="location") }}
                         <div class="location-row">
-                            <button type="button" class="btn btn-location btn-sm" id="use-location"><i class="fas fa-map-marker-alt mr-1"></i> Use my current location</button>
+                            <button type="button" class="btn btn-location btn-sm" id="use-location" data-set-label="Update location"><i class="fas fa-map-marker-alt mr-1"></i> Use my current location</button>
                             <span id="location-status" class="small text-muted">{% if form.location.data %}<i class="fas fa-check-circle text-success"></i> Location added{% else %}Optional - only if you're at the delivery place now{% endif %}</span>
                         </div>
                         {# Save it for next time (saved after the order is placed) #}
@@ -385,22 +385,6 @@
     input.addEventListener('input', function () { if (input.value.trim()) box.checked = true; });
 })();
 
-// "Use my current location": stores the phone's GPS position so the rider can open it in Google Maps
-(function () {
-    var btn = document.getElementById('use-location'), status = document.getElementById('location-status');
-    if (!btn) return;
-    if (!navigator.geolocation) { btn.style.display = 'none'; return; }
-    btn.addEventListener('click', function () {
-        status.textContent = 'Finding your location...';
-        navigator.geolocation.getCurrentPosition(function (pos) {
-            document.getElementById('location').value = pos.coords.latitude.toFixed(6) + ',' + pos.coords.longitude.toFixed(6);
-            var acc = Math.round(pos.coords.accuracy);
-            status.innerHTML = '<i class="fas fa-check-circle text-success"></i> Location added' + (acc >= 5 ? ' (accurate to about ' + acc + ' m)' : '');
-            btn.classList.add('is-set'); btn.innerHTML = '<i class="fas fa-redo-alt mr-1"></i> Update location'; btn.blur();
-        }, function () {
-            status.textContent = "Couldn't get your location - the address and landmark are enough.";
-        }, {enableHighAccuracy: true, timeout: 15000});
-    });
-})();
 </script>
+<script src="{{ url_for('static', filename='js/location_pin.js') }}" defer></script>
 {% endblock %}
