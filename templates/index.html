@@ -16,7 +16,66 @@
 {% block content %}
 
 
-<div class="page-content-wrapper home-page">
+{% set filtering = current_category and current_category != 'All' %}
+{% set all_products_html %}
+    <!-- All Products Grid -->
+    <section class="all-products-section" id="all-products" aria-labelledby="all-title">
+        <div class="section-title-bar section-title-row">
+            {# a category page already has its name in the header above #}
+            <h2 id="all-title"{% if filtering %} class="sr-only"{% endif %}>{% if filtering %}{{ current_category }} products{% else %}All products{% endif %}</h2>
+            {% if products or include_sold_out or min_price or max_price %}
+            <form method="GET" action="{{ url_for('store.index') }}" class="sort-form">
+                {% if current_category and current_category != 'All' %}<input type="hidden" name="category" value="{{ current_category }}">{% endif %}
+                {% if not filtering %}<span class="sort-count">{{ total_products }} product{{ '' if total_products == 1 else 's' }}</span>{% endif %}
+                <label for="sort" class="sr-only">Sort products</label>
+                <select name="sort" id="sort" class="form-control form-control-sm js-autosubmit">
+                    <option value="newest" {% if current_sort == 'newest' %}selected{% endif %}>Newest first</option>
+                    <option value="price_low" {% if current_sort == 'price_low' %}selected{% endif %}>Price: low to high</option>
+                    <option value="price_high" {% if current_sort == 'price_high' %}selected{% endif %}>Price: high to low</option>
+                </select>
+                <label for="stock-filter" class="sr-only">Stock</label>
+                <select name="stock" id="stock-filter" class="form-control form-control-sm js-autosubmit">
+                    <option value="">In stock only</option>
+                    <option value="all" {% if include_sold_out %}selected{% endif %}>Include sold out</option>
+                </select>
+                <span class="price-range">
+                    <label for="min-price" class="sr-only">Lowest price</label>
+                    <input type="number" name="min_price" id="min-price" min="0" step="50" inputmode="numeric" placeholder="Min KSh" value="{{ '%g'|format(min_price) if min_price else '' }}" class="form-control form-control-sm">
+                    <label for="max-price" class="sr-only">Highest price</label>
+                    <input type="number" name="max_price" id="max-price" min="0" step="50" inputmode="numeric" placeholder="Max KSh" value="{{ '%g'|format(max_price) if max_price else '' }}" class="form-control form-control-sm">
+                </span>
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Apply</button>
+            </form>
+            {% endif %}
+        </div>
+        <div>
+            {% if products %}
+            <div class="row product-grid-5-per-line mx-n2">
+                {% for product_item in products %}
+                    <div class="col-6 col-sm-4 col-md-4 col-lg-custom-5 mb-4 px-2">
+                        {% set product = product_item %}
+                        {% include 'includes/_product_card.html' %}
+                    </div>
+                {% endfor %}
+            </div>
+            {% if total_pages and total_pages > 1 %}
+                {% set endpoint = endpoint %}
+                {% set query_params = query_params %}
+                {% include 'includes/_pagination.html' %}
+            {% endif %}
+            {% else %}
+            <div class="empty-state">
+                <span class="empty-state-icon"><i class="fas fa-box-open" aria-hidden="true"></i></span>
+                <h2>Nothing here yet</h2>
+                <p>There are no products in this category right now. New stock arrives often.</p>
+                <a href="{{ url_for('store.index') }}" class="btn btn-primary">Browse all products</a>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+{% endset %}
+
+<div class="page-content-wrapper home-page{{ ' is-category' if filtering }}">
 
     <!-- Top section: Categories and Banner side by side -->
     <div class="d-flex align-items-start mb-4 top-section-flex-wrapper">
@@ -46,7 +105,6 @@
                     <a href="{{ url_for('store.index', category=cat_nav) }}" class="chip {% if current_category == cat_nav %}active{% endif %}" {% if current_category == cat_nav %}aria-current="page"{% endif %}>{{ cat_icon(cat_nav) }}{{ cat_nav }}</a>
                 {% endfor %}
             </nav>
-            {% set filtering = current_category and current_category != 'All' %}
             {% if filtering %}
             <div class="category-header">
                 <div>
@@ -56,6 +114,7 @@
                 </div>
                 <a href="{{ url_for('store.index') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-times mr-1"></i>Clear filter</a>
             </div>
+            {{ all_products_html }}
             {% elif promotions %}
             <section class="promo-strip" aria-roledescription="carousel" aria-label="Current offers" data-count="{{ promotions|length }}">
                 <div class="promo-viewport">
@@ -181,60 +240,7 @@
     </section>
     {% endif %}
 
-    <!-- All Products Grid -->
-    <section class="all-products-section" id="all-products" aria-labelledby="all-title">
-        <div class="section-title-bar section-title-row">
-            <h2 id="all-title">{% if current_category and current_category != 'All' %}{{ current_category }}{% else %}All products{% endif %}</h2>
-            {% if products or include_sold_out or min_price or max_price %}
-            <form method="GET" action="{{ url_for('store.index') }}" class="sort-form">
-                {% if current_category and current_category != 'All' %}<input type="hidden" name="category" value="{{ current_category }}">{% endif %}
-                <span class="sort-count">{{ total_products }} product{{ '' if total_products == 1 else 's' }}</span>
-                <label for="sort" class="sr-only">Sort products</label>
-                <select name="sort" id="sort" class="form-control form-control-sm js-autosubmit">
-                    <option value="newest" {% if current_sort == 'newest' %}selected{% endif %}>Newest first</option>
-                    <option value="price_low" {% if current_sort == 'price_low' %}selected{% endif %}>Price: low to high</option>
-                    <option value="price_high" {% if current_sort == 'price_high' %}selected{% endif %}>Price: high to low</option>
-                </select>
-                <label for="stock-filter" class="sr-only">Stock</label>
-                <select name="stock" id="stock-filter" class="form-control form-control-sm js-autosubmit">
-                    <option value="">In stock only</option>
-                    <option value="all" {% if include_sold_out %}selected{% endif %}>Include sold out</option>
-                </select>
-                <span class="price-range">
-                    <label for="min-price" class="sr-only">Lowest price</label>
-                    <input type="number" name="min_price" id="min-price" min="0" step="50" inputmode="numeric" placeholder="Min KSh" value="{{ '%g'|format(min_price) if min_price else '' }}" class="form-control form-control-sm">
-                    <label for="max-price" class="sr-only">Highest price</label>
-                    <input type="number" name="max_price" id="max-price" min="0" step="50" inputmode="numeric" placeholder="Max KSh" value="{{ '%g'|format(max_price) if max_price else '' }}" class="form-control form-control-sm">
-                </span>
-                <button type="submit" class="btn btn-sm btn-outline-secondary">Apply</button>
-            </form>
-            {% endif %}
-        </div>
-        <div>
-            {% if products %}
-            <div class="row product-grid-5-per-line mx-n2">
-                {% for product_item in products %}
-                    <div class="col-6 col-sm-4 col-md-4 col-lg-custom-5 mb-4 px-2">
-                        {% set product = product_item %}
-                        {% include 'includes/_product_card.html' %}
-                    </div>
-                {% endfor %}
-            </div>
-            {% if total_pages and total_pages > 1 %}
-                {% set endpoint = endpoint %}
-                {% set query_params = query_params %}
-                {% include 'includes/_pagination.html' %}
-            {% endif %}
-            {% else %}
-            <div class="empty-state">
-                <span class="empty-state-icon"><i class="fas fa-box-open" aria-hidden="true"></i></span>
-                <h2>Nothing here yet</h2>
-                <p>There are no products in this category right now. New stock arrives often.</p>
-                <a href="{{ url_for('store.index') }}" class="btn btn-primary">Browse all products</a>
-            </div>
-            {% endif %}
-        </div>
-    </section>
+    {% if not filtering %}{{ all_products_html }}{% endif %}
 </div>
 {% endblock %}
 

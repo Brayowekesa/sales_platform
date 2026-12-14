@@ -1147,3 +1147,10 @@ body.with-navbar{padding-top:62px}
 .saved-address-item.is-default{border-color:var(--sky)}
 .saved-address-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:.35rem}
 .saved-address-actions{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+
+/* Category page: products sit beside the category list, under the category header */
+.home-page.is-category .top-section-flex-wrapper{align-items:flex-start!important}
+.home-page.is-category #index-page-sidebar{align-self:flex-start;position:sticky;top:90px}
+.home-page.is-category .banner-section-wrapper>.all-products-section{margin-top:1rem}
+.home-page.is-category .all-products-section .section-title-row{justify-content:flex-end}
+@media(min-width:992px){.home-page.is-category .product-grid-5-per-line>[class*="col-"]{flex:0 0 25%;max-width:25%}}
