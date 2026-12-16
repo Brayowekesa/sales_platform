@@ -365,7 +365,7 @@ def done_messages(b, r=None):
     left = SV.balance(b)
     guarantee = f" {r['guarantee_days']}-day guarantee on the work." if r['guarantee_days'] else ''
     SV.tell_customer(b, f"Job {b['no']} done, thank you!{guarantee}" + (f" Left to pay: KSh {left:,.0f}." if left > 0 else '')
-                        + f" {SV.customer_url(b['id'])}")
+                        + f" Rate the job or report a problem: {SV.customer_url(b['id'])}")
 
 
 # ---------------------------------------------------------------- staff money and repair steps
@@ -442,3 +442,69 @@ def ask_shop_to_call(conn, b, who):
         raise BookingError('Finish the job steps first.')
     _set(conn, b['id'], staff_call='No PIN')
     add_event(conn, b['id'], 'no_pin', f'{who} asked the shop to confirm by phone (customer has no PIN)', who=who, staff_only=True)
+
+
+# ---------------------------------------------------------------- after the job: rating and guarantee
+def rate(conn, b, stars, note):
+    try:
+        stars = int(stars)
+    except (TypeError, ValueError):
+        stars = 0
+    if b['status'] != SV.DONE:
+        raise BookingError('You can rate the job once it is done.')
+    if b['rating']:
+        raise BookingError('Thanks, you already rated this job.')
+    if not 1 <= stars <= 5:
+        raise BookingError('Pick 1 to 5 stars.')
+    note = (note or '').strip()[:300] or None
+    conn.execute('UPDATE service_bookings SET rating = ?, rating_note = ?, rated_at = CURRENT_TIMESTAMP WHERE id = ? AND rating IS NULL',
+                 (stars, note, b['id']))
+    add_event(conn, b['id'], 'rated', f"Rated {stars} of 5" + (f': "{note}"' if note else ''), who='customer')
+
+
+def report_problem(conn, b, what, r=None):
+    """Within the guarantee: the customer says what's wrong. Staff then book a free revisit or close it."""
+    what = (what or '').strip()[:500]
+    if not SV.can_report_problem(b, r):
+        if b['status'] == SV.DONE and b.get('problem_status') not in ('open', 'revisit'):
+            raise BookingError('The guarantee on this job has ended. Ask us on WhatsApp and we will see what we can do.')
+        raise BookingError('We already have your report and will call you.')
+    if len(what) < 5:
+        raise BookingError("Tell us what's wrong.")
+    conn.execute("UPDATE service_bookings SET problem_status = 'open', problem_note = ?, problem_at = CURRENT_TIMESTAMP WHERE id = ?",
+                 (what, b['id']))
+    add_event(conn, b['id'], 'problem', f'Problem reported: {what}', who='customer')
+
+
+def problem_messages(b):
+    SV.tell_customer(b, f"We got your report on {b['no']}. We'll call you to book a free visit.")
+    SV.tell_staff(b, 'Problem reported under the guarantee')
+
+
+def book_revisit(conn, b, day, slot, staff_name, r=None):
+    """A free visit for a reported problem: a new booking (no charge) pointing back at the job. Returns its id."""
+    if b.get('problem_status') != 'open':
+        raise BookingError('There is no open problem on this booking.')
+    service = SV.get_service(conn, b['service_id'], active_only=False)
+    d = {'user_id': b['user_id'], 'order_id': b['order_id'], 'option_label': b['option_label'], 'option_price': 0,
+         'addon_label': None, 'addon_price': 0, 'travel_fee': 0, 'item': b['item'], 'problem': b['problem_note'],
+         'customer_note': f"Guarantee revisit for {b['no']}", 'contact_name': b['contact_name'], 'contact_phone': b['contact_phone'],
+         'zone_id': b['zone_id'], 'zone_name': b['zone_name'], 'address': b['address'], 'landmark': b['landmark'],
+         'lat': b['lat'], 'lng': b['lng'], 'day': day, 'slot': slot, 'pay': 'staff', 'booked_by': staff_name}
+    new_id = create(conn, service, d, r)
+    if service['kind'] == SV.REPAIR:       # covered: no call-out and no quote
+        conn.execute("UPDATE service_bookings SET quote_status = 'accepted', quote_total = 0 WHERE id = ?", (new_id,))
+    conn.execute('UPDATE service_bookings SET revisit_of = ? WHERE id = ?', (b['id'], new_id))
+    conn.execute("UPDATE service_bookings SET problem_status = 'revisit' WHERE id = ?", (b['id'],))
+    add_event(conn, b['id'], 'revisit', f"Free revisit booked: {SV.booking_no(new_id)}, {SV.day_label(day)}", who=staff_name)
+    add_event(conn, new_id, 'revisit', f"Free revisit under the guarantee for {b['no']}", who=staff_name)
+    SV.refresh_payment(conn, new_id)
+    return new_id
+
+
+def close_problem(conn, b, note, staff_name):
+    if b.get('problem_status') != 'open':
+        raise BookingError('There is no open problem on this booking.')
+    note = (note or '').strip()[:200] or 'Sorted without a visit'
+    conn.execute("UPDATE service_bookings SET problem_status = 'closed' WHERE id = ?", (b['id'],))
+    add_event(conn, b['id'], 'problem_closed', f'Problem closed: {note}', who=staff_name)

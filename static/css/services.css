@@ -147,3 +147,11 @@
 .svc-pin-boxes input{text-align:center;font-size:1.4rem;font-weight:700;height:56px}
 .svc-qline{display:grid;grid-template-columns:1fr 92px 110px;gap:.4rem;margin-bottom:.4rem}
 @media(max-width:420px){.svc-qline{grid-template-columns:1fr 1fr}.svc-qline input[name=line_label]{grid-column:1/-1}}
+
+/* Rating stars (after the job): a row of radio buttons shown right to left so CSS can light up the ones before */
+.svc-stars{color:#f5a623;letter-spacing:2px;font-size:1.1rem}
+.svc-rate{display:inline-flex;flex-direction:row-reverse;gap:.2rem;margin:.25rem 0 .6rem}
+.svc-rate input{position:absolute;opacity:0;width:1px;height:1px}
+.svc-rate label{font-size:2rem;line-height:1;color:#cbd5e1;cursor:pointer;margin:0}
+.svc-rate input:checked~label,.svc-rate label:hover,.svc-rate label:hover~label{color:#f5a623}
+.svc-rate input:focus-visible+label{outline:2px solid var(--brand,#1d8fd6);outline-offset:2px}

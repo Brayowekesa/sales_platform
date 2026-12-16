@@ -699,6 +699,15 @@ assign*, and the customer gets the booking link to change the day for free.
    then use **Confirm job done by phone (no PIN)**.
 5. Cash collected by the technician shows as *Confirm cash* until you confirm you received it.
 
+### After the job: ratings and the guarantee
+
+The "job done" SMS asks the customer to rate the job (1 to 5 stars) and says how to report a problem.
+Ratings show on the booking and as an average per technician on **Technicians**. Within the guarantee
+(Services > Rules, default 30 days from Done) the booking page has **Report a problem**: what's wrong and
+up to 4 photos. It lands in **Needs you** as *Problem reported*. On the booking, **Book a free revisit**
+makes a new booking at no charge that points back to the job (confirm and assign it as usual), or
+**Close without a visit** with a note of how it was sorted.
+
 Repairs can also wait for a part (**Order a part**, then **Part arrived** books a return visit) or go to the
 workshop. Staff with the *manager* role can handle bookings and edit services; technicians and M-Pesa
 refunds are for the owner. Packers don't see services.

@@ -514,6 +514,12 @@ BOOKING_SELECT = '''SELECT b.*, s.name AS service_name, s.kind, s.slug AS servic
                     LEFT JOIN technicians t ON t.id = b.technician_id'''
 
 
+def load_by_id(booking_id):
+    from shop.db import get_db_connection
+    with get_db_connection() as conn:
+        return load(conn, booking_id)
+
+
 def load(conn, booking_id):
     row = conn.execute(BOOKING_SELECT + ' WHERE b.id = ?', (booking_id,)).fetchone()
     if not row:
@@ -574,8 +580,28 @@ def staff_status(b):
     return customer_status(b)
 
 
+def guarantee_until(b, r=None):
+    """The last Nairobi day a problem can be reported for a done job, or None (not done / no guarantee)."""
+    r = r or rules()
+    done = to_local_date(b.get('done_at')) if b.get('status') == DONE else None
+    return done + timedelta(days=r['guarantee_days']) if done and r['guarantee_days'] else None
+
+
+def can_report_problem(b, r=None):
+    until = guarantee_until(b, r)
+    return bool(until and today() <= until and b.get('problem_status') not in ('open', 'revisit'))
+
+
+def to_local_date(value):
+    from shop.helpers import to_local
+    local = to_local(value)
+    return local.date() if local else None
+
+
 def next_step(b):
     """The staff "Next step" for a booking, or None when it's on track (not waiting on staff)."""
+    if b.get('problem_status') == 'open':
+        return 'Problem reported'
     if b['status'] == REQUESTED:
         return 'Confirm and assign'
     if b.get('staff_call') and b['status'] not in CLOSED:
@@ -815,6 +841,14 @@ def short_name(name):
 # ---------------------------------------------------------------- admin badge
 def needs_you_count(conn):
     rows = conn.execute(f'''SELECT b.*, s.kind FROM service_bookings b JOIN services s ON s.id = b.service_id
-                            WHERE b.status IN ({','.join('?' * len(OPEN))}) OR b.cash_to_confirm > 0 OR b.refund_due > 0''',
+                            WHERE b.status IN ({','.join('?' * len(OPEN))}) OR b.cash_to_confirm > 0 OR b.refund_due > 0
+                               OR b.problem_status = 'open' ''',
                         OPEN).fetchall()
     return sum(1 for r in rows if next_step(dict(r)))
+
+
+def technician_ratings(conn):
+    """{technician_id: (average stars, how many ratings)}."""
+    rows = conn.execute('SELECT technician_id, AVG(rating), COUNT(*) FROM service_bookings '
+                        'WHERE rating IS NOT NULL AND technician_id IS NOT NULL GROUP BY technician_id').fetchall()
+    return {r[0]: (round(float(r[1]), 1), r[2]) for r in rows}
