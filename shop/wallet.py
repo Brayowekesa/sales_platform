@@ -22,6 +22,7 @@ from shop.helpers import get_shop_settings
 KIND_LABELS = {
     'topup': 'Top-up', 'used': 'Paid for an order', 'refund': 'Order cancelled', 'return': 'Return refund',
     'deal': 'Pamoja deal saving', 'payout': 'Paid back to you', 'fix': 'Correction',
+    'service': 'Paid for a service', 'service_refund': 'Booking cancelled',
 }
 DEFAULT_MAX_BALANCE = 50000
 REFERENCE_RE = re.compile(r'^[A-Z0-9][A-Z0-9-]{3,29}$')   # M-Pesa codes are 10 letters/digits; CASH-0412 etc. also fine
