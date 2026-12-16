@@ -26,6 +26,7 @@ Contents:
 15. [Pamoja deals (buy together)](#15-pamoja-deals-buy-together)
 16. [Bulk upload and exports](#16-bulk-upload-and-exports)
 17. [Wallets (customers keep money with the shop)](#17-wallets-customers-keep-money-with-the-shop)
+18. [Services: installs and repairs](#18-services-installs-and-repairs)
 
 ---
 
@@ -633,3 +634,53 @@ history can't be deleted.
 A top-up is the customer's money held by the shop, not a sale. Wallet money counts as a sale on the order
 it pays for, in the dashboard and in **Sales over time**. Before the wallet grows big, check with your
 bank or accountant about holding customer money in Kenya.
+
+---
+
+## 18. Services: installs and repairs
+
+Customers book a technician at **Services** in the shop menu (TV wall mounting, TV setup, TV repair,
+appliance repair), or from a delivered order with **Get it installed** / **Request a repair**. The admin
+menu has a **Services** group: **Bookings**, **Services** and **Technicians**.
+
+### Before you switch it on (owner)
+
+1. **Services:** the four starter services come **hidden**, with placeholder prices. Open each one, set
+   the real prices (TV mounting has a price per TV size), the deposit or call-out fee, and an optional
+   add-on product (e.g. a wall bracket). Then switch it on.
+2. **Services > Areas:** pick which delivery areas technicians go to and any travel fee. Customers in
+   other areas can still leave their address and are told you'll call.
+3. **Services > Rules:** time windows (default 8-12, 12-4, 4-7), how far ahead people can book, closed
+   days and dates, the free-change cut-off (default 6 pm the day before) and the quote limit.
+4. **Technicians:** add each technician with their phone and the services they do. Use **Off today** when
+   someone is sick.
+
+### Money
+
+- **Install / setup:** a small deposit by M-Pesa holds the time. The rest is paid by M-Pesa or cash when
+  the job is done. The customer can also pay everything up front.
+- **Repairs:** a call-out fee, which counts toward the repair. The technician sends a quote before any work.
+- **Moving and cancelling:** free until the cut-off. The deposit or call-out goes back to the customer's
+  wallet (guests: it shows as *Send refund* and the owner records the M-Pesa refund). After the cut-off the
+  customer can move once more and the deposit is kept.
+- **M-Pesa switched off:** no deposit is taken. The booking waits for you to call the customer and confirm.
+- Booking payments are kept on the booking (Money box and timeline). They don't show on the **Payments**
+  page or in sales reports yet.
+
+### A normal day
+
+1. **Bookings > Needs you** lists only what is waiting on staff: new requests (*Confirm and assign*),
+   quotes over the limit, return visits to book, cash to confirm, jobs to confirm by phone and refunds.
+2. **Assign** a technician. They get an SMS/WhatsApp with a job link (no account). Changing the technician
+   makes a new link and stops the old one.
+3. The technician taps **On my way** and **Arrived** (the customer gets a text each time). For repairs
+   they write the quote; the customer accepts or declines from their phone, or the technician taps
+   **Customer answered in person**.
+4. The job ends when the technician enters the customer's 4-digit PIN. If the customer can't find it, the
+   technician taps **Customer has no PIN?** and the booking shows *Call to confirm done*: call the customer,
+   then use **Confirm job done by phone (no PIN)**.
+5. Cash collected by the technician shows as *Confirm cash* until you confirm you received it.
+
+Repairs can also wait for a part (**Order a part**, then **Part arrived** books a return visit) or go to the
+workshop. Staff with the *manager* role can handle bookings; services, technicians and M-Pesa refunds are
+for the owner.
