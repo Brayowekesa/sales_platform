@@ -1,0 +1,110 @@
+{% extends "layout.html" %}
+{# The technician's job page (no account): only what the job needs. The link stops working when the job moves to someone else. #}
+{% block title %}{{ title }} - {{ SITE_NAME }}{% endblock %}
+{% block meta_robots %}noindex{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ url_for('static', filename='css/services.css') }}">{% endblock %}
+{% block content %}
+<div class="svc-page">
+    <div class="rider-brand"><img src="{{ url_for('static', filename='images/logo_dark.png') }}" alt="{{ SITE_NAME }}"></div>
+    {% if expired %}
+    <div class="svc-card svc-center">
+        <i class="fas fa-link rider-big-icon text-muted" aria-hidden="true"></i>
+        <h1 class="h4">This job link no longer works</h1>
+        <p class="text-muted mb-0">The job may have moved to someone else, or the link is old. Ask the shop{% if SHOP.phone %} on {{ SHOP.phone }}{% endif %}.</p>
+    </div>
+    {% else %}
+    {% set repair = b.kind == 'repair' %}
+    <section class="svc-card">
+        <span class="rider-kicker">Job {{ b.no }}</span>
+        <h1 class="h3 font-weight-bold mb-0">{{ b.service_name }}</h1>
+        <p class="text-muted mb-0">{{ when }}{% if b.return_visit %} · return visit{% endif %}</p>
+        {% if b.status not in ('done', 'cancelled', 'declined') %}
+        {% if left > 0 %}
+        <div class="svc-collect"><span><b>Collect after the job</b>{% if b.amount_paid %}{{ ('Call-out' if repair else 'Deposit') }} {{ b.amount_paid|money }} already paid{% else %}Nothing paid yet{% endif %}</span><strong>{{ left|money }}</strong></div>
+        {% elif repair and b.quote_status != 'accepted' %}
+        <div class="svc-collect"><span><b>Call-out fee</b>{{ 'Paid' if b.amount_paid else 'Not paid yet: collect it after the check' }}</span><strong>{{ b.upfront_due|money }}</strong></div>
+        {% else %}
+        <div class="svc-collect is-paid"><span><b class="text-success">Already paid</b>Don't collect any money.</span><strong><i class="fas fa-check-circle text-success" aria-hidden="true"></i></strong></div>
+        {% endif %}
+        {% endif %}
+        <dl class="svc-facts">
+            <dt>Customer</dt><dd>{{ b.contact_name }}</dd>
+            <dt>Phone</dt><dd>{{ b.contact_phone }}</dd>
+            <dt>Address</dt><dd>{{ b.zone_name }}{% if b.address %}, {{ b.address }}{% endif %}{% if b.landmark %}<small>{{ b.landmark }}</small>{% endif %}</dd>
+            {% if b.option_label or b.addon_label %}<dt>{{ 'TV' if 'tv' in b.service_name|lower else 'Size' }}</dt><dd>{{ b.option_label or '' }}{% if b.addon_label %}, bring {{ b.addon_label }}{% elif b.option_label and 'mount' in b.service_name|lower %}, customer has a bracket{% endif %}</dd>{% endif %}
+            {% if b.item %}<dt>Item</dt><dd>{{ b.item }}<small>"{{ b.problem }}"</small></dd>{% endif %}
+            {% if b.customer_note %}<dt>Note</dt><dd>{{ b.customer_note }}</dd>{% endif %}
+        </dl>
+        {% if photos %}<div class="svc-photos mt-2">{% for p in photos if p.who == 'customer' %}<a href="{{ url_for('services.job_photo', token=token, photo_id=p.id) }}" target="_blank"><img src="{{ url_for('services.job_photo', token=token, photo_id=p.id) }}" alt="Customer photo {{ loop.index }}"></a>{% endfor %}</div>{% endif %}
+        <div class="svc-contact mt-3">
+            <a class="btn btn-outline-primary" href="tel:{{ b.contact_phone }}"><i class="fas fa-phone-alt mr-1" aria-hidden="true"></i> Call</a>
+            <a class="btn btn-outline-success" href="https://wa.me/{{ wa }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> WhatsApp</a>
+            {% if b.lat is not none and b.lng is not none %}<a class="btn btn-outline-secondary" href="https://www.google.com/maps/search/?api=1&query={{ b.lat }},{{ b.lng }}" target="_blank" rel="noopener"><i class="fas fa-map-marker-alt mr-1" aria-hidden="true"></i> Map</a>
+            {% else %}<a class="btn btn-outline-secondary" href="https://www.google.com/maps/search/?api=1&query={{ ((b.address or '') ~ ' ' ~ (b.zone_name or ''))|urlencode }}" target="_blank" rel="noopener"><i class="fas fa-map-marker-alt mr-1" aria-hidden="true"></i> Map</a>{% endif %}
+        </div>
+    </section>
+
+    {% if result %}<div class="alert {{ 'alert-success' if result[0] else 'alert-danger' }}" role="status">{{ result[1] }}</div>{% endif %}
+
+    {% if b.status == 'done' %}
+    <div class="svc-card is-ok"><div class="rider-done"><i class="fas fa-check-circle" aria-hidden="true"></i><div><strong>Job done</strong><p class="mb-0">{{ 'Confirmed with the customer\'s PIN.' if b.done_with_pin else 'Confirmed by the shop.' }}{% if b.cash_to_confirm %} Cash {{ b.cash_to_confirm|money }} to hand in to the shop.{% endif %}</p></div></div></div>
+    {% elif b.status in ('cancelled', 'declined') %}
+    <div class="svc-card"><p class="mb-0"><strong>{{ 'Cancelled' if b.status == 'cancelled' else 'Quote declined' }}.</strong> {{ 'Leave the item as it was.' if b.status == 'declined' else 'No need to go.' }}</p></div>
+    {% elif b.status in ('part_ordered', 'return_visit', 'workshop') %}
+    <div class="svc-card"><p class="mb-0">The shop is handling this repair ({{ {'part_ordered': 'part ordered', 'return_visit': 'part arrived, return visit to book', 'workshop': 'at the workshop'}[b.status] }}). You get a new link for the next visit.</p></div>
+    {% else %}
+    <section class="svc-card">
+        <h2>Job steps</h2>
+        {% if step.on_way and b.status in ('on_way', 'arrived') %}<div class="svc-done-step"><i class="fas fa-check" aria-hidden="true"></i> On my way · {{ step.on_way.created_at|localtime('%H:%M') }}</div>{% endif %}
+        {% if step.arrived and b.status == 'arrived' %}<div class="svc-done-step"><i class="fas fa-check" aria-hidden="true"></i> Arrived · {{ step.arrived.created_at|localtime('%H:%M') }}</div>{% endif %}
+        {% if b.status == 'confirmed' %}
+        <form method="POST" action="{{ url_for('services.job_page', token=token) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="on_way">
+            <button class="btn btn-primary btn-lg btn-block">On my way</button></form>
+        <form method="POST" action="{{ url_for('services.job_page', token=token) }}" class="mt-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="arrived">
+            <button class="btn btn-link btn-sm px-0">Already there? I've arrived</button></form>
+        {% elif b.status == 'on_way' %}
+        <form method="POST" action="{{ url_for('services.job_page', token=token) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="arrived">
+            <button class="btn btn-primary btn-lg btn-block">I've arrived</button></form>
+        {% elif repair and b.quote_status in (none, 'draft') %}
+        <a class="btn btn-primary btn-lg btn-block" href="{{ url_for('services.job_quote', token=token) }}">Write the quote</a>
+        {% elif repair and b.quote_status == 'check' %}
+        <p class="mb-0"><i class="fas fa-hourglass-half mr-1" aria-hidden="true"></i> The quote ({{ b.quote_total|money }}) is over the shop limit. The shop checks it and sends it to the customer.</p>
+        {% elif repair and b.quote_status == 'sent' %}
+        <p class="mb-2"><i class="fas fa-hourglass-half mr-1" aria-hidden="true"></i> Quote of {{ b.quote_total|money }} sent to the customer's phone. Waiting for their answer.</p>
+        <a class="btn btn-outline-primary btn-block" href="{{ url_for('services.job_quote', token=token) }}">Customer answered in person</a>
+        {% endif %}
+        <p class="svc-note">Each tap texts the customer.{% if repair %} Write the quote comes after Arrived.{% endif %}</p>
+    </section>
+
+    {% if can_finish %}
+    <section class="svc-card">
+        <h2>Finish the job</h2>
+        <p class="small text-muted">When {{ 'the repair is done and it works' if repair else ('the TV is up and working' if 'tv' in b.service_name|lower else 'the work is done') }}, ask the customer for their 4-digit job PIN.</p>
+        <form method="POST" action="{{ url_for('services.job_page', token=token) }}" enctype="multipart/form-data" autocomplete="off">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="finish">
+            <label class="svc-label" for="pin">Customer's PIN</label>
+            <input type="text" id="pin" name="pin" class="form-control form-control-lg code-input" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required placeholder="····">
+            <label class="svc-label" for="photos">Photos of the work <span class="text-muted font-weight-normal">(up to 4)</span></label>
+            <input type="file" class="form-control-file" id="photos" name="photos" accept="image/*" multiple>
+            {% if left > 0 %}
+            <span class="svc-label">How did the customer pay?</span>
+            {% if mpesa_on %}<label class="svc-choice"><input type="radio" name="paid_by" value="mpesa" checked><span><strong>M-Pesa</strong><small>Send the prompt below first, then mark done</small></span></label>{% endif %}
+            <label class="svc-choice"><input type="radio" name="paid_by" value="cash" {{ 'checked' if not mpesa_on }}><span><strong>Cash</strong><small>{{ left|money }}. Stays "to confirm" until the shop checks it in.</small></span></label>
+            {% endif %}
+            <button class="btn btn-cart btn-lg btn-block mt-3">Mark job done</button>
+        </form>
+        {% if left > 0 and mpesa_on %}
+        <form method="POST" action="{{ url_for('services.job_page', token=token) }}" class="mt-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="prompt">
+            <button class="btn btn-outline-primary btn-block">Send M-Pesa prompt for {{ left|money }}</button></form>
+        {% endif %}
+        {% if not b.staff_call %}
+        <form method="POST" action="{{ url_for('services.job_page', token=token) }}" class="mt-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="no_pin">
+            <button class="btn btn-link btn-sm px-0">Customer has no PIN? Ask the shop to confirm by phone</button></form>
+        {% else %}<p class="small text-muted mt-2 mb-0">The shop has been asked to call the customer and confirm.</p>{% endif %}
+    </section>
+    {% endif %}
+    {% endif %}
+    <p class="svc-note svc-center">This link is only for you and stops working if the job moves to someone else.{% if SHOP.phone %} Problem? Call the shop on {{ SHOP.phone }}.{% endif %}</p>
+    {% endif %}
+</div>
+{% endblock %}

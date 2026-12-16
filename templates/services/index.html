@@ -1,0 +1,46 @@
+{% extends "layout.html" %}
+{% from 'services/_ui.html' import icon_for %}
+{% block meta_description %}TV wall mounting, TV setup and repairs at your home, on the day you choose.{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ url_for('static', filename='css/services.css') }}">{% endblock %}
+{% block wa_text %}Hi {{ SITE_NAME }}, I have a question about a service (mounting, setup or repair).{% endblock %}
+{% block content %}
+<div class="svc-page">
+    <h1 class="svc-title">Services</h1>
+    <p class="svc-lead">Mounting, setup and repairs by our technicians, at your home on the day you choose.</p>
+    <div class="svc-promises">
+        <div class="svc-promise"><i class="fas fa-calendar-alt" aria-hidden="true"></i>Pick a day and time</div>
+        <div class="svc-promise"><i class="fas fa-mobile-alt" aria-hidden="true"></i>{{ 'Small deposit, the rest after the job' if mpesa_on else 'Pay after the job' }}</div>
+        <div class="svc-promise"><i class="fas fa-shield-alt" aria-hidden="true"></i>{{ SHOP.svc_guarantee_days or 30 }}-day guarantee on the work</div>
+    </div>
+
+    {% for label, items in groups %}
+    <h2 class="svc-group">{{ label }}</h2>
+    {% for s in items %}
+    <div class="svc-card svc-item">
+        <span class="svc-item-icon"><i class="fas {{ icon_for(s) }}" aria-hidden="true"></i></span>
+        <div>
+            <div class="svc-item-head"><h3>{{ s.name }}</h3><span class="svc-tag {{ 'is-quote' if s.kind == 'repair' }}">{{ 'Quote after check' if s.kind == 'repair' else 'Fixed price' }}</span></div>
+            {% if s.description %}<p>{{ s.description }}</p>{% endif %}
+            <div class="svc-item-foot">
+                {% if s.kind == 'repair' %}
+                <span class="svc-item-price">Call-out <strong>{{ s.upfront|money }}</strong><small>counts toward the repair</small></span>
+                {% else %}
+                <span class="svc-item-price">{% if s.options_list|length > 1 %}From {% endif %}<strong>{{ s.from_price|money }}</strong></span>
+                {% endif %}
+                <a href="{{ url_for('services.book', slug=s.slug) }}" class="btn btn-cart">Book</a>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="svc-card svc-center"><p class="mb-0">Services are coming soon. Ask us on WhatsApp in the meantime.</p></div>
+    {% endfor %}
+
+    <div class="svc-hint"><i class="fas fa-shopping-cart" aria-hidden="true"></i>
+        <div><strong>Bought something from us?</strong> Open it in <a href="{{ url_for('orders.order_history') }}">My orders</a> and tap <strong>Get it installed</strong> or <strong>Request a repair</strong>. We fill in the item and address for you.</div>
+    </div>
+    {% if areas %}<p class="svc-note svc-center mt-3">Our technicians cover {{ areas|join(', ') }}.</p>{% endif %}
+    <p class="svc-note svc-center mt-3">Not sure what you need, or outside our areas?</p>
+    {% if SHOP.whatsapp_link %}<p class="svc-center"><a class="btn btn-outline-success" href="{{ SHOP.whatsapp_link }}?text={{ ('Hi ' ~ SITE_NAME ~ ', I have a question about a service.')|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> Ask on WhatsApp</a></p>{% endif %}
+</div>
+{% endblock %}

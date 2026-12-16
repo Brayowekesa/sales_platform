@@ -1,0 +1,45 @@
+{# Shared bits for the services pages. {% from 'services/_ui.html' import icon_for, timeline, calendar %} #}
+{% macro icon_for(s) -%}
+{%- set n = (s.name or '')|lower -%}
+{%- if s.kind == 'repair' -%}{{ 'fa-wrench' if 'tv' in n or 'television' in n else 'fa-blender' }}
+{%- elif 'mount' in n -%}fa-tv
+{%- else -%}fa-sliders-h{%- endif -%}
+{%- endmacro %}
+
+{# Progress list: steps from services.customer_steps() #}
+{% macro timeline(steps) -%}
+<ol class="svc-timeline">
+    {% for s in steps %}
+    <li class="is-{{ s.state }}">
+        <span class="dot">{% if s.state == 'done' %}<i class="fas fa-check" aria-hidden="true"></i>{% endif %}</span>
+        <strong>{{ s.label }}</strong>
+        {% if s.note %}<small>{{ s.note }}</small>{% endif %}
+    </li>
+    {% endfor %}
+</ol>
+{%- endmacro %}
+
+{# The "Pick a date" sheet: months from services.calendar_months(); free days call pickDay(key) #}
+{% macro calendar(months, closed_text, first_day, rules) -%}
+<div class="svc-cal" id="svc-cal" hidden role="dialog" aria-modal="true" aria-labelledby="svc-cal-title">
+    <div class="svc-cal-box">
+        <div class="svc-cal-head"><h2 id="svc-cal-title">Pick a date</h2><button type="button" class="svc-cal-close" data-cal-close aria-label="Close">&times;</button></div>
+        <div class="svc-legend"><span><i class="free"></i>Slots free</span><span><i class="full"></i>Full or closed</span></div>
+        {% for m in months %}
+        <div class="svc-month">
+            <h3>{{ m.title }}</h3>
+            <div class="svc-grid">
+                {% for d in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] %}<span class="dow">{{ d }}</span>{% endfor %}
+                {% for week in m.weeks %}{% for c in week %}
+                    {% if not c %}<span></span>
+                    {% elif c.state == 'free' %}<button type="button" class="svc-day is-free" data-day="{{ c.key }}" aria-label="{{ c.label }}, slots free">{{ c.day }}</button>
+                    {% else %}<span class="svc-day {{ 'is-full' if c.state == 'full' }}" {% if c.state == 'full' %}aria-label="{{ c.label }}, full or closed"{% endif %}>{{ c.day }}</span>{% endif %}
+                {% endfor %}{% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+        {% if closed_text %}<p class="svc-note mb-1">{{ closed_text }}</p>{% endif %}
+        <p class="svc-note mb-0">You can book from {{ 'today' if rules.earliest_days == 0 else ('tomorrow' if rules.earliest_days == 1 else first_day) }} up to {{ (rules.ahead_days // 7) ~ ' weeks' if rules.ahead_days % 7 == 0 else rules.ahead_days ~ ' days' }} ahead.{% if rules.earliest_days %} For today, ask on WhatsApp.{% endif %}</p>
+    </div>
+</div>
+{%- endmacro %}

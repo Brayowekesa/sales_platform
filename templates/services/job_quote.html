@@ -1,0 +1,81 @@
+{% extends "layout.html" %}
+{% block title %}{{ title }} - {{ SITE_NAME }}{% endblock %}
+{% block meta_robots %}noindex{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ url_for('static', filename='css/services.css') }}">{% endblock %}
+{% block content %}
+{% set rows = lines if lines else [{'label': 'Labour', 'kind': 'labour', 'amount': ''}, {'label': '', 'kind': 'part', 'amount': ''}] %}
+<div class="svc-page">
+    <div class="rider-brand"><img src="{{ url_for('static', filename='images/logo_dark.png') }}" alt="{{ SITE_NAME }}"></div>
+    <section class="svc-card">
+        <span class="rider-kicker">Job {{ b.no }} · {{ b.service_name }}</span>
+        <h1 class="h3 font-weight-bold mb-0">Write the quote</h1>
+        <p class="text-muted mb-0">{{ b.contact_name }} · {{ b.item }} · "{{ b.problem }}"</p>
+    </section>
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    <form method="POST" action="{{ url_for('services.job_quote', token=token) }}" id="quote-form" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <section class="svc-card">
+            <label class="svc-label mt-0" for="found">What you found</label>
+            <input class="form-control" id="found" name="found" maxlength="300" value="{{ (form.found if form else b.quote_found) or '' }}" placeholder="e.g. Failed backlight strip">
+            <span class="svc-label">Lines</span>
+            <div id="quote-lines">
+                {% for l in rows %}
+                <div class="svc-qline">
+                    <input class="form-control" name="line_label" maxlength="80" value="{{ l.label }}" placeholder="{{ 'Part name' if l.kind == 'part' else 'Line' }}" aria-label="Line {{ loop.index }}">
+                    <select class="form-control" name="line_kind" aria-label="Line {{ loop.index }} is">
+                        <option value="labour" {{ 'selected' if l.kind == 'labour' }}>Work</option><option value="part" {{ 'selected' if l.kind == 'part' }}>Part</option></select>
+                    <input class="form-control" name="line_amount" inputmode="numeric" value="{{ (l.amount|int) if l.amount else '' }}" placeholder="KSh" aria-label="Line {{ loop.index }} amount">
+                </div>
+                {% endfor %}
+            </div>
+            <button type="button" class="btn btn-outline-secondary btn-block btn-sm" id="add-line">+ Add a line</button>
+            <div class="form-row mt-2">
+                <div class="col-6"><label class="svc-label" for="warranty_work">Warranty, work</label>
+                    <select class="form-control" id="warranty_work" name="warranty_work">{% for w in ['30 days', '60 days', '90 days', 'None'] %}<option {{ 'selected' if w == (b.quote_warranty_work or '30 days') }}>{{ w }}</option>{% endfor %}</select></div>
+                <div class="col-6"><label class="svc-label" for="warranty_part">Warranty, part</label>
+                    <select class="form-control" id="warranty_part" name="warranty_part">{% for w in ['3 months', '6 months', '12 months', '30 days', 'None'] %}<option {{ 'selected' if w == (b.quote_warranty_part or '3 months') }}>{{ w }}</option>{% endfor %}</select></div>
+            </div>
+            <span class="svc-label">Where will you fix it?</span>
+            <div class="svc-chips">
+                {% for k, label in [('here', 'Here, today'), ('part', 'Need a part'), ('workshop', 'Workshop')] %}
+                <label class="svc-chip"><input type="radio" name="where" value="{{ k }}" {{ 'checked' if k == (b.quote_where or 'here') }}><span>{{ label }}</span></label>
+                {% endfor %}
+            </div>
+            <div class="svc-sum">
+                {% if b.amount_paid %}<div class="text-success"><span>Call-out fee, already paid</span><span>− {{ b.amount_paid|money }}</span></div>{% endif %}
+                {% if b.travel_fee %}<div><span>Travel fee</span><span>{{ b.travel_fee|money }}</span></div>{% endif %}
+                <div class="is-total"><span>Customer pays after</span><span id="quote-due" data-paid="{{ b.amount_paid or 0 }}" data-travel="{{ b.travel_fee or 0 }}">KSh 0</span></div>
+            </div>
+            {% if rules.quote_limit %}<p class="svc-note">Over {{ rules.quote_limit|money }}? The shop checks it before it goes to the customer.</p>{% endif %}
+        </section>
+        <section class="svc-card">
+            <h2>Get the customer's answer</h2>
+            <button class="btn btn-primary btn-lg btn-block" name="answer" value="send">Send quote to the customer's phone</button>
+            <button class="btn btn-outline-success btn-block mt-2" name="answer" value="accepted">Customer accepted here, in person</button>
+            <button class="btn btn-outline-secondary btn-block mt-2" name="answer" value="declined">Customer declined</button>
+            <p class="svc-note">In person, the customer still gets the quote by SMS so there's a record. If they decline, you leave the item as it was and the call-out covers the check.</p>
+        </section>
+    </form>
+</div>
+<script>
+(function () {
+    var box = document.getElementById('quote-lines'), due = document.getElementById('quote-due');
+    function sum() {
+        var t = 0;
+        box.querySelectorAll('input[name=line_amount]').forEach(function (i) { t += Number(i.value.replace(/[^0-9.]/g, '')) || 0; });
+        t += Number(due.dataset.travel) - Number(due.dataset.paid);
+        due.textContent = 'KSh ' + Math.max(0, Math.round(t)).toLocaleString('en-US');
+    }
+    box.addEventListener('input', sum);
+    document.getElementById('add-line').addEventListener('click', function () {
+        var rows = box.querySelectorAll('.svc-qline');
+        if (rows.length >= 8) return;
+        var row = rows[rows.length - 1].cloneNode(true);
+        row.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+        box.appendChild(row);
+        row.querySelector('input').focus();
+    });
+    sum();
+})();
+</script>
+{% endblock %}

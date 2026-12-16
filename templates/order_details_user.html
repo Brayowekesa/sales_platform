@@ -255,6 +255,9 @@
                             <a href="{{ url_for('store.product_details', product_id=item.product_id) }}">{{ item.name }}</a>
                             {% if item.variant_label %}<span class="variant-tag">{{ item.variant_label }}</span>{% endif %}
                             <small class="text-muted">{{ item.quantity }} × {{ item.price|money }}</small>
+                            {% if service_links and service_links.get(item.product_id) %}
+                            <span class="order-item-services">{% for label, link in service_links[item.product_id] %}<a href="{{ link }}" class="btn btn-sm {{ 'btn-cart' if loop.first else 'btn-outline-secondary' }} mt-1 mr-1">{{ label }}</a>{% endfor %}</span>
+                            {% endif %}
                         </div>
                         <strong>{{ (item.price * item.quantity)|money }}</strong>
                     </li>

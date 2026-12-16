@@ -1,0 +1,185 @@
+{% extends "layout.html" %}
+{% from 'services/_ui.html' import calendar %}
+{% block meta_robots %}noindex{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ url_for('static', filename='css/services.css') }}">{% endblock %}
+{% block wa_text %}Hi {{ SITE_NAME }}, I'd like to book {{ service.name }}.{% endblock %}
+{% block content %}
+{% set repair = service.kind == 'repair' %}
+{% set word = 'call-out fee' if repair else 'deposit' %}
+<div class="svc-page">
+    <a class="svc-back" href="{{ url_for('services.services_page') }}"><i class="fas fa-chevron-left" aria-hidden="true"></i> Services</a>
+    <h1 class="svc-title">Book a service</h1>
+    {% if guest %}
+    <p class="svc-guest">Booking as a guest. <a href="{{ url_for('auth.login', next=request.full_path) }}">Log in</a> to use saved addresses and your wallet.</p>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('services.book', slug=service.slug) }}" enctype="multipart/form-data" id="svc-book" novalidate
+          data-mpesa="{{ 1 if mpesa_on else 0 }}" data-upfront="{{ upfront }}" data-repair="{{ 1 if repair else 0 }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="token" value="{{ token }}">
+        {% if values.order_id %}<input type="hidden" name="order_id" value="{{ values.order_id }}">{% endif %}
+
+        {# ---------- 1. What ---------- #}
+        <section class="svc-card svc-step">
+            <div class="svc-step-head"><span class="svc-step-no">1</span><h2>What</h2></div>
+            <div class="d-flex justify-content-between align-items-baseline">
+                <strong class="h5 mb-0">{{ service.name }}</strong>
+                <a href="{{ url_for('services.services_page') }}" class="small">Change</a>
+            </div>
+            {% if values.order_ref %}<p class="svc-note">From your order {{ values.order_ref }}{% if values.item %}: {{ values.item }}{% endif %}</p>{% endif %}
+            {% if repair %}
+                <label class="svc-label" for="item">What needs fixing?</label>
+                <input class="form-control" id="item" name="item" maxlength="120" required value="{{ values.item or '' }}" placeholder="e.g. Samsung 55&quot; TV, Ramtons cooker">
+                <label class="svc-label" for="problem">What's wrong?</label>
+                <textarea class="form-control" id="problem" name="problem" rows="3" maxlength="500" required placeholder="e.g. No picture, sound works. Started after a power cut.">{{ values.problem or '' }}</textarea>
+                <label class="svc-label" for="photos">Photos <span class="text-muted font-weight-normal">(optional, up to 4)</span></label>
+                <input type="file" class="form-control-file" id="photos" name="photos" accept="image/*" multiple>
+            {% else %}
+                {% if options %}
+                <span class="svc-label">{{ 'TV size' if 'tv' in service.name|lower else 'Size' }}</span>
+                <div class="svc-chips">
+                    {% for o in options %}
+                    <label class="svc-chip"><input type="radio" name="option" value="{{ o.label }}" data-price="{{ o.price }}" {{ 'checked' if o.label == option }} required>
+                        <span>{{ o.label }}<small>{{ o.price|money }}</small></span></label>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <input type="hidden" name="option" value="" data-price="{{ service.price }}">
+                <p class="mb-0 mt-2">{{ service.price|money }}</p>
+                {% endif %}
+                {% if addon %}
+                <span class="svc-label">{{ 'Wall bracket' if 'bracket' in addon.name|lower else 'Add-on' }}</span>
+                <label class="svc-choice"><input type="radio" name="addon" value="0" data-price="0" {{ 'checked' if values.addon != '1' }}><span><strong>{{ 'I have a bracket' if 'bracket' in addon.name|lower else 'No, thanks' }}</strong></span></label>
+                <label class="svc-choice"><input type="radio" name="addon" value="1" data-price="{{ addon.price }}" {{ 'checked' if values.addon == '1' }}><span><strong>Add {{ addon.name }} from the shop</strong><small>+ {{ addon.price|money }}</small></span></label>
+                {% endif %}
+            {% endif %}
+            <label class="svc-label" for="note">Anything the technician should know? <span class="text-muted font-weight-normal">(optional)</span></label>
+            <input class="form-control" id="note" name="note" maxlength="300" value="{{ values.note or '' }}" placeholder="{{ 'e.g. Wall is stone. Please call 30 minutes before.' if not repair else 'e.g. Gate code, best time to call' }}">
+        </section>
+
+        {# ---------- 2. Where (and who) ---------- #}
+        <section class="svc-card svc-step">
+            <div class="svc-step-head"><span class="svc-step-no">2</span><h2>{{ 'Your details and where' if guest else 'Where' }}</h2></div>
+            {% if saved %}
+            <label class="svc-label" for="saved">Saved address</label>
+            <select class="form-control" id="saved">
+                {% for a in saved %}<option value="{{ a.id }}" data-name="{{ a.contact_name }}" data-phone="{{ a.contact_phone }}" data-zone="{{ a.delivery_zone_id or '' }}"
+                    data-address="{{ a.address }}" data-landmark="{{ a.landmark or '' }}" data-location="{{ (a.lat ~ ',' ~ a.lng) if a.lat is not none else '' }}" {{ 'selected' if values.saved_id == a.id }}>{{ a.label }}: {{ a.address|truncate(40) }}</option>{% endfor %}
+                <option value="">A new address</option>
+            </select>
+            {% endif %}
+            <div class="form-row">
+                <div class="col-sm-6"><label class="svc-label" for="contact_name">Your name</label>
+                    <input class="form-control" id="contact_name" name="contact_name" maxlength="80" required autocomplete="name" value="{{ values.contact_name or '' }}"></div>
+                <div class="col-sm-6"><label class="svc-label" for="contact_phone">Phone number</label>
+                    <input class="form-control" id="contact_phone" name="contact_phone" inputmode="tel" maxlength="16" required autocomplete="tel" value="{{ values.contact_phone or '' }}" placeholder="0712 345 678"></div>
+            </div>
+            {% if guest %}<p class="svc-note">The technician calls this number. We text your booking link and job PIN here, so you can check it any time.</p>{% endif %}
+            <label class="svc-label" for="zone">Area</label>
+            <select class="form-control" id="zone" name="zone" required>
+                <option value="">Pick your area</option>
+                {% for z in zones %}<option value="{{ z.id }}" data-cover="{{ 1 if z.services_cover else 0 }}" data-fee="{{ z.travel_fee or 0 }}" data-name="{{ z.name }}" {{ 'selected' if values.zone_id == z.id }}>{{ z.name }}{% if not z.services_cover %} (not covered yet){% endif %}</option>{% endfor %}
+            </select>
+            <div id="zone-ok" class="svc-ok" hidden><i class="fas fa-check" aria-hidden="true"></i><span>Our technicians cover this area.</span> <span id="zone-fee-text"></span></div>
+            <div id="zone-no" class="svc-nocover" hidden>
+                <strong>We don't cover <span id="zone-no-name"></span> yet</strong>
+                {% if covered %}Our technicians cover {{ covered|join(', ') }}.{% endif %}
+                {% if SHOP.whatsapp_link %}<div class="mt-2"><a class="btn btn-outline-success btn-sm" href="{{ SHOP.whatsapp_link }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> Ask on WhatsApp</a></div>{% endif %}
+            </div>
+            <label class="svc-label" for="address">Address</label>
+            <input class="form-control" id="address" name="address" maxlength="300" required value="{{ values.address or '' }}" placeholder="Estate, road, building, house number">
+            <label class="svc-label" for="landmark">Landmark / directions</label>
+            <input class="form-control" id="landmark" name="landmark" maxlength="200" value="{{ values.landmark or '' }}" placeholder="e.g. Green gate opposite the petrol station">
+            <input type="hidden" id="location" name="location" value="{{ values.location or '' }}">
+            <div class="location-row mt-2">
+                <button type="button" class="btn btn-location btn-sm" id="use-location" data-set-label="Update location"><i class="fas fa-map-marker-alt mr-1" aria-hidden="true"></i> Use my current location</button>
+                <span id="location-status" class="small text-muted">{% if values.location %}<i class="fas fa-check-circle text-success" aria-hidden="true"></i> Location added{% else %}Optional, only if you're there now{% endif %}</span>
+            </div>
+        </section>
+
+        {# ---------- 3. When ---------- #}
+        <section class="svc-card svc-step" id="when-step">
+            <div class="svc-step-head"><span class="svc-step-no">3</span><h2>When</h2></div>
+            <p class="svc-note mt-0" id="when-off" hidden>Pick a day once your address is in our area.</p>
+            <div id="when-body">
+            {% if chips %}
+            <div class="svc-chips" id="day-chips">
+                {% for k in chips %}{% set a = avail[k] %}
+                <label class="svc-chip"><input type="radio" name="day" value="{{ k }}" {{ 'checked' if k == day }}><span><small>{{ a.weekday }}</small>{{ a.day }}</span></label>
+                {% endfor %}
+                <button type="button" class="svc-chip p-0 border-0 bg-transparent" data-cal-open><span><small>Pick</small>date</span></button>
+            </div>
+            <div id="slots" class="mt-3">
+                {% for s in avail[day].slots %}
+                <label class="svc-slot {{ 'is-full' if not s.left }}"><input type="radio" name="slot" value="{{ s.key }}" {{ 'disabled' if not s.left }} {{ 'checked' if s.key == values.slot and s.left }}>
+                    <span>{{ s.label }}</span><small>{{ (s.left ~ ' left') if s.left else 'Full' }}</small></label>
+                {% endfor %}
+            </div>
+            <p class="svc-note">The technician calls before coming. You can move the time for free until the evening before.</p>
+            {% else %}
+            <p class="mb-0">No free times in the next {{ rules.ahead_days }} days. Ask us on WhatsApp.</p>
+            {% endif %}
+            </div>
+        </section>
+
+        {# ---------- 4. Pay ---------- #}
+        <section class="svc-card svc-step">
+            <div class="svc-step-head"><span class="svc-step-no">4</span><h2>Pay</h2></div>
+            {% if mpesa_on and upfront > 0 %}
+                <label class="svc-choice"><input type="radio" name="pay" value="deposit" {{ 'checked' if values.pay not in ('all', 'wallet') }}>
+                    <span><strong>{{ 'Call-out fee now, the repair after' if repair else 'Deposit now, the rest after the job' }}</strong>
+                    <small>{{ upfront|money }} by M-Pesa holds your slot{% if repair %} and counts toward the repair. You get a quote before any work{% else %}. Pay the rest by M-Pesa or cash when the job is done{% endif %}.</small></span></label>
+                {% if not repair %}
+                <label class="svc-choice"><input type="radio" name="pay" value="all" {{ 'checked' if values.pay == 'all' }}>
+                    <span><strong>Pay it all now with M-Pesa</strong><small>One prompt for the full total</small></span></label>
+                {% endif %}
+                {% if not guest and wallet_balance >= upfront %}
+                <label class="svc-choice"><input type="radio" name="pay" value="wallet" {{ 'checked' if values.pay == 'wallet' }}>
+                    <span><strong>Use my shop wallet</strong><small>{{ wallet_balance|money }} available. It covers the {{ word }}{% if not repair %}, the rest after the job{% endif %}.</small></span></label>
+                {% endif %}
+                <div id="mpesa-box">
+                    <label class="svc-label" for="mpesa_phone">M-Pesa number for the prompt</label>
+                    <input class="form-control" id="mpesa_phone" name="mpesa_phone" inputmode="tel" maxlength="16" value="{{ values.mpesa_phone or values.contact_phone or '' }}" placeholder="0712 345 678">
+                </div>
+            {% else %}
+                <div class="svc-choice" style="cursor:default"><input type="radio" checked disabled aria-hidden="true">
+                    <span><strong>Pay after the job</strong><small>Cash or M-Pesa to the technician when the job is done</small></span></div>
+                <p class="svc-note">No {{ word }} needed. We'll call you to confirm before the day, and your booking shows as <strong>Waiting for the shop to confirm</strong> until then.</p>
+                <input type="hidden" name="pay" value="none">
+            {% endif %}
+
+            <div class="svc-sum" id="svc-sum">
+                {% if repair %}
+                <div><span>Call-out fee</span><span>{{ service.upfront|money }}</span></div>
+                <div><span>Travel fee</span><span id="sum-travel">KSh 0</span></div>
+                <div class="is-later"><span>The repair</span><span>Quote after the check</span></div>
+                {% if mpesa_on and upfront > 0 %}<div class="is-now"><span>To pay now</span><span>{{ upfront|money }}</span></div>{% endif %}
+                {% else %}
+                <div><span id="sum-option-label">{{ service.name }}</span><span id="sum-option">{{ 0|money }}</span></div>
+                <div id="sum-addon-row" hidden><span>Bracket</span><span id="sum-addon"></span></div>
+                <div><span>Travel fee</span><span id="sum-travel">KSh 0</span></div>
+                <div class="is-total"><span>{{ 'Total' if mpesa_on else 'Total, after the job' }}</span><span id="sum-total">{{ 0|money }}</span></div>
+                {% if mpesa_on and upfront > 0 %}
+                <div class="is-now"><span id="sum-now-label">Deposit to pay now</span><span id="sum-now">{{ upfront|money }}</span></div>
+                <div class="is-later"><span>After the job</span><span id="sum-later"></span></div>
+                {% endif %}
+                {% endif %}
+            </div>
+        </section>
+
+        <p class="svc-note svc-center">Move for free until {{ rules.cutoff_label }} the day before.{% if mpesa_on and upfront > 0 %} Cancel by then and the {{ word }} goes back to your {{ 'M-Pesa (we send it back)' if guest else 'shop wallet' }}.{% endif %}{% if SHOP.svc_guarantee_days != '0' %} {{ SHOP.svc_guarantee_days or 30 }}-day guarantee on the work.{% endif %}</p>
+
+        <div class="svc-sticky">
+            <button type="submit" class="btn btn-cart" id="svc-submit" data-word="{{ word }}">
+                {% if mpesa_on and upfront > 0 %}Pay {{ upfront|money }} {{ word }} and book{% else %}Request booking{% endif %}
+            </button>
+        </div>
+    </form>
+</div>
+{{ calendar(months, closed_text, first_day, rules) }}
+<script type="application/json" id="svc-avail">{{ avail|tojson }}</script>
+{% endblock %}
+{% block scripts_extra %}
+<script src="{{ url_for('static', filename='js/location_pin.js') }}"></script>
+<script src="{{ url_for('static', filename='js/services.js') }}"></script>
+{% endblock %}
