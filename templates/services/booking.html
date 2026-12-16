@@ -106,6 +106,43 @@
     </section>
     {% endif %}
 
+    {# ---------- After the job: rating and guarantee ---------- #}
+    {% if b.status == 'done' %}
+    <section class="svc-card">
+        {% if b.rating %}
+        <p class="mb-0"><span class="svc-stars" aria-label="{{ b.rating }} of 5 stars">{{ '★' * b.rating }}{{ '☆' * (5 - b.rating) }}</span> Thanks for rating the job.</p>
+        {% else %}
+        <h2>How did {{ tech_first or 'the technician' }} do?</h2>
+        <form method="POST" action="{{ url_for('services.rate', booking_id=b.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="svc-rate" role="radiogroup" aria-label="Stars">
+                {% for n in range(5, 0, -1) %}<input type="radio" id="star{{ n }}" name="stars" value="{{ n }}" required><label for="star{{ n }}" title="{{ n }} star{{ 's' if n > 1 }}">★</label>{% endfor %}
+            </div>
+            <input class="form-control mb-2" name="note" maxlength="300" placeholder="Anything to add? (optional)" aria-label="Anything to add">
+            <button class="btn btn-primary btn-sm">Send rating</button>
+        </form>
+        {% endif %}
+    </section>
+    {% if b.problem_status in ('open', 'revisit') %}
+    <section class="svc-card is-warn"><p class="mb-0"><strong>Problem reported.</strong> {{ "We'll call you to book a free visit." if b.problem_status == 'open' else 'A free visit is booked: you got the details by SMS.' }}</p></section>
+    {% elif can_report %}
+    <section class="svc-card">
+        <details>
+            <summary class="font-weight-bold">Something not right? Report a problem</summary>
+            <p class="small text-muted mt-2">Your work has a guarantee until {{ guarantee_until.strftime('%a %d %b') }}. Tell us what's wrong and we'll come back for free.</p>
+            <form method="POST" action="{{ url_for('services.report_problem', booking_id=b.id) }}" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label class="svc-label" for="what">What's wrong?</label>
+                <textarea class="form-control mb-2" id="what" name="what" rows="3" maxlength="500" required placeholder="e.g. The TV is tilting forward"></textarea>
+                <label class="svc-label" for="problem-photos">Photos <span class="text-muted font-weight-normal">(optional, up to 4)</span></label>
+                <input type="file" class="form-control-file mb-2" id="problem-photos" name="photos" accept="image/*" multiple>
+                <button class="btn btn-primary btn-sm">Send</button>
+            </form>
+        </details>
+    </section>
+    {% endif %}
+    {% endif %}
+
     {# ---------- Progress ---------- #}
     <section class="svc-card">
         <h2>{{ 'What happens next' if new else 'Progress' }}</h2>

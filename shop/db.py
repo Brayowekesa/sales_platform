@@ -1073,6 +1073,16 @@ def _migration_36_order_services(conn):
     conn.execute('CREATE INDEX IF NOT EXISTS idx_order_services_booking ON order_services(booking_id)')
 
 
+def _migration_37_guarantee_ratings(conn):
+    """After the job: the customer's 1 to 5 star rating, and problems reported under the guarantee (a free
+    revisit is a new booking pointing back with revisit_of)."""
+    t = _TYPES[conn.dialect]
+    for column, kind in (('rating', 'INTEGER'), ('rating_note', 'TEXT'), ('rated_at', t['TS']), ('problem_status', 'TEXT'),
+                         ('problem_note', 'TEXT'), ('problem_at', t['TS']), ('revisit_of', 'INTEGER REFERENCES service_bookings(id)')):
+        conn.execute(f'ALTER TABLE service_bookings ADD COLUMN {column} {kind}')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_bookings_revisit_of ON service_bookings(revisit_of)')
+
+
 ORDER_REF_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'    # no 0/O or 1/I, easy to read out on the phone
 
 
@@ -1122,6 +1132,7 @@ MIGRATIONS = [
     (34, 'time of the last M-Pesa prompt (one prompt for two quick Pay again taps)', _migration_34_prompt_sent_at),
     (35, 'services: technicians, bookings, repair quotes', _migration_35_services),
     (36, 'services bought with an order (Mount it for me)', _migration_36_order_services),
+    (37, 'service ratings and guarantee problem reports', _migration_37_guarantee_ratings),
 ]
 
 

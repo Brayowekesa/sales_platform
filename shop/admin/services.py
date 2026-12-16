@@ -120,6 +120,9 @@ def admin_booking(booking_id):
         t['jobs_that_day'] = day_jobs.get(t['id'], 0)
     techs.sort(key=lambda t: (not t['fits'], t['off_day'] == b['day'], t['jobs_that_day'], t['name']))
     job_link = SV.job_url(b) if b['technician_id'] else None
+    with get_db_connection() as conn:
+        revisit = conn.execute('SELECT id FROM service_bookings WHERE revisit_of = ? ORDER BY id DESC LIMIT 1', (b['id'],)).fetchone()
+        revisit_of = b['revisit_of']
     from urllib.parse import quote
     tech_wa = (f"https://wa.me/{SV.whatsapp_number(b['technician_phone'])}?text=" +
                quote(f"Job {b['no']}: {b['service_name']}, {SV.when_label(b, False)}. {job_link}")) if job_link else None
@@ -130,6 +133,7 @@ def admin_booking(booking_id):
                            tech_wa=tech_wa, mpesa_on=mpesa_enabled(), money_label=SV.payment_label(b),
                            wa=SV.whatsapp_number(b['contact_phone']), can_finish=A.can_finish(b), today=SV.today().isoformat(),
                            day_text=SV.day_label(b['day'], long=True), slot_text=SV.slot_label(b['slot']),
+                           revisit=revisit, revisit_of=revisit_of, guarantee_until=SV.guarantee_until(b, r),
                            slot_choices=[(s, SV.slot_label(s)) for s in r['slots']],
                            title=f"{b['no']} · {b['service_name']}")
 
@@ -218,6 +222,15 @@ def admin_booking_action(booking_id):
             elif action == 'note':
                 A.note(conn, b, request.form.get('note'), staff)
                 done = 'Note added.'
+            elif action == 'revisit':
+                new_id = A.book_revisit(conn, b, (request.form.get('day') or '')[:10], (request.form.get('slot') or '')[:5], staff)
+                back = redirect(url_for('admin.admin_booking', booking_id=new_id))
+                after = lambda nb: SV.tell_customer(nb, f"Free visit for {nb['no']} booked: {SV.when_label(SV.load_by_id(new_id), False)}. "  # noqa: E731
+                                                        f"We'll confirm your technician. {SV.customer_url(new_id)}")
+                done = 'Free revisit booked. Confirm and assign it like any booking.'
+            elif action == 'close_problem':
+                A.close_problem(conn, b, request.form.get('note'), staff)
+                done = 'Problem closed.'
             else:
                 abort(400)
             conn.commit()
@@ -467,7 +480,10 @@ def admin_technicians():
     names = {s['id']: s['name'] for s in services}
     zone_names = {z['id']: z['name'] for z in zones}
     today = SV.today().isoformat()
+    with get_db_connection() as conn:
+        ratings = SV.technician_ratings(conn)
     for t in techs:
+        t['rating'] = ratings.get(t['id'])
         t['can_do'] = ', '.join(names[i] for i in t['service_list'] if i in names) or 'Nothing yet'
         t['areas'] = ', '.join(zone_names[i] for i in t['zone_list'] if i in zone_names) or 'All areas'
         t['today_n'] = sum(r['n'] for r in counts if r['technician_id'] == t['id'] and r['day'] == today)

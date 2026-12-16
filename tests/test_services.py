@@ -9,6 +9,7 @@ import pytest
 from shop import booking_payments as BP, services as SV
 from shop.db import get_db_connection
 from shop.extensions import mail
+from tests.conftest import fake_png
 
 
 @pytest.fixture
@@ -694,3 +695,68 @@ def test_guest_can_buy_installation_too(app, db, shop):
     c.post('/cart/add/1', data={'quantity': 1, 'service_offered': '1', 'add_service': '1'})
     c.post('/checkout', data={**_delivery_details(shop), 'contact_phone': '0722333444', 'payment_method': 'Cash on Delivery'})
     assert db().execute('SELECT service_fee FROM orders ORDER BY id DESC LIMIT 1').fetchone()[0] == 3200
+
+
+# ------------------------------------------------------------------ after the job: ratings and the guarantee
+def _done_job(app, db, shop, stk, login, client=None):
+    customer, b_id = _requested(app, db, shop, stk, client=client)
+    admin = login('admin', 'adminpass')
+    admin.post(f'/admin/bookings/{b_id}/action', data={'action': 'assign', 'technician_id': '1'})
+    path = _job_path(admin, b_id)
+    tech = app.test_client()
+    tech.post(path, data={'action': 'arrived'})
+    tech.post(path, data={'action': 'finish', 'pin': booking(db, b_id)['job_pin'], 'paid_by': 'cash'})
+    assert booking(db, b_id)['status'] == 'done'
+    return customer, admin, b_id
+
+
+def test_customer_rates_the_job_once_and_staff_see_it_per_technician(app, db, shop, stk, login):
+    customer, admin, b_id = _done_job(app, db, shop, stk, login)
+    assert 'How did Brian do?' in customer.get(f'/bookings/{b_id}').data.decode()
+    customer.post(f'/bookings/{b_id}/rate', data={'stars': '4', 'note': 'Neat work'})
+    customer.post(f'/bookings/{b_id}/rate', data={'stars': '1'})                              # only once
+    b = booking(db, b_id)
+    assert b['rating'] == 4 and b['rating_note'] == 'Neat work'
+    assert 'Thanks for rating the job' in customer.get(f'/bookings/{b_id}').data.decode()
+    assert '★ 4.0' in admin.get('/admin/technicians').data.decode()
+    assert '★★★★☆' in admin.get(f'/admin/bookings/{b_id}').data.decode()
+
+
+def test_problem_under_the_guarantee_gets_a_free_revisit(app, db, shop, stk, login):
+    customer, admin, b_id = _done_job(app, db, shop, stk, login)
+    page = customer.get(f'/bookings/{b_id}').data.decode()
+    assert 'Report a problem' in page and 'guarantee until' in page
+    customer.post(f'/bookings/{b_id}/problem', data={'what': 'The TV is tilting forward', 'photos': (fake_png(), 'p.png')},
+                  content_type='multipart/form-data')
+    b = booking(db, b_id)
+    assert b['problem_status'] == 'open' and b['problem_note'] == 'The TV is tilting forward'
+    assert db().execute("SELECT COUNT(*) FROM booking_photos WHERE booking_id = ? AND who = 'problem'", (b_id,)).fetchone()[0] == 1
+    assert b'Problem reported' in admin.get('/admin/bookings').data                          # under Needs you
+    assert 'Problem reported.' in customer.get(f'/bookings/{b_id}').data.decode()
+    day = free_day(app, skip=1)
+    admin.post(f'/admin/bookings/{b_id}/action', data={'action': 'revisit', 'day': day, 'slot': '8-12'})
+    new_id = last_booking(db)
+    new = booking(db, new_id)
+    with app.app_context():
+        assert SV.total_price(SV.load_by_id(new_id)) == 0
+    assert new['revisit_of'] == b_id and new['status'] == 'requested'
+    assert booking(db, b_id)['problem_status'] == 'revisit'
+    assert 'Problem reported' not in admin.get('/admin/bookings').data.decode()
+
+
+def test_problem_closed_without_a_visit_and_guarantee_ends(app, db, shop, stk, login, monkeypatch):
+    customer, admin, b_id = _done_job(app, db, shop, stk, login)
+    customer.post(f'/bookings/{b_id}/problem', data={'what': 'Remote not pairing'})
+    admin.post(f'/admin/bookings/{b_id}/action', data={'action': 'close_problem', 'note': 'Explained on the phone'})
+    assert booking(db, b_id)['problem_status'] == 'closed'
+    _at(monkeypatch, datetime.now() + timedelta(days=31))                                      # 30-day guarantee
+    assert 'Report a problem' not in customer.get(f'/bookings/{b_id}').data.decode()
+    customer.post(f'/bookings/{b_id}/problem', data={'what': 'Still not pairing'})
+    assert booking(db, b_id)['problem_status'] == 'closed'
+
+
+def test_done_sms_asks_for_a_rating(app, db, shop, stk, login):
+    jane = login('jane', 'janepass')
+    with mail.record_messages() as outbox:
+        _done_job(app, db, shop, stk, login, client=jane)
+    assert any('Rate the job or report a problem' in m.body for m in outbox)
