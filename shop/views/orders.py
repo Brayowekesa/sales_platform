@@ -796,14 +796,15 @@ def gift_tracking(token):
 
 
 # --- Paying again after a failed or unanswered M-Pesa prompt (same prices, code, credit and wallet) ---
-RESEND_AFTER_SECONDS = 60
+RESEND_AFTER_SECONDS = checkout_service.RESEND_AFTER_SECONDS
+JUST_SENT = 'A prompt was just sent - check your phone, or wait a minute to send another.'
 
 
 def resend_wait_seconds(order_id):
     """Seconds until another prompt may be sent for this order (0 = now)."""
     from datetime import datetime, timezone
     with get_db_connection() as conn:
-        last = conn.execute('SELECT MAX(created_at) FROM payments WHERE order_id = ?', (order_id,)).fetchone()[0]
+        last = conn.execute('SELECT prompt_sent_at FROM orders WHERE id = ?', (order_id,)).fetchone()[0]
     if not last:
         return 0
     if isinstance(last, str):
@@ -833,20 +834,21 @@ def pay_again(order_id):
     if not re.match(r'^(?:\+?254|0)[17]\d{8}$', phone):
         flash('Enter a Safaricom number like 0712345678 to send the payment prompt to.', 'danger')
         return back
-    if order['status'] == 'Pending Payment' and resend_wait_seconds(order_id):
-        flash('A prompt was just sent - check your phone, or wait a minute to send another.', 'info')
-        return back
     if rate_limited('stk_push', to_international(phone), STK_PROMPTS_PER_PHONE_PER_10_MIN, 10):
         flash('Several M-Pesa prompts were sent to that number in the last few minutes. Please wait a little.', 'warning')
         return back
-    record_rate_event('stk_push', to_international(phone))
     try:
         with get_db_connection() as conn:
+            # Claimed first, in the same transaction: of two quick taps only one goes on to send a prompt
+            if not checkout_service.claim_prompt(conn, order_id):
+                flash(JUST_SENT, 'info')
+                return back
             checkout_service.reopen_for_payment(conn, order_id, checkout_service.MPESA)
             conn.commit()
     except CheckoutError as e:
         flash(str(e), 'warning')
         return back
+    record_rate_event('stk_push', to_international(phone))
     ok, reason = checkout_service.start_mpesa(order_id, phone, lipa_na_mpesa_stk_push)
     log_activity('M-Pesa prompt sent again' if ok else 'M-Pesa prompt failed', user_id=g.order_owner,
                  details=f'Order ID: {order_id}' + ('' if ok else f', {reason}'))

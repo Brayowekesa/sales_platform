@@ -885,6 +885,14 @@ def _migration_32_lookup_indexes(conn):
         conn.execute(f'CREATE INDEX IF NOT EXISTS {name} ON {table}({columns})')
 
 
+def _migration_34_prompt_sent_at(conn):
+    """When the last M-Pesa prompt for an order went out, so two quick "Pay again" taps send only one."""
+    t = _TYPES[conn.dialect]
+    conn.execute(f"ALTER TABLE orders ADD COLUMN prompt_sent_at {t['TS']}")
+    conn.execute("""UPDATE orders SET prompt_sent_at = (SELECT MAX(p.created_at) FROM payments p WHERE p.order_id = orders.id)
+                    WHERE status = 'Pending Payment'""")
+
+
 def _migration_35_services(conn):
     """Services (TV mounting, setup, repairs): the catalogue, technicians, bookings with their history,
     repair quotes, job photos and M-Pesa prompts; delivery zones say which areas technicians cover.
@@ -1089,7 +1097,7 @@ MIGRATIONS = [
     (31, 'verified phone numbers', _migration_31_verified_phones),
     (32, 'indexes for product pages, order pages and reports', _migration_32_lookup_indexes),
     (33, 'guest checkout (order with a name and phone, no account)', _migration_33_guest_checkout),
-    # 34 is the pay-again prompt time (PR #59)
+    (34, 'time of the last M-Pesa prompt (one prompt for two quick Pay again taps)', _migration_34_prompt_sent_at),
     (35, 'services: technicians, bookings, repair quotes', _migration_35_services),
 ]
 
