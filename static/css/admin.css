@@ -154,7 +154,8 @@ a.mini-stat:hover{color:var(--ink);text-decoration:none;border-color:#b9dcf5}
 /* ===== Design pass 2: every admin page in the dashboard's look ===== */
 /* Topbar: page name, live site, account menu */
 .admin-topbar{gap:.75rem}
-.admin-topbar .page-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-topbar .page-title{min-width:0;overflow:hidden;white-space:nowrap}
+.admin-topbar .page-title-text{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .topbar-live{margin-left:auto;white-space:nowrap}
 .admin-user{margin-left:0}
 .admin-user-btn{display:flex;align-items:center;gap:.55rem;border:0;background:none;padding:.2rem .3rem;border-radius:10px;color:var(--ink);text-align:left}
@@ -243,6 +244,9 @@ tr.is-clickable{cursor:pointer}
 .admin-main .form-label,.admin-main label.form-control-label{font-weight:600;font-size:.9rem;margin-bottom:.3rem}
 .admin-main .form-text{font-size:.8rem}
 @media(max-width:1199.98px){.form-layout{grid-template-columns:1fr}.form-side{position:static}}
+/* Product form: Save sits in the side column on wide screens, and in a bar fixed to the bottom of the screen when the form is one column */
+.product-save-bar{display:none}
+@media(max-width:1199.98px){.product-save-bar{display:flex}.product-side-actions{display:none}}
 /* File inputs as a dashed drop zone */
 .file-drop{position:relative;display:flex;align-items:center;gap:.8rem;border:2px dashed #c5d3e2;border-radius:12px;padding:.9rem 1rem;background:#f8fbfe;cursor:pointer;transition:border-color .15s,background .15s}
 .file-drop:hover,.file-drop:focus-within{border-color:var(--sky);background:var(--brand-soft)}
@@ -409,7 +413,7 @@ tr.is-clickable{cursor:pointer}
 .funnel-num small{font-weight:500;color:#5b6b82;margin-left:.25rem}
 
 /* ---------- new-order alerts: bell, Orders badge, pop-up ---------- */
-.topbar-bell{margin-left:auto;width:34px;padding-left:0;padding-right:0}
+.topbar-bell{margin-left:auto;display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap;min-width:34px;padding:.25rem .6rem;justify-content:center}
 .topbar-bell.is-on{color:var(--orange,#f07c1b);border-color:currentColor}
 .topbar-bell + .topbar-live{margin-left:.4rem}
 .nav-badge{display:inline-block;min-width:1.35rem;margin-left:auto;padding:.05rem .4rem;border-radius:999px;background:#f07c1b;color:#fff;font-size:.72rem;font-weight:700;line-height:1.3;text-align:center}

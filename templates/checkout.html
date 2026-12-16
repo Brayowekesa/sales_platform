@@ -17,11 +17,12 @@
             {# ---------- Order summary (right on desktop, top on phones) ---------- #}
             <div class="col-lg-4 order-lg-last mb-4">
                 <div class="checkout-summary">
-                    {# Phones: the summary starts folded to one line so step 1 is on the first screen #}
+                    {# Phones: only the list of items folds away; the money lines below always show, so a total
+                       that changes (delivery, a code, credit, the wallet) shows why it changed #}
                     <details class="summary-fold" id="summary-fold">
                         <summary class="summary-fold-head">
                             <span class="checkout-step-title mb-0">Order summary <span class="badge summary-count">{{ cart_items|sum(attribute='quantity') }}</span></span>
-                            <span class="summary-fold-total"><span class="js-total">{{ total_amount|money }}</span> <i class="fas fa-chevron-down" aria-hidden="true"></i></span>
+                            <span class="summary-fold-total"><span class="summary-fold-show">Show items</span><span class="summary-fold-hide">Hide items</span> <i class="fas fa-chevron-down" aria-hidden="true"></i></span>
                         </summary>
                     <ul class="summary-items">
                         {% for item in cart_items %}
@@ -32,6 +33,7 @@
                         </li>
                         {% endfor %}
                     </ul>
+                    </details>
                     <dl class="summary-totals" data-subtotal="{{ subtotal }}" data-currency="{{ CURRENCY_SYMBOL }}"
                         data-items-off="{{ items_off }}" data-free-delivery="{{ 1 if free_delivery else 0 }}" data-credit="{{ credit_possible }}" data-wallet="{{ wallet_available }}">
                         <div><dt>Subtotal</dt><dd>{{ subtotal|money }}</dd></div>
@@ -41,7 +43,6 @@
                         {% if wallet_available > 0 %}<div class="summary-discount" id="wallet-row"{% if not use_wallet %} hidden{% endif %}><dt>From your wallet</dt><dd id="summary-wallet">- {{ wallet_used|money }}</dd></div>{% endif %}
                         <div class="summary-total"><dt>{{ 'To pay' if wallet_available > 0 else 'Total' }}</dt><dd id="summary-total">{{ total_amount|money }}</dd></div>
                     </dl>
-                    </details>
                     {% if phone_gift %}
                     <div class="credit-box"><p class="mb-0 small"><i class="fas fa-gift mr-1" aria-hidden="true"></i> Your friend sent you {{ phone_gift|money }} credit. <a href="{{ url_for('account.phone', next=url_for('orders.checkout')) }}">Confirm your phone number</a> to use it on this order.</p></div>
                     {% endif %}
@@ -72,12 +73,13 @@
                         <div class="promo-applied">
                             <span><i class="fas fa-tag mr-1" aria-hidden="true"></i> <strong>{{ promo.code }}</strong> · {{ promo_text }}</span>
                             <input type="hidden" name="promo_code" value="{{ promo.code }}">
+                            <input type="hidden" name="promo_shown" value="{{ promo.code }}">{# its discount is in the total shown #}
                             <button type="submit" name="remove_promo" value="1" class="btn btn-link btn-sm p-0" formnovalidate>Remove</button>
                         </div>
                         {% else %}
                         <label for="promo_code" class="promo-label">Have a promo code?</label>
                         <div class="input-group">
-                            {{ form.promo_code(class="form-control" + (" is-invalid" if promo_error or form.promo_code.errors else ""), placeholder="e.g. KARIBU10", autocomplete="off", autocapitalize="characters", spellcheck="false") }}
+                            {{ form.promo_code(class="form-control" + (" is-invalid" if promo_error or form.promo_code.errors else ""), placeholder="Your code", autocomplete="off", autocapitalize="characters", spellcheck="false") }}
                             <div class="input-group-append"><button type="submit" name="apply_promo" value="1" class="btn btn-outline-primary" formnovalidate>Apply</button></div>
                         </div>
                         {% if form.promo_code.errors %}{{ field_errors(form.promo_code) }}{% elif promo_error %}<div class="invalid-feedback d-block">{{ promo_error }}</div>{% endif %}
@@ -91,6 +93,10 @@
             </div>
 
             <div class="col-lg-8">
+                {% if guest %}
+                <p class="guest-checkout-note" id="guest-note"><i class="fas fa-user mr-1" aria-hidden="true"></i> You're checking out as a guest: no account or password needed.
+                    Have an account? <a href="{{ url_for('auth.login', next=url_for('orders.checkout')) }}">Log in</a> to use your saved addresses, credit and wallet.</p>
+                {% endif %}
                 {# ---------- Saved addresses: one tap fills the details below ---------- #}
                 {% if saved_addresses %}
                 <section class="checkout-step saved-addresses" id="saved-addresses">
@@ -138,7 +144,7 @@
                         <div class="form-group col-md-6">
                             {{ form.contact_phone.label(class="form-label") }}
                             {{ form.contact_phone(class="form-control" + (" is-invalid" if form.contact_phone.errors else ""), autocomplete="tel", inputmode="tel", placeholder="07XX XXX XXX") }}
-                            <small class="form-text text-muted"><span class="gift-hide">The rider or our team will call this number.</span><span class="gift-only" hidden>We'll text you updates and the order details.</span></small>
+                            <small class="form-text text-muted"><span class="gift-hide">The rider or our team will call this number.</span><span class="gift-only" hidden>We'll text you updates and the order details.</span>{% if guest %} {% if sms_on %}We text your order link here, so you can check it any time.{% else %}With this number and your order number you can find your order any time.{% endif %}{% endif %}</small>
                             {{ field_errors(form.contact_phone) }}
                         </div>
                     </div>
@@ -188,7 +194,8 @@
                                 <strong>{{ z.name }}</strong>
                                 <small>{% if z.eta %}{{ z.eta }}{% endif %}{% if z.details %} · {{ z.details }}{% endif %}</small>
                                 {% if z.kind == 'pickup' and SHOP.address %}<small><i class="fas fa-map-marker-alt" aria-hidden="true"></i> {{ SHOP.address }}{% if SHOP.hours %} · {{ SHOP.hours }}{% endif %}</small>{% endif %}
-                                {% if z.free_over and fee > 0 %}<small class="option-hint">Free when your items come to {{ z.free_over|money }}{% if items_off %} after your discount{% endif %}</small>{% endif %}
+                                {% if z.free_over and fee > 0 %}<small class="option-hint">Free when your items come to {{ z.free_over|money }}{% if items_off %} after your discount{% endif %}: add {{ (z.free_over - subtotal + (items_off or 0))|money }} more</small>
+                                {% elif z.free_over and z.fee and fee == 0 %}<small class="option-hint is-free">Free because your items come to over {{ z.free_over|money }}</small>{% endif %}
                             </span>
                             <span class="option-price">{{ 'Free' if fee == 0 else fee|money }}</span>
                         </label>
@@ -204,10 +211,11 @@
                         {{ form.landmark(class="form-control", id="landmark", placeholder="e.g. Green gate opposite Total petrol station, 2nd floor") }}
                         {{ form.location(type="hidden", id="location") }}
                         <div class="location-row">
-                            <button type="button" class="btn btn-location btn-sm" id="use-location"><i class="fas fa-map-marker-alt mr-1"></i> Use my current location</button>
+                            <button type="button" class="btn btn-location btn-sm" id="use-location" data-set-label="Update location"><i class="fas fa-map-marker-alt mr-1"></i> Use my current location</button>
                             <span id="location-status" class="small text-muted">{% if form.location.data %}<i class="fas fa-check-circle text-success"></i> Location added{% else %}Optional - only if you're at the delivery place now{% endif %}</span>
                         </div>
-                        {# Save it for next time (saved after the order is placed) #}
+                        {# Save it for next time (saved after the order is placed; accounts only) #}
+                        {% if not guest %}
                         <div class="save-address-box" id="save-address-box">
                             <div class="custom-control custom-checkbox">
                                 {{ form.save_address(class="custom-control-input", id="save_address") }}
@@ -224,6 +232,7 @@
                             {% if not can_save_more %}<small class="form-text text-muted">You have 10 saved addresses - saving under a new name needs one deleted first (an existing name is updated).</small>{% endif %}
                             {{ field_errors(form.save_label) }}
                         </div>
+                        {% endif %}
                     </div>
                 </section>
 
@@ -382,22 +391,6 @@
     input.addEventListener('input', function () { if (input.value.trim()) box.checked = true; });
 })();
 
-// "Use my current location": stores the phone's GPS position so the rider can open it in Google Maps
-(function () {
-    var btn = document.getElementById('use-location'), status = document.getElementById('location-status');
-    if (!btn) return;
-    if (!navigator.geolocation) { btn.style.display = 'none'; return; }
-    btn.addEventListener('click', function () {
-        status.textContent = 'Finding your location...';
-        navigator.geolocation.getCurrentPosition(function (pos) {
-            document.getElementById('location').value = pos.coords.latitude.toFixed(6) + ',' + pos.coords.longitude.toFixed(6);
-            var acc = Math.round(pos.coords.accuracy);
-            status.innerHTML = '<i class="fas fa-check-circle text-success"></i> Location added' + (acc >= 5 ? ' (accurate to about ' + acc + ' m)' : '');
-            btn.classList.add('is-set'); btn.innerHTML = '<i class="fas fa-redo-alt mr-1"></i> Update location'; btn.blur();
-        }, function () {
-            status.textContent = "Couldn't get your location - the address and landmark are enough.";
-        }, {enableHighAccuracy: true, timeout: 15000});
-    });
-})();
 </script>
+<script src="{{ url_for('static', filename='js/location_pin.js') }}" defer></script>
 {% endblock %}

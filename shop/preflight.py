@@ -108,6 +108,14 @@ def run_checks():
                               'Until then set MPESA_ENABLED=0.'))
         else:
             out.append(_check('ok', 'M-Pesa online payment is on (live)'))
+        # Safaricom reports payments to MPESA_CALLBACK_URL: on another address (a test tunnel, an old domain)
+        # customers pay but their orders stay "waiting for payment"
+        from urllib.parse import urlsplit
+        callback = urlsplit((c.get('MPESA_CALLBACK_URL') or '').strip())
+        if url.startswith('https://') and (callback.netloc.lower() != urlsplit(url).netloc.lower()
+                                           or callback.path.rstrip('/') != '/mpesa_callback'):
+            out.append(_check('fail', 'MPESA_CALLBACK_URL is not this shop\'s payment address',
+                              f'Set MPESA_CALLBACK_URL={url}/mpesa_callback, then restart (docker compose up -d).'))
     else:
         out.append(_check('warn', 'M-Pesa online payment is off',
                           'Customers can only pay on delivery or pickup. Fine until your till is ready.'))
@@ -122,11 +130,7 @@ def run_checks():
                           'Admin > Shop settings. Customers need a way to reach you before paying.'))
     else:
         out.append(_check('ok', 'Shop contact details are filled in'))
-    if not (shop.get('alert_phones') or shop.get('alert_email')):
-        out.append(_check('warn', 'Nobody gets new-order and problem alerts',
-                          'Admin > Shop settings > Order alerts: add staff phones or an email.'))
-    else:
-        out.append(_check('ok', 'Staff get order and problem alerts'))
+    out.append(_alerts_check(shop))
     if not zones:
         out.append(_check('fail', 'No delivery areas switched on', 'Admin > Delivery.'))
     else:
@@ -154,3 +158,29 @@ def summary(checks):
     fails = sum(1 for x in checks if x['level'] == 'fail')
     warns = sum(1 for x in checks if x['level'] == 'warn')
     return fails, warns
+
+
+def _alerts_check(shop):
+    """Green only when an alert can really reach someone: a saved phone needs SMS or WhatsApp to be
+    connected on the server, and a saved email needs the shop's email sending to work."""
+    from shop import alerts
+    ch = alerts.channels(shop)
+    working = [label for key, label in (('sms', 'SMS'), ('whatsapp', 'WhatsApp'), ('email', 'email')) if ch[key]]
+    if working:
+        return _check('ok', 'Staff get order and problem alerts by ' + ' and '.join(working))
+    has_phones, has_email = bool(alerts.phones(shop)), bool(shop.get('alert_email'))
+    if not (has_phones or has_email):
+        return _check('warn', 'Nobody gets new-order and problem alerts',
+                      'Admin > Shop settings > Order alerts: add staff phones or an email.')
+    why = []
+    if has_phones:
+        why.append("staff phones are saved, but SMS and WhatsApp aren't connected, so the phones get nothing")
+    if has_email:
+        why.append("the alert email is saved, but the shop can't send email yet")
+    return _check('warn', 'Order alerts are set up but none can be sent yet',
+                  _sentence('; '.join(why)) + '. Your developer connects SMS (Africa\'s Talking), WhatsApp '
+                  'or the shop email on the server' + ('' if has_email else '; or add an alert email in Shop settings once email works') + '.')
+
+
+def _sentence(text):
+    return text[:1].upper() + text[1:]

@@ -70,7 +70,7 @@
 
                 <hr>
                 <div class="form-actions">
-                    {{ form.submit(class="btn btn-primary", value=('Add member' if action == 'Add' else 'Save changes')) }}
+                    {{ form.submit(class=("btn btn-cart" if action == 'Add' else "btn btn-primary"), value=('Add member' if action == 'Add' else 'Save changes')) }}
                     <a href="{{ url_for('admin.admin_members') }}" class="btn btn-link">Cancel</a>
                 </div>
             </form>

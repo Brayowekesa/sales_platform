@@ -27,7 +27,11 @@
                         {% if order.is_gift %}<span class="order-row-gift"><i class="fas fa-gift" aria-hidden="true"></i> Gift to {{ order.contact_name }}</span>{% endif %}
                     </span>
                     <span class="order-row-side">
+                        {% if order.wallet_used and not order.total_amount %}
+                        <span class="order-row-total">{{ order.wallet_used|money }}<small class="order-row-paid">Paid by wallet</small></span>
+                        {% else %}
                         <span class="order-row-total">{{ order.total_amount|money }}</span>
+                        {% endif %}
                         {{ status_badge(order.status, 'customer', order.delivery_method == 'pickup') }}
                     </span>
                     <i class="fas fa-chevron-right order-row-go" aria-hidden="true"></i>

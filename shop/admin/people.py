@@ -19,12 +19,13 @@ def admin_members():
     per_page = 10
 
     with get_db_connection() as conn:
-        total_members_data = conn.execute('SELECT COUNT(id) FROM users').fetchone()
+        total_members_data = conn.execute('SELECT COUNT(id) FROM users WHERE COALESCE(is_guest, 0) = 0').fetchone()   # guest-checkout rows aren't members
         total_members_count = total_members_data[0] if total_members_data else 0
 
         offset = (page - 1) * per_page
         raw_members = conn.execute(
-            'SELECT id, username, email, is_admin, role, confirmed, created_at FROM users ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
+            'SELECT id, username, email, is_admin, role, confirmed, created_at FROM users WHERE COALESCE(is_guest, 0) = 0 '
+            'ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
             (per_page, offset)
         ).fetchall()
 

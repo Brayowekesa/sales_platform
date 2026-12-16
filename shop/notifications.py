@@ -145,7 +145,8 @@ def notify_order_event(order_id, event):
     """Email (and SMS, if enabled) the customer about their order, through the outbox."""
     try:
         with get_db_connection() as conn:
-            order = conn.execute('''SELECT o.*, u.email, u.username FROM orders o JOIN users u ON u.id = o.user_id
+            order = conn.execute('''SELECT o.*, u.email, u.username, COALESCE(u.is_guest, 0) AS is_guest
+                                    FROM orders o JOIN users u ON u.id = o.user_id
                                     WHERE o.id = ?''', (order_id,)).fetchone()
             if not order:
                 return
@@ -184,17 +185,25 @@ def notify_order_event(order_id, event):
                 message += (f" Your PIN is {order['delivery_pin']} - show it when you collect." if is_pickup else
                             f" Your delivery PIN is {order['delivery_pin']} - give it to the rider only when you have your parcel.")
         shop = get_shop_settings()
-        order_url = public_url('orders.order_details', order_id=order_id)
+        guest = bool(order.get('is_guest'))
+        if guest:       # a guest has no email and no login: texts carry their tracking link instead
+            from shop import guest_orders
+            order_url = guest_orders.tracking_url(order_id)
+        else:
+            order_url = public_url('orders.order_details', order_id=order_id)
         html = render_template('emails/order_update.html', order=order, items=items, headline=headline,
                                message=message, note=note, order_url=order_url, shop=shop, event=event)
         text = render_template('emails/order_update.txt', order=order, items=items, headline=headline,
                                message=message, note=note, order_url=order_url, shop=shop, event=event)
-        sms_text = f"{SITE_NAME}: {headline} ({order_no(order)}). {message}" + (f" {note}" if note else '')
+        ref = '' if order_no(order) in headline else f" ({order_no(order)})"      # "Order ESA-7KQ4M2 received" already names it
+        sms_text = f"{SITE_NAME}: {headline}{ref}. {message}" + (f" {note}" if note else '')
         if event == 'placed' and any(i.get('variant_label') for i in items):
             # sizes/colours in the confirmation text, so a wrong size can be caught early
             sms_text += ' Items: ' + ', '.join(f"{i['name']} ({i['variant_label']}) x{i['quantity']}" if i.get('variant_label')
                                                else f"{i['name']} x{i['quantity']}" for i in items[:3]) + \
                 ('...' if len(items) > 3 else '') + '.'
+        if guest and event == 'placed':
+            sms_text += f' Track it: {order_url}'
         buyer_phone = order.get('sender_phone') if is_gift else order.get('contact_phone')
         gift_text = recipient_sms(order, event)
         if gift_text and order['status'] in ('Processing', 'Paid') and not order.get('gift_notified_at'):
@@ -207,7 +216,7 @@ def notify_order_event(order_id, event):
     # Saved first, then sent: a restart or a mail-server hiccup no longer loses the message (see shop/outbox.py)
     from shop import outbox
     ids = []
-    if mail_configured() and order.get('email'):
+    if mail_configured() and order.get('email') and not order.get('is_guest'):
         ids.append(outbox.queue('email', order['email'], text, subject=f"{headline} - {SITE_NAME}", html=html, send_now=False))
     if sms_enabled():
         ids.append(outbox.queue('sms', buyer_phone, sms_text, send_now=False))

@@ -37,13 +37,36 @@
         </div>
         <div class="order-actions">
             <a href="{{ url_for('orders.receipt', order_id=order.id) }}" class="btn btn-outline-secondary btn-sm order-receipt-link"><i class="fas fa-receipt mr-1" aria-hidden="true"></i> {{ 'Receipt' if order.status in ['Paid', 'Delivered'] else 'Order summary' }}</a>
+            {% if not guest %}
             <form method="POST" action="{{ url_for('orders.buy_again', order_id=order.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button class="btn btn-outline-primary btn-sm"><i class="fas fa-redo mr-1" aria-hidden="true"></i> Buy again</button>
             </form>
             <a href="{{ url_for('orders.order_history') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left mr-1"></i> All orders</a>
+            {% endif %}
         </div>
     </div>
+
+    {# ---------- Guest order: how to find it again, and an account if they want one ---------- #}
+    {% if guest %}
+    <section class="guest-box" id="guest-box" aria-labelledby="guest-box-title">
+        <h3 id="guest-box-title"><i class="fas fa-link mr-1" aria-hidden="true"></i> Keep this order's link</h3>
+        <p class="small mb-0">This is your page for order {{ order_no(order) }}. {% if sms_on %}We also texted the link to {{ order.sender_phone if order.is_gift else order.contact_phone }}.{% else %}Save the link, or find the order later with its number and your phone number.{% endif %}</p>
+        <div class="track-link">
+            <input type="text" class="form-control form-control-sm" id="track-link" value="{{ track_link }}" readonly aria-label="Link to this order">
+            <button type="button" class="btn btn-outline-secondary btn-sm js-copy" data-copy="#track-link"><i class="fas fa-copy mr-1" aria-hidden="true"></i> Copy</button>
+            <a href="https://wa.me/?text={{ ('My ' ~ SITE_NAME ~ ' order ' ~ order_no(order) ~ ': ' ~ track_link)|urlencode }}" target="_blank" rel="noopener" class="btn btn-whatsapp btn-sm"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> Send to myself</a>
+        </div>
+        <p class="small mb-2"><strong>Want an account?</strong> It keeps this order with your next ones, saves your address and makes checkout quicker. It's free.</p>
+        <div class="guest-actions">
+            <form method="POST" action="{{ url_for('orders.keep_in_account', order_id=order.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-primary btn-sm" name="to" value="register"><i class="fas fa-user-plus mr-1" aria-hidden="true"></i> Create an account</button>
+                <button class="btn btn-link btn-sm" name="to" value="login">I have one: log in</button>
+            </form>
+        </div>
+    </section>
+    {% endif %}
 
     {% if can_cancel %}
     <details class="cancel-box mb-3">
@@ -275,6 +298,20 @@
 {% endblock %}
 
 {% block scripts_extra %}
+{% if guest %}
+<script>
+// Guest order: copy the order's link (falls back to selecting it for a long-press copy)
+document.querySelectorAll('.js-copy').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        var input = document.querySelector(btn.dataset.copy);
+        input.select();
+        var done = function () { btn.innerHTML = '<i class="fas fa-check mr-1" aria-hidden="true"></i> Copied'; };
+        if (navigator.clipboard) { navigator.clipboard.writeText(input.value).then(done, function () {}); }
+        else { try { document.execCommand('copy'); done(); } catch (e) {} }
+    });
+});
+</script>
+{% endif %}
 {% if order.status == 'Pending Payment' %}
 <script>
 // Waiting for M-Pesa: ask the shop every 5 seconds (for up to 10 minutes) and reload only when something changed.

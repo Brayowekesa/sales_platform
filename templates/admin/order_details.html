@@ -6,9 +6,11 @@
 {% block page_title %}Order #{{ order.id }}{% endblock %}
 
 {% block admin_content %}
+{# Packing tools only make sense for an order that may still be packed and sent #}
+{% set packable = order.status not in ['Cancelled', 'Refunded', 'Payment Failed'] %}
 {% call page_head('Order #' ~ order.id, 'Placed ' ~ (order.order_date|localtime)) %}
     {{ status_badge(order.status, 'staff') }}
-    <a href="{{ url_for('admin.admin_packing_slip', order_id=order.id) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="fas fa-print mr-1" aria-hidden="true"></i> Packing slip</a>
+    {% if packable %}<a href="{{ url_for('admin.admin_packing_slip', order_id=order.id) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="fas fa-print mr-1" aria-hidden="true"></i> Packing slip</a>{% endif %}
     <a href="{{ url_for('orders.receipt', order_id=order.id) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="fas fa-receipt mr-1" aria-hidden="true"></i> Customer receipt</a>
     <a href="{{ url_for('admin.admin_orders') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> All orders</a>
 {% endcall %}
@@ -41,12 +43,13 @@
                         <div class="total"><dt>Total{% if order.payment_method == 'Cash on Delivery' %} to collect{% endif %}</dt><dd>{{ order.total_amount|money }}</dd></div>
                     </dl>
                     {% else %}
-                    <p class="text-muted mb-0">No items found for this order.</p>
+                    <div class="alert alert-danger mb-0" role="alert"><i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i> <strong>This order has no items</strong>{% if order.total_amount %} but a total of {{ order.total_amount|money }}{% endif %}. Check it with the customer before packing or sending anything.</div>
                     {% endif %}
                 </div>
             </div>
 
             {# ---------- Packing proof ---------- #}
+            {% if packable or proofs %}
             <div class="card" id="proof">
                 <div class="card-header">
                     <h2 class="dash-card-title"><i class="fas fa-camera" aria-hidden="true"></i>Packing proof</h2>
@@ -84,7 +87,7 @@
                     <p class="text-muted small">Take photos or a short video of the <strong>exact item</strong> as you pack it (show it working, the colour/size, and the sealed parcel with the label).
                     The customer is asked to confirm it looks right before you send it.</p>
                     {% endif %}
-                    {% if proofs|length < max_proof_files %}
+                    {% if packable and proofs|length < max_proof_files %}
                     <form method="POST" action="{{ url_for('admin.admin_upload_proof', order_id=order.id) }}" enctype="multipart/form-data" class="proof-upload">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <label class="file-drop">
@@ -97,7 +100,12 @@
                     {% endif %}
                 </div>
             </div>
+            {% endif %}
 
+        </div>
+
+        {# Phones: this column (rider link, PIN, status) comes first, so staff holding a parcel don't scroll #}
+        <div class="col-xl-4 col-lg-5 order-first order-lg-last order-actions">
             {# ---------- Delivery confirmation ---------- #}
             {% if order.status in ['Shipped', 'Delivered'] and order.delivery_pin %}
             <div class="card" id="delivery">
@@ -138,15 +146,13 @@
                 </div>
             </div>
             {% endif %}
-        </div>
 
-        <div class="col-xl-4 col-lg-5">
             {# The most-used control first: change the status #}
             <div class="card">
                 {% call card_head('Update status', 'fa-sync-alt') %}{% endcall %}
                 <div class="card-body">
                     {% if next_statuses %}
-                    <form action="{{ url_for('admin.admin_update_order_status', order_id=order.id) }}" method="POST">
+                    <form action="{{ url_for('admin.admin_update_order_status', order_id=order.id) }}" method="POST" id="status-form" data-order="#{{ order.id }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="form-group">
                             <label for="status" class="form-label">Move from <strong>{{ order.status }}</strong> to</label>
@@ -210,7 +216,7 @@
                     {% if order.deal_refund_due %}<div class="alert alert-info py-2 small"><i class="fas fa-undo" aria-hidden="true"></i> <strong>Refund {{ order.deal_refund_due|money }}</strong> to the customer's M-Pesa: the Pamoja deal ended at a lower price than they paid.</div>{% endif %}
                     {% if order.is_gift %}<div class="gift-note"><span class="tag tag-warn ml-0"><i class="fas fa-gift" aria-hidden="true"></i> Gift order</span> from <strong>{{ order.sender_name }}</strong> ({{ order.sender_phone }}){% if order.gift_message %}<br><small class="text-muted">Message: "{{ order.gift_message }}"</small>{% endif %}<br><small class="text-muted">Don't show prices to the receiver{% if order.payment_method == 'Cash on Delivery' %} - they pay {{ order.total_amount|money }} on delivery{% endif %}.</small></div>{% endif %}
                     <dl class="facts">
-                        <dt>Account</dt><dd>{{ order.username }}<br><small class="text-muted">{{ order.email }}</small></dd>
+                        <dt>Account</dt><dd>{% if order.is_guest %}<span class="tag ml-0">Guest checkout</span><br><small class="text-muted">No account: the customer gets texts and a tracking link, no email.</small>{% else %}{{ order.username }}<br><small class="text-muted">{{ order.email }}</small>{% endif %}</dd>
                         {% if order.contact_name %}<dt>{{ 'Receiver' if order.is_gift else 'Name' }}</dt><dd>{{ order.contact_name }}</dd>{% endif %}
                         {% if order.contact_phone %}
                         {% set wa = order.contact_phone|replace('+','') %}{% set wa = ('254' ~ wa[1:]) if wa.startswith('0') else wa %}
@@ -245,6 +251,22 @@
 </div>
 {% endblock %}
 {% block admin_scripts_extra %}
+<script>
+// Cancelling, refunding or failing an order emails the customer and can't be quietly undone: ask first
+(function () {
+    var form = document.getElementById('status-form');
+    if (!form) return;
+    var warn = {
+        'Cancelled': 'The customer is told by email that it is cancelled, and the items go back on sale.',
+        'Refunded': 'The customer is told by email that the order is refunded.',
+        'Payment Failed': 'The customer is told by email that the payment failed, and the items go back on sale.'
+    };
+    form.addEventListener('submit', function (e) {
+        var to = form.querySelector('select[name=status]').value;
+        if (warn[to] && !window.confirm('Change order ' + form.dataset.order + ' to ' + to + '?\n\n' + warn[to])) e.preventDefault();
+    });
+})();
+</script>
 <script>
 (function () {
     var btn = document.getElementById('copy-rider-link');

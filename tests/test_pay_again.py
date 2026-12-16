@@ -222,3 +222,13 @@ def test_pay_again_right_after_safaricom_refused_the_prompt(login, db, prompts):
     assert b'could not start the payment' in r.data and row(db, oid)[0] == 'Payment Failed'
     r = jane.post(f'/orders/{oid}/pay-again', data={'phone_number': '0712345678'}, follow_redirects=True)
     assert b'Payment prompt sent' in r.data and len(prompts) == 3     # no minute's wait after a refused prompt
+
+
+def test_code_that_covers_everything_sends_no_mpesa_prompt(login, db, prompts, checkout_details):
+    """KSh 1,000 off a KSh 650 book at a pickup point: nothing to pay, so no KSh 0 prompt (Safaricom refuses it)."""
+    c = db(); c.execute("INSERT INTO promo_codes (code, kind, value) VALUES ('GIFT1000', 'amount', 1000)"); c.commit()
+    jane = login('jane', 'janepass')
+    jane.post('/cart/add/7', data={'quantity': 1})
+    jane.post('/checkout', data={**checkout_details, 'payment_method': 'Lipa na M-Pesa', 'promo_code': 'GIFT1000'})
+    assert prompts == []
+    assert db().execute('SELECT total_amount, status, payment_method FROM orders').fetchone() == (0, 'Processing', 'Cash on Delivery')

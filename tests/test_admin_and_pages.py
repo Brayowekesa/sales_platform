@@ -107,3 +107,17 @@ def test_dashboard_today_at_a_glance(login, db):
     kpi = dict(re.findall(r'kpi-label">([^<]+)</span>.*?kpi-value">([^<]+)</span>', page, re.S))
     assert kpi == {'Orders placed today': '2', 'Money received today': 'KSh 700', 'Awaiting action': '3', 'Low stock': '2'}
     assert 'KSh 3,000 since midnight' in page
+
+
+def test_stock_edit_keeps_sales_made_while_the_form_was_open(login, db):
+    """Staff open a product at stock 5, 2 sell meanwhile, staff save: 3 left, not 5 (no overselling)."""
+    adm = login('admin', 'adminpass')
+    base = {'name': 'Desk Lamp', 'price': '1200', 'category': 'Electronics', 'stock': '5', 'description': 'A lamp for the desk'}
+    adm.post('/admin/products/add', data=base)
+    pid = db().execute("SELECT id FROM products WHERE name='Desk Lamp'").fetchone()[0]
+    assert b'name="stock_was" value="5"' in adm.get(f'/admin/products/edit/{pid}').data
+    c = db(); c.execute('UPDATE products SET stock = 3 WHERE id=?', (pid,)); c.commit()    # two sold
+    adm.post(f'/admin/products/edit/{pid}', data={**base, 'description': 'A bright lamp', 'stock_was': '5'})
+    assert db().execute('SELECT stock FROM products WHERE id=?', (pid,)).fetchone()[0] == 3
+    adm.post(f'/admin/products/edit/{pid}', data={**base, 'stock': '13', 'stock_was': '3'})     # 10 more arrived
+    assert db().execute('SELECT stock FROM products WHERE id=?', (pid,)).fetchone()[0] == 13

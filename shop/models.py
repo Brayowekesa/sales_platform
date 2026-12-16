@@ -8,7 +8,7 @@ from shop.extensions import login_manager
 
 class User(UserMixin):
     def __init__(self, id, username, email, password_hash, is_admin=0, confirmed=0, totp_enabled=0, session_version=0,
-                 role=None):
+                 role=None, is_guest=0):
         self.id = id
         self.username = username
         self.email = email
@@ -18,6 +18,7 @@ class User(UserMixin):
         self.totp_enabled = bool(totp_enabled)   # two-step login turned on
         self.session_version = session_version or 0
         self.role = role                         # staff only: owner, manager or packer (see shop/roles.py)
+        self.is_guest = bool(is_guest)           # a guest-checkout row: can never be logged in to
 
     def get_id(self):
         # Stored in the session and the "remember me" cookie. Raising session_version (password
@@ -44,6 +45,7 @@ def load_user(user_id):
         totp_enabled=user_data['totp_enabled'],
         session_version=user_data['session_version'],
         role=user_data['role'],
+        is_guest=user_data['is_guest'],
     )
 
 
@@ -55,7 +57,32 @@ def load_user_from_session(token):
     except ValueError:
         return None                      # old-style or tampered value: log in again
     user = load_user(user_id)
+    if user and user.is_guest:
+        return None                      # guest-checkout rows are never a login (see shop/guest_orders.py)
     return user if user and user.session_version == version else None
+
+
+@user_logged_in.connect
+def _bring_guest_orders(app, user):
+    """Guest orders the person asked to keep ("Create an account" / "Log in" on the order page) join the account."""
+    from flask import flash, session
+    from shop import guest_orders
+    ids = session.pop(guest_orders.CLAIM_KEY, None)
+    if not ids:
+        return
+    try:
+        with get_db_connection() as conn:
+            moved = guest_orders.claim(conn, user.id, ids)
+            if moved:
+                conn.execute('''UPDATE users SET phone = COALESCE(phone, (SELECT CASE WHEN is_gift = 1 THEN sender_phone ELSE contact_phone END
+                                                                FROM orders WHERE id = ?)) WHERE id = ?''',
+                             (ids[-1], user.id))
+        guest_orders.forget(ids)
+        if moved:
+            flash('Your order is now in your account, under My Orders.' if moved == 1
+                  else f'Your {moved} orders are now in your account, under My Orders.', 'success')
+    except Exception:
+        app.logger.exception('Could not move guest orders into the account')
 
 
 @user_logged_in.connect

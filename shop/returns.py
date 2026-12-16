@@ -100,7 +100,7 @@ def requests_for_order(conn, order_id):
 
 
 def full(conn, return_id):
-    r = conn.execute('''SELECT r.*, o.contact_name, o.contact_phone, o.total_amount + COALESCE(o.wallet_used, 0) AS order_total, o.payment_method,
+    r = conn.execute('''SELECT r.*, o.ref AS order_ref, o.contact_name, o.contact_phone, o.total_amount + COALESCE(o.wallet_used, 0) AS order_total, o.payment_method,
                                u.username, u.email
                         FROM return_requests r JOIN orders o ON o.id = r.order_id JOIN users u ON u.id = r.user_id
                         WHERE r.id = ?''', (return_id,)).fetchone()
@@ -121,13 +121,14 @@ def full(conn, return_id):
     d['wants_label'] = WANTS.get(d['wants'], d['wants'])
     d['label'], d['badge'], d['message'] = STATUS.get(d['status'], (d['status'], 'is-none', ''))
     d['next'] = NEXT.get(d['status'], ())
+    d['order_no'] = d.get('order_ref') or f"#{d['order_id']}"      # how the customer knows the order (ESA-7KQ4M2)
     return d
 
 
 def refund_cap(conn, r):
     """Most this return may refund: the items in it (plus delivery when the whole order comes back),
     and never more than the customer paid minus what was already refunded on the order."""
-    order = conn.execute('''SELECT delivery_fee, total_amount, wallet_used, refunded_amount FROM orders WHERE id = ?''',
+    order = conn.execute('''SELECT delivery_fee, total_amount, wallet_used, amount_paid, refunded_amount FROM orders WHERE id = ?''',
                          (r['order_id'],)).fetchone()
     cap = float(r['value'] or 0)
     if not any(i['left'] for i in returnable_items(conn, r['order_id'])):
@@ -135,7 +136,12 @@ def refund_cap(conn, r):
     paid = float(order['total_amount'] or 0) + float(order['wallet_used'] or 0)
     others = conn.execute('''SELECT COALESCE(SUM(refund_amount), 0) FROM return_requests
                              WHERE order_id = ? AND status = 'refunded' AND id != ?''', (r['order_id'], r['id'])).fetchone()[0]
-    left_to_refund = paid - float(others or 0) - float(order['refunded_amount'] or 0)
+    # Money that came in above the order total (a Pamoja deal that ended cheaper after payment, or an M-Pesa
+    # overpayment) is refunded on the order without being part of the total, so sending it back doesn't use
+    # up what the items can refund; only refunds beyond it (e.g. the whole order refunded) do.
+    above_total = max(0.0, float(order['amount_paid'] or 0) - float(order['total_amount'] or 0))
+    refunded_of_total = max(0.0, float(order['refunded_amount'] or 0) - above_total)
+    left_to_refund = paid - float(others or 0) - refunded_of_total
     return round(max(0, min(cap, left_to_refund)), 2)
 
 
@@ -216,8 +222,13 @@ def notify_customer(return_id):
             r = full(conn, return_id)
         if not r:
             return
-        headline = f"Return for order #{r['order_id']}: {r['label'].lower()}"
+        headline = f"Return for order {r['order_no']}: {r['label'].lower()}"
         order_url = public_url('orders.order_details', order_id=r['order_id']) + '#returns'
+        if r['status'] == 'refunded' and r.get('refund_amount'):
+            # say how much and where, as the order page does
+            where = (' into your wallet - use it at checkout' if r.get('refund_ref') == 'WALLET'
+                     else (f" (M-Pesa {r['refund_ref']})" if r.get('refund_ref') else ''))
+            r['message'] = f"We have refunded KSh {r['refund_amount']:,.0f}{where}."
         ctx = dict(r=r, headline=headline, order_url=order_url, shop=get_shop_settings())
         if mail_configured() and r.get('email'):
             mail.send(Message(f'{headline} - {SITE_NAME}', recipients=[r['email']],

@@ -88,7 +88,7 @@
                                 </form>
                                 {% endif %}
                                 {% else %}
-                                <form action="{{ url_for('admin.admin_delete_product', product_id=product.id) }}" method="POST" onsubmit="return confirm('Delete this product? This cannot be undone.');">
+                                <form action="{{ url_for('admin.admin_delete_product', product_id=product.id) }}" method="POST" data-confirm="Delete {{ product.name }}? This cannot be undone." onsubmit="return confirm(this.dataset.confirm);">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                                     <button type="submit" class="btn btn-outline-danger" aria-label="Delete {{ product.name }}"><i class="fas fa-trash" aria-hidden="true"></i></button>
                                 </form>

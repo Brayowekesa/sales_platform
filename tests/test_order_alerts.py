@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import pytest
 
 from shop import alerts
+from shop.db import get_db_connection
 from shop.extensions import mail
 from shop.payments import mpesa_callback_signature
 
@@ -146,3 +147,27 @@ def test_admin_badge_summary(app, login, db, checkout_details):
     oid = db().execute('SELECT MAX(id) FROM orders').fetchone()[0]
     assert data['to_handle'] == 1 and data['last'] == oid and data['newest']['text'].startswith(f'#{oid} · KSh')
     assert login('jane', 'janepass').get('/admin/alerts/summary').status_code == 302
+
+
+def test_wallet_order_alert_shows_the_amount_not_zero(app, db):
+    c = db()
+    uid = c.execute("SELECT id FROM users WHERE username = 'jane'").fetchone()[0]
+    oid = c.execute("""INSERT INTO orders (user_id, subtotal, delivery_fee, total_amount, wallet_used, status, payment_method,
+                       contact_name, contact_phone, delivery_method, delivery_zone)
+                       VALUES (?, 1500, 150, 0, 1650, 'Paid', 'Wallet', 'Jane', '0712345678', 'delivery', 'Nairobi CBD')""",
+                    (uid,)).lastrowid
+    c.commit()
+    with app.app_context(), get_db_connection() as conn:
+        order = conn.execute('SELECT * FROM orders WHERE id = ?', (oid,)).fetchone()
+        text = alerts.order_text(conn, order, 'New order')
+        assert 'KSh 1,650 paid from wallet' in text and 'KSh 0' not in text
+        conn.execute('UPDATE orders SET total_amount = 1000, wallet_used = 650, payment_method = ? WHERE id = ?', ('Cash on Delivery', oid))
+        order = conn.execute('SELECT * FROM orders WHERE id = ?', (oid,)).fetchone()
+        assert 'KSh 1,000 (Cash on Delivery) + KSh 650 from wallet' in alerts.order_text(conn, order, 'New order')
+
+
+def test_customer_order_text_names_the_order_once(app, login, db, texts, checkout_details):
+    order_cash(login, checkout_details)
+    ref = db().execute('SELECT ref FROM orders ORDER BY id DESC LIMIT 1').fetchone()[0]
+    received = [t for p, t in texts if 'received' in t and p not in ('+254711000001', '+254722000002')][0]
+    assert f'Order {ref} received.' in received and received.count(ref) == 1

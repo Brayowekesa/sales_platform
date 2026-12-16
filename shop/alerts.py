@@ -185,7 +185,14 @@ def order_text(conn, order, headline):
                      for i in items[:3]) + (f' +{len(items) - 3} more' if len(items) > 3 else '')
     where = 'pickup' if order['delivery_method'] == 'pickup' else (order['delivery_zone'] or 'delivery')
     who = ' '.join(filter(None, [order['contact_name'], order['contact_phone']]))
-    return (f"{SITE_NAME}: {headline} #{order['id']}, {_money(order['total_amount'])} ({order['payment_method']}). "
+    wallet = float(dict(order).get('wallet_used') or 0)
+    if wallet and not order['total_amount']:
+        money = f"{_money(wallet)} paid from wallet"           # not "KSh 0 (Wallet)"
+    elif wallet:
+        money = f"{_money(order['total_amount'])} ({order['payment_method']}) + {_money(wallet)} from wallet"
+    else:
+        money = f"{_money(order['total_amount'])} ({order['payment_method']})"
+    return (f"{SITE_NAME}: {headline} #{order['id']}, {money}. "
             f"{who}, {where}. {what}. ")
 
 

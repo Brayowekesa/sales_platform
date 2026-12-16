@@ -164,3 +164,22 @@ def test_second_return_is_limited_by_what_was_already_refunded(login, db, checko
     assert b'can refund at most KSh 202' in move(admin, second, 'refunded', refund_amount='1549', refund_ref='RET0002').data
     move(admin, second, 'refunded', refund_amount='202', refund_ref='RET0002')
     assert db().execute('SELECT SUM(refund_amount) FROM return_requests').fetchone()[0] == 2000
+
+
+def test_deal_saving_sent_back_does_not_shrink_what_a_return_can_refund(app, login, db, deal):
+    """Paid 2,000, the deal ended at 1,800 and the 200 went back: returning the kettle can still refund 1,800."""
+    _, amos = join(login, db, deal, 'amos', 'Lipa na M-Pesa')
+    pay(app, db, amos)
+    paid_join(app, login, db, deal, 'beth')
+    admin = login('admin', 'adminpass')
+    admin.post(f'/admin/deals/{deal}/end')
+    admin.post(f'/admin/orders/{amos}/refund', data={'amount': 200, 'method': 'mpesa', 'reference': 'DEALREF01'})
+    admin.post(f'/admin/orders/update_status/{amos}', data={'status': 'Shipped'})
+    admin.post(f'/admin/orders/update_status/{amos}', data={'status': 'Delivered', 'override_reason': 'test'})
+    total, delivery = db().execute('SELECT total_amount, delivery_fee FROM orders WHERE id=?', (amos,)).fetchone()
+    amos_client = login('amos', 'pass1234')
+    rid = return_items(amos_client, db, amos, {5: 1})
+    move(admin, rid, 'approved'); move(admin, rid, 'received')
+    move(admin, rid, 'refunded', refund_amount=str(total), refund_ref='RET0003')
+    assert db().execute('SELECT status, refund_amount FROM return_requests WHERE id=?', (rid,)).fetchone() == ('refunded', total)
+    assert total == 1800 + delivery

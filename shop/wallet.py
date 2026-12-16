@@ -187,7 +187,8 @@ def holders(conn, search='', limit=100):
              FROM users u {} JOIN wallet_entries w ON w.user_id = u.id'''.format('LEFT' if search else '')
     args = []
     if search:
-        sql += ' WHERE LOWER(u.username) LIKE ? OR LOWER(u.email) LIKE ? OR u.phone LIKE ?'
+        # guest-checkout rows have no login, so they can't hold a wallet
+        sql += ' WHERE COALESCE(u.is_guest, 0) = 0 AND (LOWER(u.username) LIKE ? OR LOWER(u.email) LIKE ? OR u.phone LIKE ?)'
         like = f'%{search.lower()}%'
         args = [like, like, f'%{search}%']
     sql += ' GROUP BY u.id, u.username, u.email, u.phone ORDER BY balance DESC, u.username LIMIT ?'

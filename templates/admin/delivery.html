@@ -7,7 +7,7 @@
 
 {% block admin_content %}
 {% call page_head('Delivery & pickup', 'Checkout options', 'These options appear at checkout. The fee is added to the order total; leave "free when the order reaches" empty for no free-delivery offer.') %}
-    <a href="#zone-form" class="btn btn-primary"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Add an option</a>
+    <a href="#zone-form" class="btn btn-cart"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Add an option</a>
 {% endcall %}
 
 {% set has_pickup = zones|selectattr('kind', 'equalto', 'pickup')|selectattr('is_active')|list %}
@@ -73,7 +73,7 @@
             </div>
             <div class="form-group">{{ form.details.label(class="form-label") }} {{ form.details(class="form-control", rows="2") }}<small class="form-text text-muted">Customers read this at checkout.</small></div>
             <div class="form-actions">
-                {{ form.submit(class="btn btn-primary", value=('Save changes' if editing else 'Add option')) }}
+                {{ form.submit(class=("btn btn-primary" if editing else "btn btn-cart"), value=('Save changes' if editing else 'Add option')) }}
                 {% if editing %}<a href="{{ url_for('admin.admin_delivery') }}" class="btn btn-link">Cancel</a>{% endif %}
             </div>
         </form>
