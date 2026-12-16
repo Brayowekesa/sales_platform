@@ -1,0 +1,87 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head, empty %}
+{% block admin_title %}Services{% endblock %}
+{% block admin_content %}
+{% call page_head('Services', 'Services', 'What customers can book, prices and how they pay') %}
+    <a href="{{ url_for('services.services_page') }}" target="_blank" class="btn btn-outline-secondary btn-sm"><i class="fas fa-external-link-alt mr-1" aria-hidden="true"></i> Services page</a>
+    <a href="{{ url_for('admin.admin_new_service') }}" class="btn btn-primary btn-sm"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Add a service</a>
+{% endcall %}
+
+{% if not mpesa_on %}<div class="alert alert-info small"><i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Online M-Pesa is off, so no deposit or call-out is taken when booking: bookings wait for a call from the shop, and customers pay the technician after the job.</div>{% endif %}
+
+<div class="card">
+    <div class="card-body p-0">
+        {% if services %}
+        <div class="table-responsive">
+            <table class="table admin-table table-hover mb-0">
+                <thead><tr><th>Service</th><th>Price</th><th>Upfront</th><th>Time per job</th><th>Jobs per slot</th><th>On the site</th><th class="col-actions"><span class="sr-only">Edit</span></th></tr></thead>
+                <tbody>
+                {% for s in services %}
+                <tr>
+                    <td><strong>{{ s.name }}</strong><span class="cell-sub">{{ 'Repairs · Quote after check' if s.kind == 'repair' else 'Install and set up · Fixed price' }}</span></td>
+                    <td>{% if s.kind == 'repair' %}Quote{% elif s.options_list %}By size<span class="cell-sub">{{ s.options_list|length }} sizes, from {{ s.from_price|money }}</span>{% else %}{{ s.price|money }}{% endif %}{% if s.addon %}<span class="cell-sub">+ {{ s.addon.name }}</span>{% endif %}</td>
+                    <td>{{ 'Call-out' if s.kind == 'repair' else 'Deposit' }} {{ s.upfront|money }}</td>
+                    <td>{{ (s.duration_minutes / 60)|round(1)|string|replace('.0', '') }} h</td>
+                    <td>{{ s.jobs_per_slot }}</td>
+                    <td><form method="POST" class="m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="what" value="toggle"><input type="hidden" name="service_id" value="{{ s.id }}">
+                        <button class="btn btn-sm {{ 'btn-outline-success' if s.is_active else 'btn-outline-secondary' }}" title="{{ 'Hide from the shop' if s.is_active else 'Show on the shop' }}">{{ 'Showing' if s.is_active else 'Hidden' }}</button></form></td>
+                    <td class="col-actions"><a href="{{ url_for('admin.admin_edit_service', service_id=s.id) }}" class="btn btn-outline-primary btn-sm">Edit</a></td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}{% call empty('fa-tools', 'No services yet') %}{% endcall %}{% endif %}
+    </div>
+</div>
+{% if services and not services|selectattr('is_active')|list %}<p class="small text-muted">The four services from the design start hidden with no price. Set the prices and tick "Show on the site" to open them.</p>{% endif %}
+
+<div class="row">
+    <div class="col-lg-6">
+        <div class="card" id="rules">
+            {% call card_head('Booking rules (all services)', 'fa-sliders-h') %}{% endcall %}
+            <div class="card-body">
+                <form method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="what" value="rules">
+                    <div class="form-group"><label for="svc_slots">Time slots (hours)</label><input class="form-control" id="svc_slots" name="svc_slots" value="{{ slots_text }}"><small class="form-text text-muted">e.g. 8-12, 12-16, 16-19 shows as Morning 8 am to 12, Afternoon 12 to 4 pm, Evening 4 to 7 pm.</small></div>
+                    <div class="form-row">
+                        <div class="form-group col-6"><label for="svc_ahead_days">Book ahead, at most (days)</label><input class="form-control" id="svc_ahead_days" name="svc_ahead_days" inputmode="numeric" value="{{ rules.ahead_days }}"></div>
+                        <div class="form-group col-6"><label for="svc_earliest_days">Earliest booking (days from today)</label><input class="form-control" id="svc_earliest_days" name="svc_earliest_days" inputmode="numeric" value="{{ rules.earliest_days }}"><small class="form-text text-muted">1 = tomorrow</small></div>
+                        <div class="form-group col-6"><label for="svc_cutoff_hour">Free move/cancel until (hour, the day before)</label><input class="form-control" id="svc_cutoff_hour" name="svc_cutoff_hour" inputmode="numeric" value="{{ rules.cutoff_hour }}"><small class="form-text text-muted">18 = 6 pm</small></div>
+                        <div class="form-group col-6"><label for="svc_hold_minutes">Slot held while paying (minutes)</label><input class="form-control" id="svc_hold_minutes" name="svc_hold_minutes" inputmode="numeric" value="{{ rules.hold_minutes }}"></div>
+                        <div class="form-group col-6"><label for="svc_quote_limit">Quotes over this are checked by the shop (KSh, 0 = never)</label><input class="form-control" id="svc_quote_limit" name="svc_quote_limit" inputmode="numeric" value="{{ rules.quote_limit }}"></div>
+                        <div class="form-group col-6"><label for="svc_guarantee_days">Guarantee on the work (days)</label><input class="form-control" id="svc_guarantee_days" name="svc_guarantee_days" inputmode="numeric" value="{{ rules.guarantee_days }}"></div>
+                    </div>
+                    <fieldset class="form-group"><legend class="col-form-label pt-0">Closed every</legend>
+                        {% for d in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] %}<div class="custom-control custom-checkbox custom-control-inline"><input type="checkbox" class="custom-control-input" id="wd{{ loop.index0 }}" name="svc_closed_weekdays" value="{{ loop.index0 }}" {{ 'checked' if loop.index0 in rules.closed_weekdays }}><label class="custom-control-label" for="wd{{ loop.index0 }}">{{ d }}</label></div>{% endfor %}
+                    </fieldset>
+                    <div class="form-group"><label for="svc_closed_dates">Closed dates</label><input class="form-control" id="svc_closed_dates" name="svc_closed_dates" value="{{ raw.svc_closed_dates }}" placeholder="2026-12-25, 2026-12-26"></div>
+                    <button class="btn btn-primary btn-sm">Save the rules</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card" id="areas">
+            {% call card_head('Areas covered', 'fa-map-marked-alt') %}<a class="small" href="{{ url_for('admin.admin_delivery') }}">From Delivery zones · {{ zones|length }} zones</a>{% endcall %}
+            <div class="card-body">
+                <form method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="what" value="areas">
+                    <table class="table table-sm mb-2">
+                        <thead><tr><th>Area</th><th>Technicians go</th><th>Travel fee (KSh)</th></tr></thead>
+                        <tbody>
+                        {% for z in zones %}
+                        <tr><td>{{ z.name }}</td>
+                            <td><div class="custom-control custom-checkbox"><input type="checkbox" class="custom-control-input" id="cover{{ z.id }}" name="cover_{{ z.id }}" value="1" {{ 'checked' if z.services_cover }}><label class="custom-control-label" for="cover{{ z.id }}"><span class="sr-only">Technicians go to {{ z.name }}</span></label></div></td>
+                            <td><input class="form-control form-control-sm" name="travel_{{ z.id }}" inputmode="numeric" value="{{ (z.travel_fee or 0)|int }}" aria-label="Travel fee for {{ z.name }}" style="max-width:110px"></td></tr>
+                        {% else %}<tr><td colspan="3" class="text-muted">No delivery areas yet. Add them under Delivery.</td></tr>{% endfor %}
+                        </tbody>
+                    </table>
+                    <button class="btn btn-primary btn-sm">Save the areas</button>
+                    <p class="small text-muted mt-2 mb-0">Customers in an area without a tick see "We don't cover it yet" and a WhatsApp button.</p>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

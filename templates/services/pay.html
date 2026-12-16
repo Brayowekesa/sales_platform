@@ -1,0 +1,50 @@
+{% extends "layout.html" %}
+{% block meta_robots %}noindex{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ url_for('static', filename='css/services.css') }}">{% endblock %}
+{% block wa_text %}Hi {{ SITE_NAME }}, I paid for booking {{ b.no }} but it still says waiting. Here is the M-Pesa message:{% endblock %}
+{% block content %}
+{% set word = 'call-out fee' if b.kind == 'repair' else 'deposit' %}
+<div class="svc-page">
+    <h1 class="svc-title">Pay the {{ word }}</h1>
+    {% if not failed %}
+    <div class="svc-card svc-wait" id="svc-wait" data-status-url="{{ url_for('services.pay_status', booking_id=b.id) }}" data-hold-left="{{ hold_left }}" data-failed="0" role="status">
+        <span class="svc-wait-icon"><i class="fas fa-mobile-alt" aria-hidden="true"></i></span>
+        <h1>Check your phone</h1>
+        <p>We sent an M-Pesa prompt for <strong>{{ amount|money }}</strong>. Enter your M-Pesa PIN on the phone. This page updates by itself.</p>
+        <span class="svc-countdown"><i class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i> Waiting… your slot is held for <span id="svc-clock">{{ hold_left // 60 }}:{{ '%02d'|format(hold_left % 60) }}</span></span>
+    </div>
+    {% else %}
+    <div class="svc-card svc-wait is-failed" id="svc-wait" data-status-url="{{ url_for('services.pay_status', booking_id=b.id) }}" data-hold-left="{{ hold_left }}" data-failed="1">
+        <span class="svc-wait-icon"><i class="fas fa-times-circle" aria-hidden="true"></i></span>
+        <h1>The payment didn't go through</h1>
+        <p>The prompt was cancelled or timed out{% if not hold_left %}, or M-Pesa couldn't send it{% endif %}. No money left your M-Pesa.</p>
+        {% if hold_left %}<p class="mb-0">We're still holding <strong>{{ when }}</strong> for you for <strong id="svc-clock">{{ hold_left // 60 }}:{{ '%02d'|format(hold_left % 60) }}</strong> more minutes.</p>{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="svc-card">
+        <dl class="svc-facts">
+            <dt>Booking</dt><dd>{{ b.service_name }}{% if b.option_label %}, {{ b.option_label }}{% endif %}<small>{{ b.no }}</small></dd>
+            <dt>When</dt><dd>{{ when }}</dd>
+            <dt>{{ word|capitalize }}</dt><dd>{{ amount|money }}</dd>
+        </dl>
+    </div>
+
+    <div class="svc-card">
+        <form method="POST" action="{{ url_for('services.pay_page', booking_id=b.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="svc-label mt-0" for="phone">{{ 'Try again, or use another M-Pesa number' if failed else 'No prompt? Send it again' }}</label>
+            <input class="form-control" id="phone" name="phone" inputmode="tel" maxlength="16" value="{{ phone }}">
+            <button class="btn {{ 'btn-cart' if failed else 'btn-outline-primary' }} btn-block mt-2">{{ 'Try again' if failed else 'Send the prompt again' }}</button>
+        </form>
+        {% if wallet_balance >= amount and amount > 0 %}
+        <form method="POST" action="{{ url_for('services.pay_page', booking_id=b.id) }}" class="mt-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="how" value="wallet">
+            <button class="btn btn-outline-secondary btn-block"><i class="fas fa-wallet mr-1" aria-hidden="true"></i> Use my shop wallet ({{ wallet_balance|money }})</button>
+        </form>
+        {% endif %}
+    </div>
+    <p class="svc-note svc-center">Paid but still seeing this?{% if SHOP.whatsapp_link %} <a href="{{ SHOP.whatsapp_link }}?text={{ ('Hi, I paid for booking ' ~ b.no ~ '. Here is the M-Pesa message:')|urlencode }}" target="_blank" rel="noopener">Send us the M-Pesa message on WhatsApp</a> and we'll match it.{% else %} Call us with the M-Pesa message and we'll match it.{% endif %}</p>
+</div>
+{% endblock %}
+{% block scripts_extra %}<script src="{{ url_for('static', filename='js/services.js') }}"></script>{% endblock %}

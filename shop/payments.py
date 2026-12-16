@@ -139,8 +139,14 @@ def _account_reference(order_id):
         return f'ORDER-{order_id}'
 
 
-def lipa_na_mpesa_stk_push(amount, phone_number, order_id_ref):
-    """Initiates an STK Push request to M-Pesa."""
+def booking_callback_signature(booking_id):
+    """Like mpesa_callback_signature, for a service booking's prompt (shop/booking_payments.py)."""
+    return hmac.new(current_app.config['SECRET_KEY'].encode(), f"mpesa-callback:booking:{booking_id}".encode(), hashlib.sha256).hexdigest()
+
+
+def lipa_na_mpesa_stk_push(amount, phone_number, order_id_ref, booking_id=None):
+    """Initiates an STK Push request to M-Pesa. With booking_id the prompt is for a service booking
+    (deposit, call-out fee or what's left after the job): the callback and the reference name the booking."""
     try:
         amount = int(round(amount)) # M-Pesa requires an integer amount
         phone_number = str(phone_number)
@@ -149,7 +155,13 @@ def lipa_na_mpesa_stk_push(amount, phone_number, order_id_ref):
         elif phone_number.startswith('+'):
             phone_number = phone_number[1:]
 
-        account_ref = _account_reference(order_id_ref)
+        if booking_id:
+            from shop.services import booking_no
+            account_ref = booking_no(booking_id)
+            callback = current_app.config['MPESA_CALLBACK_URL'] + f"?booking_id={booking_id}&sig={booking_callback_signature(booking_id)}"
+        else:
+            account_ref = _account_reference(order_id_ref)
+            callback = current_app.config['MPESA_CALLBACK_URL'] + f"?order_id={order_id_ref}&sig={mpesa_callback_signature(order_id_ref)}"   # order id + secret token
 
         # 1. Get Access Token
         base_url = mpesa_base_url()
@@ -177,15 +189,15 @@ def lipa_na_mpesa_stk_push(amount, phone_number, order_id_ref):
             "PartyA": phone_number, # Customer's phone number
             "PartyB": till or current_app.config['MPESA_BUSINESS_SHORT_CODE'], # who receives the money
             "PhoneNumber": phone_number, # Customer's phone number again
-            "CallBackURL": current_app.config['MPESA_CALLBACK_URL'] + f"?order_id={order_id_ref}&sig={mpesa_callback_signature(order_id_ref)}", # order id + secret token
+            "CallBackURL": callback,
             "AccountReference": account_ref,      # what the customer sees on the M-Pesa prompt and message
-            "TransactionDesc": f"Payment for order {account_ref}"
+            "TransactionDesc": f"Payment for {'booking' if booking_id else 'order'} {account_ref}"
         }
 
         response = requests.post(stk_push_url, json=payload, headers=headers, timeout=(5, 20))
         response.raise_for_status()
         # (No log_activity here: checkout calls this while its database transaction is open)
-        current_app.logger.info(f"M-Pesa STK Push initiated for order {order_id_ref}: ResponseCode {response.json().get('ResponseCode')}")
+        current_app.logger.info(f"M-Pesa STK Push initiated for {account_ref}: ResponseCode {response.json().get('ResponseCode')}")
         return response.json() # Contains CheckoutRequestID, ResponseCode, etc.
 
     except requests.exceptions.RequestException as e:

@@ -1,9 +1,10 @@
 """Staff roles: who may open which admin page (critique H7).
 
 - owner: everything, including shop settings, members, wallets, refunds, payments and the activity log.
-- manager: day-to-day selling: orders, products, categories, promos, deals, banners, returns, reports.
-  Can't send money back (refunds), touch wallets, settings or staff accounts.
-- packer: the orders list, packing slips and proofs, and moving a confirmed order to Shipped.
+- manager: day-to-day selling: orders, products, categories, promos, deals, banners, returns, reports, and service
+  bookings (confirming, assigning, moving, cancelling with money back to the wallet, quotes).
+  Can't send money back (refunds), touch wallets, settings, service prices, technicians or staff accounts.
+- packer: the orders list, packing slips and proofs, and moving a confirmed order to Shipped. No bookings.
 
 `users.is_admin` still says "staff (can open the admin panel)"; `users.role` says how much they can do.
 A staff account without a role is treated as owner (accounts made before roles existed).
@@ -20,7 +21,7 @@ ROLES = (OWNER, MANAGER, PACKER)
 LABELS = {OWNER: 'Owner', MANAGER: 'Manager', PACKER: 'Packer'}
 HELP = {
     OWNER: 'Everything, including settings, staff, wallets and refunds.',
-    MANAGER: 'Orders, products, promos, deals, returns and reports. No refunds, wallets, settings or staff.',
+    MANAGER: 'Orders, products, promos, deals, returns, service bookings and reports. No refunds, wallets, settings or staff.',
     PACKER: 'Orders list, packing slips and photos, and marking orders as shipped.',
 }
 
@@ -42,6 +43,7 @@ MANAGER_PAGES = PACKER_PAGES | frozenset({
     'admin.admin_promo_codes', 'admin.admin_edit_promo_code', 'admin.admin_toggle_promo_code',
     'admin.admin_deals', 'admin.admin_end_deal', 'admin.admin_extend_deal',
     'admin.admin_returns', 'admin.admin_return',
+    'admin.admin_bookings', 'admin.admin_booking', 'admin.admin_booking_action', 'admin.admin_add_booking',
 })
 
 # A packer only moves a confirmed order on to Shipped

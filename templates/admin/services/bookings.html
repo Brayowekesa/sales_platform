@@ -1,0 +1,70 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, empty %}
+{% block admin_title %}Bookings{% endblock %}
+{% block admin_content %}
+{% call page_head('Bookings', 'Services', today_label) %}
+    <a href="{{ url_for('admin.admin_add_booking') }}" class="btn btn-primary btn-sm"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Add a booking</a>
+{% endcall %}
+
+<div class="svc-stats">
+    <div class="svc-stat"><span>New requests to confirm</span><strong class="{{ 'is-hot' if stats.requests }}">{{ stats.requests }}</strong></div>
+    <div class="svc-stat"><span>Quotes waiting for customers</span><strong>{{ stats.quotes }}</strong><small>No action needed</small></div>
+    <div class="svc-stat"><span>Jobs today</span><strong>{{ stats.today }}</strong></div>
+    <div class="svc-stat"><span>Cash to collect today</span><strong>{{ stats.cash|money }}</strong></div>
+</div>
+
+<div class="filter-bar d-flex flex-wrap justify-content-between align-items-center" style="gap:.5rem">
+    <nav class="status-tabs" aria-label="Filter bookings">
+        {% for key, label in tabs %}
+        <a href="{{ url_for('admin.admin_bookings', tab=key, tech=tech) }}" class="status-tab {{ 'active' if tab == key }}" {% if tab == key %}aria-current="page"{% endif %}>{{ label }}{% if key in ('needs', 'today') %} <span class="count">{{ counts[key] }}</span>{% endif %}</a>
+        {% endfor %}
+    </nav>
+    <form method="GET" class="form-inline" action="{{ url_for('admin.admin_bookings') }}">
+        <input type="hidden" name="tab" value="{{ tab }}">
+        <label for="tech" class="small text-muted mr-2">Technician</label>
+        <select id="tech" name="tech" class="form-control form-control-sm" onchange="this.form.submit()">
+            <option value="">Everyone</option>
+            {% for t in techs %}<option value="{{ t.id }}" {{ 'selected' if tech == t.id }}>{{ t.name }}</option>{% endfor %}
+        </select>
+        <noscript><button class="btn btn-sm btn-outline-secondary ml-1">Show</button></noscript>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        {% if bookings %}
+        <div class="table-responsive svc-table">
+            <table class="table admin-table table-hover mb-0">
+                <thead><tr><th>Booking</th><th>Service</th><th>Customer and area</th><th>When</th><th>Technician</th><th>Next step</th><th>Money</th></tr></thead>
+                <tbody>
+                {% for b in bookings %}
+                <tr>
+                    <td><a href="{{ url_for('admin.admin_booking', booking_id=b.id) }}" class="cell-title">{{ b.no }}</a></td>
+                    <td>{{ b.service_name }}{% if b.sub %}<span class="cell-sub">{{ b.sub }}</span>{% endif %}</td>
+                    <td>{{ b.who }}<span class="cell-sub">{{ b.zone_name }}</span></td>
+                    <td>{{ b.when_main }}<span class="cell-sub">{{ b.when_sub }}</span></td>
+                    <td>{{ b.technician_name or 'Not assigned' }}</td>
+                    <td>{% if b.next %}<span class="svc-next {{ 'is-hot' if b.next not in ('Confirm and assign',) }}">{{ b.next }}</span>{% else %}<span class="cell-sub mt-0">{{ b.state }}</span>{% endif %}</td>
+                    <td>{% if b.cash_to_confirm %}<span class="svc-money-hot">{{ b.cash_to_confirm|money }} cash</span>{% else %}{{ 'Paid with order' if b.order_id and b.money == 'Pay after the job' else b.money }}{% endif %}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="svc-cards p-2">
+            {% for b in bookings %}
+            <a href="{{ url_for('admin.admin_booking', booking_id=b.id) }}">
+                <div class="row-top"><span>{{ b.no }} · {{ b.service_name }}</span></div>
+                <div class="row-sub">{{ b.who }} · {{ b.zone_name }} · {{ b.when_main }}{% if b.when_sub %}, {{ b.when_sub|lower }}{% endif %}{% if b.technician_name %} · {{ b.technician_name }}{% endif %}</div>
+                <div class="row-foot">{% if b.next %}<span class="svc-next {{ 'is-hot' if b.next != 'Confirm and assign' }}">{{ b.next }}</span>{% else %}<span></span>{% endif %}
+                    <span>{% if b.cash_to_confirm %}<span class="svc-money-hot">{{ b.cash_to_confirm|money }} cash</span>{% else %}{{ b.money }}{% endif %}</span></div>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+            {% call empty('fa-calendar-check', 'Nothing here' if tab != 'needs' else 'Nothing needs you', 'New bookings, return visits to book, cash to confirm and refunds to send show under Needs you.') %}{% endcall %}
+        {% endif %}
+    </div>
+</div>
+<p class="small text-muted mt-2">Needs you shows only what is waiting on staff: new requests, quotes over the limit, return visits to book, cash to confirm, jobs to confirm by phone and refunds to send. The Next step column says what to do. Jobs that are on track (quotes with the customer, technicians on the way) are under Today and Upcoming.</p>
+{% endblock %}

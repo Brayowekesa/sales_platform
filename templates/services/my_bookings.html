@@ -1,0 +1,19 @@
+{% extends "layout.html" %}
+{% block meta_robots %}noindex{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ url_for('static', filename='css/services.css') }}">{% endblock %}
+{% block content %}
+<div class="svc-page">
+    <h1 class="svc-title">My bookings</h1>
+    {% for b in bookings %}
+    <a class="svc-card d-block text-reset" href="{{ url_for('services.booking_page', booking_id=b.id) }}" style="text-decoration:none">
+        <div class="d-flex justify-content-between align-items-start">
+            <strong>{{ b.service_name }}</strong>
+            <span class="svc-status {{ 'is-ok' if b.status in ('confirmed', 'done') else ('is-off' if b.status in ('cancelled', 'declined') else '') }}">{{ b.headline }}</span>
+        </div>
+        <div class="small text-muted">Booking {{ b.no }} · {{ b.when }}</div>
+    </a>
+    {% else %}
+    <div class="svc-card svc-center"><p>No bookings yet.</p><a class="btn btn-cart" href="{{ url_for('services.services_page') }}">See our services</a></div>
+    {% endfor %}
+</div>
+{% endblock %}

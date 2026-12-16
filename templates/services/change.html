@@ -1,0 +1,68 @@
+{% extends "layout.html" %}
+{% from 'services/_ui.html' import calendar %}
+{% block meta_robots %}noindex{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ url_for('static', filename='css/services.css') }}">{% endblock %}
+{% block wa_text %}Hi {{ SITE_NAME }}, about my booking {{ b.no }}:{% endblock %}
+{% block content %}
+{% set word = 'call-out fee' if b.kind == 'repair' else 'deposit' %}
+<div class="svc-page">
+    <a class="svc-back" href="{{ url_for('services.booking_page', booking_id=b.id) }}"><i class="fas fa-chevron-left" aria-hidden="true"></i> Back to the booking</a>
+    <h1 class="svc-title">Move or cancel</h1>
+    <p class="mb-3"><strong>{{ b.service_name }}</strong><br><span class="text-muted small">Booking {{ b.no }} · {{ when }}</span></p>
+    {% if free %}
+    <div class="svc-card is-ok py-2 small"><i class="fas fa-check-circle text-success mr-1" aria-hidden="true"></i> It's before {{ free_until }}, so moving and cancelling are free.</div>
+    {% else %}
+    <div class="svc-card is-warn py-2 small"><i class="fas fa-info-circle mr-1" aria-hidden="true"></i> The free time ended {{ free_until }}. {% if not b.moves %}You can still move once, but the {{ word }} is kept.{% else %}You've already moved once after that. Call or WhatsApp us to change it.{% endif %}</div>
+    {% endif %}
+
+    {% if free or not b.moves %}
+    <section class="svc-card">
+        <h2>Move to another time</h2>
+        {% if b.amount_paid %}<p class="small text-muted">Your {{ word }} moves with the booking.</p>{% endif %}
+        <form method="POST" action="{{ url_for('services.change', booking_id=b.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="move">
+            {% if chips %}
+            <div class="svc-chips" id="day-chips">
+                {% for k in chips %}<label class="svc-chip"><input type="radio" name="day" value="{{ k }}" {{ 'checked' if loop.first }}><span><small>{{ avail[k].weekday }}</small>{{ avail[k].day }}</span></label>{% endfor %}
+                <button type="button" class="svc-chip p-0 border-0 bg-transparent" data-cal-open><span><small>Pick</small>date</span></button>
+            </div>
+            <div id="slots" class="mt-3">
+                {% for s in avail[chips[0]].slots %}<label class="svc-slot {{ 'is-full' if not s.left }}"><input type="radio" name="slot" value="{{ s.key }}" {{ 'disabled' if not s.left }}><span>{{ s.label }}</span><small>{{ (s.left ~ ' left') if s.left else 'Full' }}</small></label>{% endfor %}
+            </div>
+            <button class="btn btn-primary btn-block mt-2">Move the booking</button>
+            {% else %}<p class="mb-0">No free times right now. Ask us on WhatsApp.</p>{% endif %}
+        </form>
+    </section>
+    {% endif %}
+
+    <section class="svc-card">
+        <h2>Cancel the booking</h2>
+        {% if net > 0 %}
+        <div class="svc-sum mt-0 pt-0 border-0">
+            <div><span>{{ word|capitalize if not b.pay_all else 'Paid' }}</span><span>{{ net|money }}</span></div>
+            {% if refund_ok %}<div class="is-total"><span>Back to your {{ 'M-Pesa (we send it)' if b.is_guest else 'shop wallet' }}</span><span>{{ net|money }}</span></div>
+            {% else %}<div class="is-now"><span>Kept by the shop</span><span>{{ net|money }}</span></div>{% endif %}
+        </div>
+        {% endif %}
+        <form method="POST" action="{{ url_for('services.change', booking_id=b.id) }}" class="mt-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="cancel">
+            <label class="svc-label" for="reason">Why are you cancelling? <span class="text-muted font-weight-normal">(optional)</span></label>
+            <select class="form-control" id="reason" name="reason"><option value="">Choose a reason</option>{% for k, v in reasons.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+            <button class="btn btn-outline-danger btn-block mt-3">{{ 'Cancel and refund to wallet' if refund_ok and net > 0 and not b.is_guest else 'Cancel the booking' }}</button>
+        </form>
+        {% if refund_ok and net > 0 and not b.is_guest %}<p class="svc-note">You can spend the wallet on anything in the shop. Need it on M-Pesa instead?{% if SHOP.whatsapp_link %} <a href="{{ SHOP.whatsapp_link }}" target="_blank" rel="noopener">Ask on WhatsApp</a>.{% endif %}</p>{% endif %}
+    </section>
+
+    <section class="svc-card">
+        <h2>The rules</h2>
+        <ul class="svc-rules">
+            <li>Before {{ rules.cutoff_label }} the day before: move or cancel for free, {{ 'deposit or call-out back to your wallet' if not b.is_guest else 'deposit or call-out sent back to your M-Pesa' }}.</li>
+            <li>After that, or once the technician is on the way: you can still move once, but the deposit or call-out is kept.</li>
+            <li>Repairs: if you decline the quote, the call-out pays for the check.</li>
+        </ul>
+    </section>
+</div>
+{{ calendar(months, closed_text, '', rules) }}
+<script type="application/json" id="svc-avail">{{ avail|tojson }}</script>
+{% endblock %}
+{% block scripts_extra %}<script src="{{ url_for('static', filename='js/services.js') }}"></script>{% endblock %}

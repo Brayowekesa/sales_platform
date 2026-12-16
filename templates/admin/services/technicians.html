@@ -1,0 +1,101 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head, empty %}
+{% block admin_title %}Technicians{% endblock %}
+{% macro tech_form(t) -%}
+<form method="POST" action="{{ url_for('admin.admin_edit_technician', technician_id=t.id) if t else url_for('admin.admin_technicians') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-row">
+        <div class="form-group col-sm-6"><label for="t-name">Name</label><input class="form-control" id="t-name" name="name" maxlength="60" required value="{{ t.name if t else '' }}"></div>
+        <div class="form-group col-sm-6"><label for="t-phone">Phone (gets the job links)</label><input class="form-control" id="t-phone" name="phone" maxlength="16" required value="{{ t.phone if t else '' }}"></div>
+    </div>
+    <fieldset class="form-group"><legend class="col-form-label pt-0">Can do</legend>
+        {% for s in services %}<div class="custom-control custom-checkbox custom-control-inline"><input type="checkbox" class="custom-control-input" id="ts{{ s.id }}" name="service_ids" value="{{ s.id }}" {{ 'checked' if t and s.id in t.service_list }}><label class="custom-control-label" for="ts{{ s.id }}">{{ s.name }}</label></div>{% endfor %}
+    </fieldset>
+    <fieldset class="form-group"><legend class="col-form-label pt-0">Areas <span class="text-muted small">(none ticked = all areas)</span></legend>
+        {% for z in zones if z.services_cover %}<div class="custom-control custom-checkbox custom-control-inline"><input type="checkbox" class="custom-control-input" id="tz{{ z.id }}" name="zone_ids" value="{{ z.id }}" {{ 'checked' if t and z.id in t.zone_list }}><label class="custom-control-label" for="tz{{ z.id }}">{{ z.name }}</label></div>{% endfor %}
+    </fieldset>
+    {% if t %}<div class="form-group"><label for="t-active">Status</label><select class="form-control" id="t-active" name="is_active"><option value="1" {{ 'selected' if t.is_active }}>Working</option><option value="0" {{ 'selected' if not t.is_active }}>Not working with us now</option></select></div>{% endif %}
+    <button class="btn btn-primary btn-sm">{{ 'Save' if t else 'Add the technician' }}</button>
+    {% if t %}<a href="{{ url_for('admin.admin_technicians') }}" class="btn btn-link btn-sm">Cancel</a>{% endif %}
+</form>
+{%- endmacro %}
+{% block admin_content %}
+{% call page_head('Technicians', 'Services', 'They get a job link by SMS or WhatsApp. No admin login needed.') %}
+    <a href="#add" class="btn btn-primary btn-sm"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Add a technician</a>
+{% endcall %}
+
+<div class="card">
+    <div class="card-body p-0">
+        {% if techs %}
+        <div class="table-responsive">
+            <table class="table admin-table table-hover mb-0 stack-table">
+                <thead><tr><th>Name</th><th>Phone</th><th>Can do</th><th>Areas</th><th>Today</th><th>This week</th><th>Status</th><th class="col-actions"><span class="sr-only">Edit</span></th></tr></thead>
+                <tbody>
+                {% for t in techs %}
+                <tr>
+                    <td><a href="{{ url_for('admin.admin_technicians', tech=t.id) }}" class="cell-title">{{ t.name }}</a></td>
+                    <td data-label="Phone">{{ mask(t.phone) }}</td>
+                    <td data-label="Can do">{{ t.can_do }}</td>
+                    <td data-label="Areas">{{ t.areas }}</td>
+                    <td data-label="Today">{{ (t.today_n ~ ' job' ~ ('s' if t.today_n != 1 else '')) if t.today_n else '-' }}</td>
+                    <td data-label="This week">{{ t.week_n }} job{{ 's' if t.week_n != 1 }}{% if t.week_returns %} · {{ t.week_returns }} return visit{{ 's' if t.week_returns != 1 }}{% endif %}</td>
+                    <td data-label="Status">{% if not t.is_active %}<span class="status-badge is-off">Not active</span>{% else %}
+                        <form method="POST" action="{{ url_for('admin.admin_edit_technician', technician_id=t.id) }}" class="m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="what" value="off_today">
+                            <button class="btn btn-sm {{ 'btn-outline-secondary' if t.off_today else 'btn-outline-success' }}" title="{{ 'Mark working today' if t.off_today else 'Mark off today' }}">{{ 'Off today' if t.off_today else 'Working' }}</button></form>{% endif %}</td>
+                    <td class="col-actions"><a href="{{ url_for('admin.admin_technicians', edit=t.id) }}#add" class="btn btn-outline-primary btn-sm">Edit</a></td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}{% call empty('fa-user-cog', 'No technicians yet', 'Add the people who do the jobs. Each one gets a job link by SMS when you assign them.') %}{% endcall %}{% endif %}
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-7">
+        {% if techs %}
+        <div class="card">
+            {% call card_head((techs|selectattr('id', 'equalto', pick)|map(attribute='name')|first or '') ~ ' · ' ~ day_label, 'fa-calendar-alt') %}
+                <form method="GET" class="form-inline m-0">
+                    <select name="tech" class="form-control form-control-sm mr-1" aria-label="Technician">{% for t in techs %}<option value="{{ t.id }}" {{ 'selected' if t.id == pick }}>{{ t.name }}</option>{% endfor %}</select>
+                    <input type="date" name="day" class="form-control form-control-sm mr-1" value="{{ day.isoformat() }}" aria-label="Day">
+                    {% if assign %}<input type="hidden" name="assign" value="{{ assign.id }}">{% endif %}
+                    <button class="btn btn-outline-secondary btn-sm">Show</button>
+                </form>
+            {% endcall %}
+            <div class="card-body">
+                <ul class="list-unstyled svc-dayview mb-0">
+                    {% for s in day_view %}
+                    <li><span class="text-muted">{{ s.label }}</span>
+                        <span>{% for j in s.jobs %}<a href="{{ url_for('admin.admin_booking', booking_id=j.id) }}">{{ j.no }}</a> · {{ j.service_name }} · {{ j.zone_name }}{% if not loop.last %}<br>{% endif %}{% else %}
+                            Free{% if assign and assign.slot == s.slot and assign.day == day.isoformat() and assign.technician_id != pick %} ·
+                            <form method="POST" action="{{ url_for('admin.admin_booking_action', booking_id=assign.id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="assign"><input type="hidden" name="technician_id" value="{{ pick }}">
+                                <button class="btn btn-primary btn-sm">Assign {{ assign.no }} ({{ assign.contact_name.split(' ')[0] }})</button></form>{% endif %}{% endfor %}</span></li>
+                    {% endfor %}
+                </ul>
+                <p class="small text-muted mt-2 mb-0">Changing the technician on a job makes a new link and stops the old one.</p>
+            </div>
+        </div>
+        {% endif %}
+        <div class="card" id="add">
+            {% call card_head('Edit: ' ~ editing.name if editing else 'Add a technician', 'fa-user-plus') %}{% endcall %}
+            <div class="card-body">{{ tech_form(editing) }}</div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card">
+            {% call card_head('Who can see bookings', 'fa-user-shield') %}{% endcall %}
+            <div class="card-body">
+                <dl class="svc-facts">
+                    <dt>Owner</dt><dd>Everything, including refunds to M-Pesa, prices and technicians</dd>
+                    <dt>Manager</dt><dd>Bookings, quotes, assigning, moving, cancelling, refunds to the wallet</dd>
+                    <dt>Packer</dt><dd>No access to bookings</dd>
+                    <dt>Technician</dt><dd>Only their own job links</dd>
+                </dl>
+                <p class="small text-muted mt-2 mb-0">Matches the shop's staff roles (Members).</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

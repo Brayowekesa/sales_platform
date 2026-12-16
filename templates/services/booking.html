@@ -1,0 +1,132 @@
+{% extends "layout.html" %}
+{% from 'services/_ui.html' import timeline, calendar %}
+{% block meta_robots %}noindex{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ url_for('static', filename='css/services.css') }}">{% endblock %}
+{% block wa_text %}Hi {{ SITE_NAME }}, I have a question about my booking {{ b.no }}.{% endblock %}
+{% block content %}
+{% set repair = b.kind == 'repair' %}
+{% set word = 'call-out fee' if repair else 'deposit' %}
+{% set tech_first = (b.technician_name or '').split(' ')[0] %}
+<div class="svc-page">
+    <a class="svc-back" href="{{ url_for('services.my_bookings') }}"><i class="fas fa-chevron-left" aria-hidden="true"></i> My bookings</a>
+
+    {% if new and b.status in ('requested', 'confirmed') %}
+    <div class="svc-card is-ok">
+        <div class="svc-done-head"><i class="fas fa-check-circle" aria-hidden="true"></i>
+            <div><h1>You're booked</h1>
+                <p class="mb-0">Booking {{ b.no }}{% if b.amount_paid %} · {{ 'Full price' if b.pay_all else word|capitalize }} {{ b.amount_paid|money }} paid{% elif b.upfront_method == 'none' %} · waiting for the shop to confirm{% endif %}</p></div>
+        </div>
+    </div>
+    {% else %}
+    <h1 class="svc-title">{{ b.service_name }}</h1>
+    <p class="mb-3"><span class="svc-status {{ 'is-ok' if b.status in ('confirmed', 'done') else ('is-off' if b.status in ('cancelled', 'expired', 'declined') else '') }}">{{ headline }}</span>
+        <span class="text-muted small ml-1">Booking {{ b.no }}{% if b.status not in ('part_ordered', 'return_visit', 'workshop') %} · {{ when }}{% endif %}</span></p>
+    {% endif %}
+
+    {# ---------- Repair quote waiting for an answer ---------- #}
+    {% if repair and b.quote_status == 'sent' and b.status == 'arrived' %}
+    <section class="svc-card is-warn">
+        <h2>Your repair quote</h2>
+        <p class="small mb-2">{{ b.item }}.{% if b.quote_found %} {{ tech_first or 'The technician' }} found: {{ b.quote_found }}{% endif %}</p>
+        <table class="table table-sm svc-quote mb-1"><tbody>
+            {% for l in lines %}<tr><td>{{ l.label }}</td><td class="amount">{{ l.amount|money }}</td></tr>{% endfor %}
+            {% if b.travel_fee %}<tr><td>Travel fee</td><td class="amount">{{ b.travel_fee|money }}</td></tr>{% endif %}
+            {% if b.amount_paid %}<tr class="is-minus"><td>Call-out fee, already paid</td><td class="amount">− {{ b.amount_paid|money }}</td></tr>{% endif %}
+            <tr class="is-total"><td>To pay after the repair</td><td class="amount">{{ ((b.quote_total or 0) + (b.travel_fee or 0) - (b.amount_paid or 0))|money }}</td></tr>
+        </tbody></table>
+        {% if b.quote_warranty_part or b.quote_warranty_work %}<p class="small mb-2">{% if b.quote_warranty_part %}{{ b.quote_warranty_part }} warranty on the part{% endif %}{% if b.quote_warranty_part and b.quote_warranty_work %}, {% endif %}{% if b.quote_warranty_work %}{{ b.quote_warranty_work }} on the work{% endif %}.</p>{% endif %}
+        {% if b.quote_where == 'part' %}<p class="small mb-2">A part has to be ordered: {{ tech_first or 'the technician' }} comes back to fit it, with no extra call-out fee.</p>
+        {% elif b.quote_where == 'workshop' %}<p class="small mb-2">The repair is done at our workshop. You get a collection slip by SMS.</p>{% endif %}
+        <div class="svc-actions">
+            <form method="POST" action="{{ url_for('services.answer_quote', booking_id=b.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="answer" value="accept">
+                <button class="btn btn-cart btn-block">Accept and repair</button></form>
+            <form method="POST" action="{{ url_for('services.answer_quote', booking_id=b.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="answer" value="decline">
+                <button class="btn btn-outline-secondary btn-block">Decline</button></form>
+        </div>
+        <p class="svc-note">If you decline, {{ tech_first or 'the technician' }} leaves the item as it is and the call-out fee covers the check.</p>
+    </section>
+    {% endif %}
+
+    {# ---------- A part arrived: pick the return visit ---------- #}
+    {% if b.status == 'return_visit' and avail %}
+    <section class="svc-card is-warn">
+        <h2>Pick a day for the return visit</h2>
+        <p class="small">{{ tech_first or 'The technician' }} comes back to fit the new part. No extra call-out fee.</p>
+        <form method="POST" action="{{ url_for('services.change', booking_id=b.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="move">
+            {% if chips %}
+            <div class="svc-chips" id="day-chips">
+                {% for k in chips %}<label class="svc-chip"><input type="radio" name="day" value="{{ k }}" {{ 'checked' if loop.first }}><span><small>{{ avail[k].weekday }}</small>{{ avail[k].day }}</span></label>{% endfor %}
+                <button type="button" class="svc-chip p-0 border-0 bg-transparent" data-cal-open><span><small>Pick</small>date</span></button>
+            </div>
+            <div id="slots" class="mt-3">
+                {% for s in avail[chips[0]].slots %}<label class="svc-slot {{ 'is-full' if not s.left }}"><input type="radio" name="slot" value="{{ s.key }}" {{ 'disabled' if not s.left }}><span>{{ s.label }}</span><small>{{ (s.left ~ ' left') if s.left else 'Full' }}</small></label>{% endfor %}
+            </div>
+            <button class="btn btn-cart btn-block mt-2">Book the return visit</button>
+            {% else %}<p class="mb-0">No free times right now. Ask us on WhatsApp.</p>{% endif %}
+        </form>
+    </section>
+    {{ calendar(months, '', '', rules) }}
+    <script type="application/json" id="svc-avail">{{ avail|tojson }}</script>
+    {% endif %}
+
+    {# ---------- The facts ---------- #}
+    <section class="svc-card">
+        <dl class="svc-facts">
+            <dt>Service</dt><dd>{{ b.service_name }}{% if b.option_label %}, {{ b.option_label }}{% endif %}{% if b.addon_label %}<small>+ {{ b.addon_label }}</small>{% endif %}</dd>
+            {% if b.item %}<dt>Item</dt><dd>{{ b.item }}{% if b.problem %}<small>"{{ b.problem }}"</small>{% endif %}</dd>{% endif %}
+            {% if b.status not in ('part_ordered', 'return_visit', 'workshop') %}<dt>When</dt><dd>{{ when }}</dd>{% endif %}
+            <dt>Where</dt><dd>{{ b.zone_name }}{% if b.address %}, {{ b.address }}{% endif %}{% if b.landmark %}<small>{{ b.landmark }}</small>{% endif %}</dd>
+            {% if order %}<dt>Order</dt><dd><a href="{{ url_for('orders.order_details', order_id=order.id) }}">{{ order.ref or ('#' ~ order.id) }}</a></dd>{% endif %}
+            {% if b.status not in ('cancelled', 'expired') %}
+            {% if total is not none %}
+            <dt>{{ 'Paid' if left <= 0 else 'Left to pay' }}</dt><dd>{{ (total if left <= 0 else left)|money }}{% if left > 0 and b.status != 'done' %}<small>after the job, by M-Pesa or cash</small>{% endif %}</dd>
+            {% elif repair %}
+            <dt>Call-out fee</dt><dd>{{ b.upfront_due|money }}<small>{{ 'Paid, counts toward the repair' if b.amount_paid else 'Pay after the visit' }}</small></dd>
+            {% endif %}
+            {% endif %}
+            {% if b.refund_due %}<dt>Refund</dt><dd>{{ b.refund_due|money }}<small>We'll send it back to your M-Pesa.</small></dd>{% endif %}
+            {% if b.refunded_amount %}<dt>Refunded</dt><dd>{{ b.refunded_amount|money }}<small>{{ 'In your shop wallet' if not b.is_guest else 'Sent to your M-Pesa' }}</small></dd>{% endif %}
+        </dl>
+    </section>
+
+    {# ---------- Technician and PIN ---------- #}
+    {% if b.technician_name and b.status in ('confirmed', 'on_way', 'arrived') %}
+    <section class="svc-card">
+        <div class="svc-tech mb-3">
+            <span class="svc-avatar">{{ b.technician_name[:1]|upper }}{{ (b.technician_name.split(' ')[-1][:1]|upper) if ' ' in b.technician_name }}</span>
+            <div><strong>{{ b.technician_name.split(' ')[0] }}{% if ' ' in b.technician_name %} {{ b.technician_name.split(' ')[-1][:1] }}.{% endif %}</strong>
+                <div class="small text-muted">{{ {'confirmed': 'Your technician', 'on_way': 'Your technician, on the way', 'arrived': 'Your technician, at your home now'}[b.status] }}</div></div>
+            {% if b.status in ('on_way', 'arrived') %}<a class="btn btn-outline-primary btn-sm ml-auto" href="tel:{{ b.technician_phone }}"><i class="fas fa-phone-alt" aria-hidden="true"></i><span class="sr-only">Call</span></a>{% endif %}
+        </div>
+        {% if b.job_pin %}
+        <div class="svc-pin"><div><span class="small">Your job PIN</span><div class="small">Give it to {{ tech_first }} only when the work is done{% if not repair %} and your TV works{% endif %}.</div></div><strong>{{ b.job_pin }}</strong></div>
+        <p class="svc-note">We also send it by SMS when {{ tech_first }} is on the way. Can't find it? {{ tech_first }} can ask the shop to call you and confirm instead.</p>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    {# ---------- Progress ---------- #}
+    <section class="svc-card">
+        <h2>{{ 'What happens next' if new else 'Progress' }}</h2>
+        {{ timeline(steps) }}
+        {% if repair and b.status not in ('done', 'cancelled', 'declined', 'expired') and b.quote_where not in ('part', 'workshop') %}
+        <p class="svc-note mb-0">If the item has to go to our workshop or a part has to be ordered, those steps show here with dates.</p>
+        {% elif b.status == 'workshop' or b.quote_where == 'workshop' %}
+        <p class="svc-note mb-0">For a repair at our workshop the steps are Collected (you get a collection slip by SMS), Being repaired, Ready, then Delivered back or Collected by you.</p>
+        {% endif %}
+    </section>
+
+    <div class="svc-actions">
+        {% if can_change %}<a class="btn btn-outline-primary" href="{{ url_for('services.change', booking_id=b.id) }}">Move or cancel</a>
+        {% elif b.status in ('requested', 'confirmed') or b.status == 'done' %}<a class="btn btn-outline-secondary" href="{{ url_for('services.services_page') }}">Book another</a>{% endif %}
+        {% if b.status in ('requested', 'confirmed') %}<a class="btn btn-outline-secondary" href="{{ url_for('services.calendar_file', booking_id=b.id) }}"><i class="fas fa-calendar-alt mr-1" aria-hidden="true"></i> Add to calendar</a>{% endif %}
+        {% if SHOP.whatsapp_link %}<a class="btn btn-outline-success" href="{{ SHOP.whatsapp_link }}?text={{ ('Hi, I have a question about booking ' ~ b.no)|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> Help on WhatsApp</a>{% endif %}
+    </div>
+    {% if b.status in ('requested', 'confirmed') %}
+    <p class="svc-note svc-center mt-3">{% if free %}Move for free until {{ free_until }}.{% else %}The free time to move or cancel has passed.{% endif %}{% if b.status == 'confirmed' or b.upfront_method != 'none' %} Your job PIN comes by SMS on the day.{% endif %}</p>
+    {% endif %}
+    {% if b.is_guest %}<p class="svc-note svc-center">Keep the link we texted you to open this booking again.</p>{% endif %}
+</div>
+{% endblock %}
+{% block scripts_extra %}<script src="{{ url_for('static', filename='js/services.js') }}"></script>{% endblock %}

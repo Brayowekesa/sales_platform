@@ -1,0 +1,233 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import card_head %}
+{% block admin_title %}{{ b.no }} · {{ b.service_name }}{% endblock %}
+
+{% macro act(name, label, cls='btn-outline-secondary', confirm=None) -%}
+<form method="POST" action="{{ url_for('admin.admin_booking_action', booking_id=b.id) }}" {% if confirm %}onsubmit="return confirm({{ confirm|tojson }})"{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="{{ name }}">
+    <button class="btn {{ cls }} btn-sm">{{ label }}</button>
+</form>
+{%- endmacro %}
+
+{% block admin_content %}
+{% set repair = b.kind == 'repair' %}
+{% set post = url_for('admin.admin_booking_action', booking_id=b.id) %}
+<nav class="small mb-1 svc-no-print"><a href="{{ url_for('admin.admin_bookings') }}">Bookings</a> / {{ b.no }}</nav>
+<div class="dash-head admin-page-head">
+    <div>
+        <h1 class="dash-title d-inline-block mr-2">{{ b.no }} · {{ b.service_name }}</h1>
+        <span class="svc-next {{ 'is-hot' if next_step }}">{{ status_label }}</span>
+        {% if next_step %}<p class="admin-page-note mb-0">Next step: <strong>{{ next_step }}</strong></p>{% endif %}
+    </div>
+    <div class="dash-head-actions svc-no-print">
+        <a class="btn btn-outline-success btn-sm" href="https://wa.me/{{ wa }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> WhatsApp customer</a>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()"><i class="fas fa-print mr-1" aria-hidden="true"></i> Print job sheet</button>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-7">
+        <div class="card">
+            {% call card_head('Customer and job', 'fa-user') %}{% endcall %}
+            <div class="card-body">
+                <dl class="svc-facts">
+                    <dt>Customer</dt><dd>{{ b.contact_name }} · <a href="tel:{{ b.contact_phone }}">{{ b.contact_phone }}</a> · {{ 'has an account' if has_account else 'guest' }}</dd>
+                    <dt>Address</dt><dd>{{ b.zone_name }}{% if b.address %}, {{ b.address }}{% endif %}{% if b.landmark or b.lat is not none %}<small>{{ b.landmark or '' }}{% if b.lat is not none %} · <a href="https://www.google.com/maps/search/?api=1&query={{ b.lat }},{{ b.lng }}" target="_blank" rel="noopener">Map</a>{% endif %}</small>{% endif %}</dd>
+                    {% if b.option_label or b.addon_label %}<dt>Job</dt><dd>{{ b.option_label or b.service_name }}{% if b.addon_label %} + {{ b.addon_label }}{% elif 'mount' in b.service_name|lower %} · customer has a bracket{% endif %}</dd>{% endif %}
+                    {% if b.item %}<dt>Item</dt><dd>{{ b.item }}{% if order %}, bought here (<a href="{{ url_for('admin.admin_order_details', order_id=order.id) }}">order {{ order.ref or ('#' ~ order.id) }}</a>){% endif %}</dd>{% elif order %}<dt>Order</dt><dd><a href="{{ url_for('admin.admin_order_details', order_id=order.id) }}">{{ order.ref or ('#' ~ order.id) }}</a></dd>{% endif %}
+                    {% if b.problem %}<dt>Problem</dt><dd>"{{ b.problem }}"</dd>{% endif %}
+                    {% if b.customer_note %}<dt>Note</dt><dd>{{ b.customer_note }}</dd>{% endif %}
+                </dl>
+                {% if photos %}
+                <div class="svc-photo-row">{% for p in photos %}<a href="{{ url_for('services.booking_photo', booking_id=b.id, photo_id=p.id) }}" target="_blank"><img src="{{ url_for('services.booking_photo', booking_id=b.id, photo_id=p.id) }}" alt="{{ p.who|capitalize }} photo {{ loop.index }}" loading="lazy"><span>{{ p.who|capitalize }}</span></a>{% endfor %}</div>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if repair %}
+        <div class="card">
+            {% call card_head('Quote', 'fa-file-invoice') %}{% if b.quote_status %}<span class="text-muted small">{{ {'draft': 'Being written', 'check': 'Over the limit: check it', 'sent': 'With the customer', 'accepted': 'Accepted', 'declined': 'Declined'}[b.quote_status] }}</span>{% endif %}{% endcall %}
+            <div class="card-body">
+                {% if lines %}
+                {% if b.quote_found %}<p class="small text-muted">Found: {{ b.quote_found }}{% if b.quote_where %} · {{ {'here': 'fix at the home', 'part': 'needs a part', 'workshop': 'workshop'}[b.quote_where] }}{% endif %}</p>{% endif %}
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Line</th><th>Warranty</th><th class="svc-line-money">Amount</th></tr></thead>
+                    <tbody>
+                    {% for l in lines %}<tr><td>{{ l.label }}{% if l.kind == 'part' %} (part){% endif %}</td><td>{{ (b.quote_warranty_part if l.kind == 'part' else b.quote_warranty_work) or '-' }}</td><td class="svc-line-money">{{ l.amount|money }}</td></tr>{% endfor %}
+                    {% if b.travel_fee %}<tr><td>Travel fee</td><td></td><td class="svc-line-money">{{ b.travel_fee|money }}</td></tr>{% endif %}
+                    {% if b.amount_paid %}<tr class="text-success"><td>Paid so far</td><td></td><td class="svc-line-money">− {{ b.amount_paid|money }}</td></tr>{% endif %}
+                    <tr><th colspan="2">Due after the repair</th><th class="svc-line-money">{{ ((b.quote_total or 0) + (b.travel_fee or 0) - (b.amount_paid or 0))|money }}</th></tr>
+                    </tbody>
+                </table>
+                {% if b.quote_status == 'check' %}
+                <div class="d-flex flex-wrap mt-3 svc-no-print" style="gap:.5rem">{{ act('approve_quote', 'Approve and send to the customer', 'btn-primary') }}</div>
+                <p class="small text-muted mt-2 mb-0">It's over {{ rules.quote_limit|money }}, so it waits for you. Call the technician to change it, or decline it with the customer.</p>
+                {% endif %}
+                {% else %}
+                <p class="text-muted mb-0">{{ 'The technician writes the quote after arriving.' if b.status in ('requested', 'confirmed', 'on_way', 'arrived') else 'No quote.' }}</p>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="card">
+            {% call card_head('Timeline', 'fa-history') %}{% endcall %}
+            <div class="card-body">
+                <ul class="svc-timeline-admin">
+                    {% for e in events|reverse %}
+                    <li class="{{ 'is-staff' if e.staff_only }}"><span class="when">{{ e.created_at|localtime('%d %b, %H:%M') }}</span><span>{% if e.staff_only %}<i class="fas fa-lock mr-1" aria-hidden="true" title="Staff only"></i>{% endif %}{{ e.note or e.kind|replace('_', ' ')|capitalize }}{% if e.who and e.who != 'customer' %} <span class="text-muted">· {{ e.who }}</span>{% endif %}</span></li>
+                    {% endfor %}
+                </ul>
+                <form method="POST" action="{{ post }}" class="d-flex mt-3 svc-no-print" style="gap:.5rem">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="note">
+                    <input class="form-control form-control-sm" name="note" maxlength="500" placeholder="Add a staff note" aria-label="Staff note">
+                    <button class="btn btn-outline-secondary btn-sm">Add</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5 svc-side">
+        <div class="card">
+            {% call card_head('When', 'fa-calendar-alt') %}{% endcall %}
+            <div class="card-body">
+                {% if b.status == 'return_visit' %}<p><strong>Return visit not booked yet.</strong> The customer can pick a day from their booking page, or book it here.</p>
+                {% elif b.status in ('part_ordered', 'workshop') %}<p class="mb-2"><strong>{{ 'Part ordered' if b.status == 'part_ordered' else 'At the workshop' }}</strong>{% if b.part_expected and b.status == 'part_ordered' %}<br><span class="text-muted">Expected {{ b.part_expected }}</span>{% endif %}</p>
+                {% else %}<p class="mb-2"><strong>{{ day_text }}</strong>{% if b.return_visit %} (return visit){% endif %}<br><span class="text-muted">{{ slot_text }}</span></p>{% endif %}
+                {% if b.status in ('requested', 'confirmed', 'on_way', 'return_visit') %}
+                <details {{ 'open' if b.status == 'return_visit' }}>
+                    <summary class="btn btn-outline-secondary btn-sm">{{ 'Book the return visit' if b.status == 'return_visit' else 'Move to another time' }}</summary>
+                    <form method="POST" action="{{ post }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="move">
+                        <div class="form-group"><label class="small" for="move-day">Day</label>
+                            <select class="form-control form-control-sm" id="move-day" name="day">{% for k, a in avail.items() if not a.full %}<option value="{{ k }}" {{ 'selected' if k == b.day }}>{{ a.label }}</option>{% endfor %}</select></div>
+                        <div class="form-group"><label class="small" for="move-slot">Time</label>
+                            <select class="form-control form-control-sm" id="move-slot" name="slot">{% for s, label in slot_choices %}<option value="{{ s }}" {{ 'selected' if s == b.slot }}>{{ label }}</option>{% endfor %}</select></div>
+                        <button class="btn btn-primary btn-sm">{{ 'Book it' if b.status == 'return_visit' else 'Move' }}</button>
+                        <p class="small text-muted mt-2 mb-0">The customer {{ 'and technician get' if b.technician_id else 'gets' }} an SMS. Staff moves are always free.</p>
+                    </form>
+                </details>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card">
+            {% call card_head('Technician', 'fa-user-cog') %}{% endcall %}
+            <div class="card-body">
+                {% if b.status not in ('cancelled', 'expired', 'done', 'declined', 'held') %}
+                <form method="POST" action="{{ post }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="assign">
+                    <label class="small" for="technician_id">{{ 'Assigned to' if b.technician_id else 'Assign to' }}</label>
+                    <select class="form-control form-control-sm mb-2" id="technician_id" name="technician_id" required>
+                        {% if not b.technician_id %}<option value="">Pick a technician</option>{% endif %}
+                        {% for t in techs %}<option value="{{ t.id }}" {{ 'selected' if t.id == b.technician_id }}>{{ t.name }}{% if not t.fits %} (doesn't usually do this){% endif %}{% if t.off_day == b.day %} (off that day){% endif %} · {{ t.jobs_that_day }} job{{ 's' if t.jobs_that_day != 1 }} that day</option>{% endfor %}
+                    </select>
+                    {% if not techs %}<p class="small text-danger">No technicians yet. <a href="{{ url_for('admin.admin_technicians') }}">Add one</a>.</p>{% endif %}
+                    <button class="btn {{ 'btn-primary' if b.status == 'requested' else 'btn-outline-secondary' }} btn-sm">{{ 'Confirm and assign' if b.status == 'requested' else ('Change technician' if b.technician_id else 'Assign') }}</button>
+                </form>
+                {% if job_link %}
+                <div class="d-flex mt-1" style="gap:.4rem">
+                    <div class="flex-fill">{{ act('resend_link', 'Resend job link') }}</div>
+                    <a class="btn btn-outline-success btn-sm flex-fill" href="{{ tech_wa }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> WhatsApp link</a>
+                </div>
+                <input type="text" class="form-control form-control-sm" id="job-link" value="{{ job_link }}" readonly aria-label="Job link">
+                {% endif %}
+                <p class="small text-muted mt-2 mb-0">Changing the technician makes a new job link and stops the old one.{% if b.job_pin %} Job PIN: <strong>{{ b.job_pin }}</strong> (the customer has it).{% endif %}</p>
+                {% else %}
+                <p class="mb-0">{{ b.technician_name or 'No technician' }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card">
+            {% call card_head('Money', 'fa-money-bill-wave') %}{% endcall %}
+            <div class="card-body">
+                <dl class="svc-facts">
+                    <dt>{{ 'Call-out fee' if repair else 'Deposit' }}</dt><dd>{% if b.upfront_method == 'none' %}None (M-Pesa was off){% elif b.upfront_method == 'staff' %}None (booked by phone){% else %}{{ b.upfront_due|money }}{% if b.pay_all %} (paid in full){% endif %}{% endif %}</dd>
+                    <dt>Received</dt><dd>{{ b.amount_paid|money }}{% if b.wallet_used %}<small>{{ b.wallet_used|money }} from the wallet</small>{% endif %}</dd>
+                    {% if total is not none %}<dt>{{ 'Total' }}</dt><dd>{{ total|money }}</dd><dt>Left to pay</dt><dd>{{ left|money }}</dd>{% endif %}
+                    {% if b.cash_to_confirm %}<dt>Cash to confirm</dt><dd class="svc-money-hot">{{ b.cash_to_confirm|money }}</dd>{% endif %}
+                    {% if b.refund_due %}<dt>Refund due</dt><dd class="svc-money-hot">{{ b.refund_due|money }}</dd>{% endif %}
+                    {% if b.refunded_amount %}<dt>Refunded</dt><dd>{{ b.refunded_amount|money }}</dd>{% endif %}
+                    <dt>Status</dt><dd>{{ money_label }}</dd>
+                </dl>
+                <div class="mt-3">
+                {% if b.cash_to_confirm %}{{ act('confirm_cash', 'Confirm cash received (' ~ (b.cash_to_confirm|money) ~ ')', 'btn-primary') }}{% endif %}
+                {% if mpesa_on and (left > 0 or b.status == 'held') and b.status not in ('cancelled', 'expired') %}{{ act('prompt', 'Send M-Pesa prompt') }}{% endif %}
+                {% if b.status not in ('cancelled', 'expired') %}
+                <details>
+                    <summary class="btn btn-outline-secondary btn-sm">Record cash received</summary>
+                    <form method="POST" action="{{ post }}" class="d-flex" style="gap:.4rem">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="record_cash">
+                        <input class="form-control form-control-sm" name="amount" inputmode="numeric" value="{{ left|int if left else '' }}" aria-label="Amount received">
+                        <button class="btn btn-primary btn-sm" style="width:auto">Save</button>
+                    </form>
+                </details>
+                {% endif %}
+                {% if b.refund_due and can_refund %}
+                <details>
+                    <summary class="btn btn-outline-secondary btn-sm">Record refund sent by M-Pesa</summary>
+                    <form method="POST" action="{{ post }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="mpesa_refund">
+                        <input class="form-control form-control-sm mb-1" name="amount" value="{{ b.refund_due|int }}" aria-label="Amount sent back">
+                        <input class="form-control form-control-sm mb-1" name="reference" placeholder="M-Pesa code" aria-label="M-Pesa code">
+                        <button class="btn btn-primary btn-sm">Save</button>
+                    </form>
+                </details>
+                {% elif b.refund_due %}<p class="small text-muted">Sending money back by M-Pesa is for the owner.</p>{% endif %}
+                </div>
+            </div>
+        </div>
+
+        {% if b.status not in ('cancelled', 'expired', 'done', 'declined') %}
+        <div class="card">
+            {% call card_head('Other actions', 'fa-tasks') %}{% endcall %}
+            <div class="card-body">
+                {% if repair and b.status == 'arrived' and b.quote_status in ('sent', 'draft', 'check') %}
+                    {% if b.quote_status != 'check' %}{{ act('accept_phone', 'Customer accepted by phone') }}{% endif %}
+                    {{ act('decline_quote', 'Mark quote declined', confirm='Mark the quote declined? The call-out fee covers the check.') }}
+                {% endif %}
+                {% if repair and b.status == 'arrived' and b.quote_status == 'accepted' %}
+                    {{ act('to_workshop', 'Take to workshop') }}
+                    <details><summary class="btn btn-outline-secondary btn-sm">Order a part</summary>
+                        <form method="POST" action="{{ post }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="order_part">
+                            <label class="small" for="expected">Expected</label><input type="date" class="form-control form-control-sm mb-1" id="expected" name="expected" min="{{ today }}" required>
+                            <button class="btn btn-primary btn-sm">Save</button></form></details>
+                {% endif %}
+                {% if b.status == 'part_ordered' %}
+                    {{ act('part_arrived', 'Part arrived: ask the customer for a day', 'btn-primary') }}
+                    <details><summary class="btn btn-outline-secondary btn-sm">Change the expected date</summary>
+                        <form method="POST" action="{{ post }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="order_part">
+                            <input type="date" class="form-control form-control-sm mb-1" name="expected" value="{{ b.part_expected or '' }}" required aria-label="Expected date">
+                            <button class="btn btn-primary btn-sm">Save</button></form></details>
+                {% endif %}
+                {% if b.status == 'workshop' and b.workshop_step != 'ready' %}
+                    {{ act('workshop_next', 'Mark ' ~ ('being repaired' if (b.workshop_step or 'collected') == 'collected' else 'ready'), 'btn-primary') }}
+                {% endif %}
+                {% if (b.status in ('arrived', 'on_way', 'confirmed') and (not repair or b.quote_status == 'accepted')) or (b.status == 'workshop' and b.workshop_step == 'ready') %}
+                <details {{ 'open' if b.staff_call }}>
+                    <summary class="btn btn-outline-secondary btn-sm">{{ 'Item returned: mark done' if b.status == 'workshop' else 'Confirm job done by phone (no PIN)' }}</summary>
+                    <form method="POST" action="{{ post }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="finish_phone">
+                        <input class="form-control form-control-sm mb-1" name="reason" maxlength="200" required placeholder="How you confirmed, e.g. Called Grace, TV is up" aria-label="How you confirmed">
+                        <button class="btn btn-primary btn-sm">Mark done</button></form>
+                </details>
+                {% endif %}
+                <details>
+                    <summary class="btn btn-outline-danger btn-sm">Cancel booking</summary>
+                    <form method="POST" action="{{ post }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="cancel">
+                        <input class="form-control form-control-sm mb-1" name="reason" maxlength="200" placeholder="Why (the customer sees this)" aria-label="Why">
+                        {% if b.amount_paid - b.refunded_amount - b.refund_due > 0 %}
+                        <div class="custom-control custom-checkbox mb-2">
+                            <input type="checkbox" class="custom-control-input" id="refund" name="refund" value="1" {{ 'checked' if refund_free or b.status == 'requested' }}>
+                            <label class="custom-control-label small" for="refund">Give back {{ (b.amount_paid - b.refunded_amount - b.refund_due)|money }} {{ 'to their wallet' if has_account else '(owed by M-Pesa: guest)' }}</label>
+                        </div>
+                        {% endif %}
+                        <button class="btn btn-danger btn-sm">Cancel the booking</button></form>
+                </details>
+                <p class="small text-muted mb-0">Cancel before {{ rules.cutoff_label }} the day before: the call-out or deposit goes back to the customer's wallet. Later, or after the technician has come: the call-out is kept. Sending money back by M-Pesa is for the owner only.</p>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -22,6 +22,7 @@ Staff run everything from the admin panel at `/admin`.
 | **M-Pesa + cash on delivery** | STK push to the customer's phone, with a protected callback. Or pay when the parcel arrives. |
 | **Delivery zones and pickup points** | Each zone has its own fee, optional free-delivery amount and delivery time. Pickup points have no address form. |
 | **Wallet (shop coins)** | Customers send money to the shop and keep it as coins (1 coin = KSh 1) until they choose to spend it at checkout, in full or in part. Cancelled orders, wallet refunds on returns and Pamoja deal savings go back in. It never expires, has a top-up limit, and staff record top-ups and pay-backs with the M-Pesa code. |
+| **Services (installs and repairs)** | Customers book TV mounting, setup or a repair for a day and time window, holding it with a small M-Pesa deposit or call-out fee. Technicians get a job link (no account), send repair quotes the customer accepts on their phone, and finish with the customer's PIN. Free to move or cancel until 6 pm the day before. Staff manage it under *Bookings*. |
 | **Admin two-step login** | Authenticator-app codes and recovery codes. On the Docker setup admins must turn it on. |
 
 Also included: product photo galleries, categories, search, reviews, wishlist, order tracking,

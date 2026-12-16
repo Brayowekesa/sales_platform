@@ -1,0 +1,425 @@
+"""What happens to a service booking: booking, confirming and assigning, moving, cancelling, the
+technician's steps, repair quotes, finishing with the customer's PIN, and the staff actions.
+
+Each function changes the database inside the caller's transaction and returns what to tell people;
+the caller commits first and then calls the matching *_messages function, so no message goes out for a
+change that didn't happen.
+"""
+import secrets
+from datetime import timedelta
+
+from shop import booking_payments as BP, services as SV
+from shop.services import BookingError, add_event, when_label
+
+
+def _set(conn, booking_id, **cols):
+    keys = ', '.join(f'{k} = ?' for k in cols)
+    conn.execute(f'UPDATE service_bookings SET {keys} WHERE id = ?', (*cols.values(), booking_id))
+
+
+def _move_status(conn, b, new, allowed, **cols):
+    """Change status only if it's still one of `allowed` (two taps or two staff at once: one wins)."""
+    keys = ''.join(f', {k} = ?' for k in cols)
+    cur = conn.execute(f"UPDATE service_bookings SET status = ?{keys} WHERE id = ? AND status IN ({','.join('?' * len(allowed))})",
+                       (new, *cols.values(), b['id'], *allowed))
+    if cur.rowcount == 0:
+        raise BookingError('This booking was just changed. Please reload the page.')
+
+
+# ---------------------------------------------------------------- booking
+def create(conn, service, d, r=None):
+    """Save a new booking from checked form values `d`. Returns its id.
+    d['pay']: deposit (M-Pesa), all (M-Pesa, full price), wallet, none (M-Pesa off: pay after) or staff."""
+    r = r or SV.rules()
+    SV.lock_slot(conn, service['id'], d['day'], d['slot'])
+    SV.check_slot(conn, service, d['day'], d['slot'], r)
+    pay = d['pay']
+    total = None
+    if service['kind'] == SV.FIXED:
+        total = SV.money(d['option_price'] + d['addon_price'] + d['travel_fee'])
+    upfront = 0.0
+    if pay in ('deposit', 'wallet'):
+        upfront = SV.money(service['upfront'])
+        if total is not None:
+            upfront = min(upfront, total)
+    elif pay == 'all':
+        upfront = total if total is not None else SV.money(service['upfront'])
+    held = pay in ('deposit', 'all') and upfront > 0
+    hold_until = SV.utc_text(SV.now_local() + timedelta(minutes=r['hold_minutes'])) if held else None
+    method = {'deposit': 'mpesa', 'all': 'mpesa', 'wallet': 'wallet', 'none': 'none', 'staff': 'staff'}[pay]
+    if not upfront and method in ('mpesa', 'wallet'):
+        method = 'none'
+    booking_id = conn.execute('''INSERT INTO service_bookings (user_id, service_id, order_id, option_label, option_price, addon_label,
+            addon_price, travel_fee, item, problem, customer_note, contact_name, contact_phone, zone_id, zone_name, address, landmark,
+            lat, lng, day, slot, status, hold_until, upfront_due, pay_all, upfront_method, checkout_token)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+                              (d['user_id'], service['id'], d.get('order_id'), d.get('option_label'), d['option_price'],
+                               d.get('addon_label'), d['addon_price'], d['travel_fee'], d.get('item'), d.get('problem'),
+                               d.get('customer_note'), d['contact_name'], d['contact_phone'], d['zone_id'], d['zone_name'],
+                               d.get('address'), d.get('landmark'), d.get('lat'), d.get('lng'), d['day'], d['slot'],
+                               SV.HELD if held else SV.REQUESTED, hold_until, upfront, 1 if pay == 'all' else 0, method,
+                               d.get('token'))).lastrowid
+    who = d.get('booked_by') or 'customer'
+    add_event(conn, booking_id, 'booked', 'Booked by phone with the shop' if pay == 'staff' else 'Booked online', who=who)
+    b = SV.load(conn, booking_id)
+    if pay == 'wallet' and upfront:
+        BP.pay_from_wallet(conn, b, upfront)
+        add_event(conn, booking_id, 'paid', f"{SV.upfront_word(b).capitalize()} KSh {upfront:,.0f} paid from the shop wallet")
+    SV.refresh_payment(conn, booking_id)
+    return booking_id
+
+
+def booked_messages(b):
+    pay = ''
+    if b['upfront_method'] == 'none':
+        pay = " We'll call you to confirm before the day. Pay after the job."
+    SV.tell_customer(b, f"We have your booking {b['no']}: {b['service_name']}, {when_label(b, False)}. "
+                        f"We'll confirm and assign a technician soon.{pay} Your booking: {SV.customer_url(b['id'])}",
+                     subject=f"Booking {b['no']} received")
+    SV.tell_staff(b, 'New service booking')
+
+
+# ---------------------------------------------------------------- confirm and assign
+def assign(conn, b, technician_id, staff_name):
+    """Confirm a new request with a technician, or change the technician (a new job link; the old one stops).
+    Returns the previous technician's phone (to tell them), or None."""
+    if b['status'] in SV.CLOSED or b['status'] == SV.HELD:
+        raise BookingError("This booking can't be assigned now.")
+    tech = conn.execute('SELECT * FROM technicians WHERE id = ? AND is_active = 1', (technician_id,)).fetchone()
+    if not tech:
+        raise BookingError('Pick a technician.')
+    old_phone = b['technician_phone'] if b['technician_id'] and b['technician_id'] != tech['id'] else None
+    cols = {'technician_id': tech['id'], 'link_version': (b['link_version'] or 0) + 1, 'job_pin': b['job_pin'] or SV.new_pin(),
+            'staff_call': None}
+    if b['status'] == SV.REQUESTED:
+        _move_status(conn, b, SV.CONFIRMED, (SV.REQUESTED,), confirmed_at=SV.utc_text(SV.now_local()), **cols)
+        add_event(conn, b['id'], 'confirmed', f"Confirmed with {tech['name']}, job link sent", who=staff_name)
+    else:
+        _set(conn, b['id'], **cols)
+        add_event(conn, b['id'], 'assigned', f"Technician changed to {tech['name']}, new job link sent", who=staff_name)
+    return old_phone
+
+
+def assign_messages(b, old_phone, first_time):
+    if first_time:
+        SV.tell_customer(b, f"Booking {b['no']} is confirmed: {b['technician_name'].split()[0]} comes {when_label(b, False)} "
+                            f"and calls before coming. Your job PIN comes by SMS on the day. {SV.customer_url(b['id'])}")
+    SV.tell_technician(b, f"Job {b['no']}: {b['service_name']}, {when_label(b, False)}, {b['zone_name'] or ''}. "
+                          f"Open the job: {SV.job_url(b)}")
+    if old_phone:
+        from shop import outbox
+        from shop.helpers import SITE_NAME
+        from shop.notifications import sms_enabled
+        if sms_enabled():
+            outbox.queue('sms', old_phone, f'{SITE_NAME}: job {b["no"]} has moved to another technician. Your link no longer works.')
+
+
+# ---------------------------------------------------------------- move and cancel
+def move(conn, b, day, slot, who, staff=False, r=None):
+    """Move to another day and time window. Customers: free until the cut-off, then once more (the deposit
+    or call-out is then kept). A part's return visit is booked with this too. Returns a note for the customer."""
+    r = r or SV.rules()
+    movable = (SV.REQUESTED, SV.CONFIRMED, SV.RETURN_VISIT) if not staff else (SV.REQUESTED, SV.CONFIRMED, SV.ON_WAY, SV.RETURN_VISIT, SV.ARRIVED)
+    if b['status'] not in movable:
+        raise BookingError("This booking can't be moved now. Call or WhatsApp the shop.")
+    free = staff or SV.change_is_free(b, r) or b['status'] == SV.RETURN_VISIT
+    if not free and b['moves']:
+        raise BookingError("You've already moved this booking once after the free time. Call or WhatsApp the shop.")
+    if (day, slot) == (b['day'], b['slot']) and b['status'] != SV.RETURN_VISIT:
+        raise BookingError('That is the time you already have.')
+    SV.lock_slot(conn, b['service_id'], day, slot)
+    service = SV.get_service(conn, b['service_id'], active_only=False)
+    SV.check_slot(conn, service, day, slot, r, exclude_id=b['id'])
+    cols = {'day': day, 'slot': slot}
+    if not free:
+        cols['moves'] = (b['moves'] or 0) + 1
+    if b['status'] == SV.RETURN_VISIT:
+        _move_status(conn, b, SV.CONFIRMED, (SV.RETURN_VISIT,), return_visit=1, **cols)
+        add_event(conn, b['id'], 'return_booked', f"Return visit booked for {SV.day_label(day)}, {SV.slot_label(slot, False)}", who=who)
+        return 'return'
+    if b['status'] == SV.ON_WAY:
+        cols['status'] = SV.CONFIRMED
+    _set(conn, b['id'], **cols)
+    note = f"Moved from {when_label(b, False)} to {SV.day_label(day)}, {SV.slot_label(slot, False)}"
+    if not free:
+        note += f". After the free time, so the {SV.upfront_word(b)} is kept"
+    add_event(conn, b['id'], 'moved', note, who=who)
+    return 'free' if free else 'kept'
+
+
+def moved_messages(b, kind):
+    if kind == 'return':
+        SV.tell_customer(b, f"Return visit for {b['no']} booked: {when_label(b, False)}. {SV.customer_url(b['id'])}")
+        SV.tell_staff(b, 'Return visit booked')
+    else:
+        SV.tell_customer(b, f"Booking {b['no']} moved to {when_label(b, False)}. {SV.customer_url(b['id'])}")
+    if b['technician_id']:
+        SV.tell_technician(b, f"Job {b['no']} is now {when_label(b, False)}. {SV.job_url(b)}")
+
+
+def refund_is_free(b, r=None):
+    """Cancelled now, does the money go back? Only before the cut-off, and not after a late move."""
+    return SV.change_is_free(b, r) and not b['moves']
+
+
+def cancel(conn, b, who, reason, refund=None, staff_id=None, staff=False, r=None):
+    """Cancel. Money paid comes back (wallet, or owed to a guest) when `refund` (default: the free rule).
+    Returns (how, amount): how is 'wallet', 'owed' or None."""
+    allowed = (SV.HELD, SV.REQUESTED, SV.CONFIRMED) if not staff else tuple(s for s in SV.OPEN)
+    if b['status'] not in allowed:
+        raise BookingError("This booking can't be cancelled here now. Call or WhatsApp the shop.")
+    if refund is None:
+        refund = refund_is_free(b, r)
+    _move_status(conn, b, SV.CANCELLED, allowed, cancel_reason=(reason or '')[:200] or None, hold_until=None)
+    net = SV.money((b['amount_paid'] or 0) - (b['refunded_amount'] or 0) - (b['refund_due'] or 0))
+    how, amount = (None, 0)
+    if refund and net > 0:
+        how, amount = BP.refund(conn, b, net, staff_id=staff_id)
+    note = 'Cancelled' + (f': {reason}' if reason else '')
+    if how == 'wallet':
+        note += f'. KSh {amount:,.0f} back in the shop wallet'
+    elif how == 'owed':
+        note += f'. KSh {amount:,.0f} to be sent back by M-Pesa'
+    elif net > 0:
+        note += f'. The {SV.upfront_word(b)} of KSh {net:,.0f} is kept'
+    add_event(conn, b['id'], 'cancelled', note, who=who)
+    SV.refresh_payment(conn, b['id'])
+    return how, amount
+
+
+def cancelled_messages(b, how, amount, by_customer=True):
+    money_note = {'wallet': f' KSh {amount:,.0f} is back in your shop wallet.',
+                  'owed': f" We'll send KSh {amount:,.0f} back to your M-Pesa."}.get(how, '')
+    SV.tell_customer(b, f"Booking {b['no']} ({b['service_name']}, {when_label(b, False)}) is cancelled.{money_note}")
+    if b['technician_id']:
+        SV.tell_technician(b, f"Job {b['no']} on {when_label(b, False)} is cancelled.")
+    if by_customer:
+        SV.tell_staff(b, 'Customer cancelled a booking')
+
+
+# ---------------------------------------------------------------- technician steps
+def on_my_way(conn, b, who):
+    _move_status(conn, b, SV.ON_WAY, (SV.CONFIRMED,))
+    add_event(conn, b['id'], 'on_way', f"{who} on the way", who=who)
+
+
+def on_way_messages(b):
+    SV.tell_customer(b, f"{b['technician_name'].split()[0]} is on the way for booking {b['no']}. Call {b['technician_phone']}. "
+                        f"Your job PIN is {b['job_pin']}: give it only when the work is done.")
+
+
+def arrived(conn, b, who):
+    _move_status(conn, b, SV.ARRIVED, (SV.CONFIRMED, SV.ON_WAY))
+    add_event(conn, b['id'], 'arrived', f"{who} arrived", who=who)
+
+
+def arrived_messages(b):
+    SV.tell_customer(b, f"{b['technician_name'].split()[0]} has arrived for booking {b['no']}.")
+
+
+# ---------------------------------------------------------------- repair quotes
+def save_quote(conn, b, lines, found, where, warranty_work, warranty_part, who, r=None):
+    """The technician's quote. Lines: [(label, kind, amount)]. Returns the quote status:
+    'check' when it's over the shop's limit (the shop checks it first), else 'draft'."""
+    r = r or SV.rules()
+    if b['kind'] != SV.REPAIR or b['status'] != SV.ARRIVED or b['quote_status'] in ('accepted', 'declined'):
+        raise BookingError('A quote can only be written for a repair, after arriving.')
+    clean = [(lbl.strip()[:80], kind if kind in ('labour', 'part') else 'labour', SV.money(amount)) for lbl, kind, amount in lines
+             if lbl.strip() and SV.money(amount) > 0]
+    if not clean:
+        raise BookingError('Add at least one line with an amount.')
+    if where not in SV.QUOTE_WHERE:
+        raise BookingError('Say where you will fix it.')
+    total = SV.money(sum(a for _, _, a in clean))
+    conn.execute('DELETE FROM booking_quote_lines WHERE booking_id = ?', (b['id'],))
+    for i, (lbl, kind, amount) in enumerate(clean):
+        conn.execute('INSERT INTO booking_quote_lines (booking_id, label, kind, amount, sort_order) VALUES (?, ?, ?, ?, ?)',
+                     (b['id'], lbl, kind, amount, i))
+    status = 'check' if r['quote_limit'] and total > r['quote_limit'] else 'draft'
+    _set(conn, b['id'], quote_status=status, quote_found=(found or '').strip()[:300] or None, quote_where=where,
+         quote_warranty_work=(warranty_work or '').strip()[:30] or None, quote_warranty_part=(warranty_part or '').strip()[:30] or None,
+         quote_total=total)
+    if status == 'check':
+        add_event(conn, b['id'], 'quote', f'Quote of KSh {total:,.0f} written by {who}: over the limit, the shop checks it first',
+                  who=who, staff_only=True)
+    return status
+
+
+def send_quote(conn, b, who):
+    if b['quote_status'] not in ('draft', 'check', 'sent'):
+        raise BookingError('There is no quote to send.')
+    _set(conn, b['id'], quote_status='sent', quote_sent_at=SV.utc_text(SV.now_local()))
+    add_event(conn, b['id'], 'quote', f"Quote of KSh {SV.money(b['quote_total']):,.0f} sent to the customer", who=who)
+
+
+def quote_messages(b):
+    due = SV.money((b['quote_total'] or 0) + (b['travel_fee'] or 0) - (b['amount_paid'] or 0))
+    SV.tell_customer(b, f"Your repair quote for {b['no']}: KSh {SV.money(b['quote_total']):,.0f} (call-out already paid, "
+                        f"KSh {max(0, due):,.0f} after the repair). Accept or decline: {SV.customer_url(b['id'])}")
+
+
+def accept_quote(conn, b, who, via):
+    """The customer said yes (on their phone, in person, or by phone to the shop)."""
+    if b['quote_status'] not in ('sent', 'draft') or b['status'] != SV.ARRIVED:
+        raise BookingError('This quote is not waiting for an answer.')
+    where = b['quote_where'] or 'here'
+    new = {'here': SV.ARRIVED, 'part': SV.PART_ORDERED, 'workshop': SV.WORKSHOP}[where]
+    extra = {'workshop_step': 'collected'} if where == 'workshop' else {}
+    _move_status(conn, b, new, (SV.ARRIVED,), quote_status='accepted', **extra)
+    add_event(conn, b['id'], 'quote_accepted', f'Quote accepted {via}', who=who)
+    if where == 'part':
+        add_event(conn, b['id'], 'part_ordered', 'Part to be ordered', who=who)
+    if where == 'workshop':
+        add_event(conn, b['id'], 'workshop_collected', 'Taken to our workshop', who=who)
+    SV.refresh_payment(conn, b['id'])
+
+
+def accepted_messages(b, via):
+    if via != 'on your phone':
+        SV.tell_customer(b, f"You accepted the repair quote for {b['no']}: KSh {SV.money(b['quote_total']):,.0f}. "
+                            f"Kept here for your records: {SV.customer_url(b['id'])}")
+    if b['technician_id']:
+        SV.tell_technician(b, f"Job {b['no']}: the customer accepted the quote. {SV.job_url(b)}")
+
+
+def decline_quote(conn, b, who, via):
+    if b['quote_status'] not in ('sent', 'draft', 'check') or b['status'] != SV.ARRIVED:
+        raise BookingError('This quote is not waiting for an answer.')
+    _move_status(conn, b, SV.DECLINED, (SV.ARRIVED,), quote_status='declined', done_at=SV.utc_text(SV.now_local()))
+    add_event(conn, b['id'], 'quote_declined', f'Quote declined {via}. The call-out fee covers the check', who=who)
+    SV.refresh_payment(conn, b['id'])
+
+
+def declined_messages(b):
+    SV.tell_customer(b, f"Quote for {b['no']} declined. The item is left as it was and the call-out fee covers the check.")
+    if b['technician_id']:
+        SV.tell_technician(b, f"Job {b['no']}: the customer declined the quote. Leave the item as it was.")
+
+
+# ---------------------------------------------------------------- finishing
+def can_finish(b):
+    if b['status'] != SV.ARRIVED:
+        return False
+    return b['kind'] == SV.FIXED or b['quote_status'] == 'accepted'
+
+
+def finish_with_pin(conn, b, pin, pay_method, who):
+    """The technician enters the customer's PIN. Returns (ok, message)."""
+    from shop.security import log_activity
+    if not can_finish(b):
+        return False, ('Write the quote and get the customer\'s answer first.' if b['kind'] == SV.REPAIR else
+                       'Tap "I\'ve arrived" first.')
+    if conn.execute('UPDATE service_bookings SET pin_attempts = pin_attempts + 1 WHERE id = ? AND pin_attempts < ?',
+                    (b['id'], SV.PIN_LIFETIME_ATTEMPTS)).rowcount == 0:
+        return False, 'This PIN is locked after too many wrong tries. Ask the shop to confirm by phone.'
+    conn.commit()
+    if not secrets.compare_digest((pin or '').strip(), b['job_pin'] or 'x'):
+        log_activity('Wrong job PIN', details=f"Booking {b['no']}, by {who}")
+        return False, "That PIN is not right. Ask the customer to check the SMS or their booking page."
+    _finish(conn, b, pay_method, who, with_pin=True)
+    return True, 'Job done, confirmed with the customer\'s PIN. Thank you!'
+
+
+def _finish(conn, b, pay_method, who, with_pin, note=None):
+    allowed = (SV.ARRIVED, SV.WORKSHOP, SV.CONFIRMED, SV.ON_WAY)
+    _move_status(conn, b, SV.DONE, allowed, done_at=SV.utc_text(SV.now_local()), done_with_pin=1 if with_pin else 0,
+                 staff_call=None, pin_attempts=0)
+    left = SV.balance(b)
+    if pay_method == 'cash' and left > 0:
+        _set(conn, b['id'], cash_to_confirm=left)
+        note = (note + '. ' if note else '') + f'KSh {left:,.0f} cash taken by the technician, to confirm'
+    add_event(conn, b['id'], 'done', ("Done, confirmed with the customer's PIN" if with_pin else 'Done, confirmed by the shop')
+              + (f'. {note}' if note else ''), who=who)
+    SV.refresh_payment(conn, b['id'])
+
+
+def staff_finish(conn, b, staff_name, reason):
+    if b['status'] not in (SV.ARRIVED, SV.WORKSHOP, SV.CONFIRMED, SV.ON_WAY):
+        raise BookingError("This booking can't be marked done now.")
+    if b['kind'] == SV.REPAIR and b['quote_status'] != 'accepted':
+        raise BookingError('A repair needs an accepted quote before it is done.')
+    if not (reason or '').strip():
+        raise BookingError('Write how you confirmed it (e.g. "Called Grace, TV is up").')
+    _finish(conn, b, None, staff_name, with_pin=False, note=reason.strip()[:200])
+
+
+def done_messages(b, r=None):
+    r = r or SV.rules()
+    left = SV.balance(b)
+    guarantee = f" {r['guarantee_days']}-day guarantee on the work." if r['guarantee_days'] else ''
+    SV.tell_customer(b, f"Job {b['no']} done, thank you!{guarantee}" + (f" Left to pay: KSh {left:,.0f}." if left > 0 else '')
+                        + f" {SV.customer_url(b['id'])}")
+
+
+# ---------------------------------------------------------------- staff money and repair steps
+def record_cash(conn, b, amount, staff_name):
+    amount = SV.money(amount)
+    if amount <= 0:
+        raise BookingError('Enter the amount received.')
+    conn.execute('UPDATE service_bookings SET amount_paid = amount_paid + ? WHERE id = ?', (amount, b['id']))
+    add_event(conn, b['id'], 'paid', f'KSh {amount:,.0f} cash received', who=staff_name)
+    SV.refresh_payment(conn, b['id'])
+
+
+def confirm_cash(conn, b, staff_name):
+    amount = SV.money(b['cash_to_confirm'])
+    if amount <= 0:
+        raise BookingError('There is no cash waiting to be confirmed.')
+    if conn.execute('UPDATE service_bookings SET amount_paid = amount_paid + ?, cash_to_confirm = 0 WHERE id = ? AND cash_to_confirm = ?',
+                    (amount, b['id'], b['cash_to_confirm'])).rowcount == 0:
+        raise BookingError('This booking was just changed. Please reload the page.')
+    add_event(conn, b['id'], 'paid', f'KSh {amount:,.0f} cash checked in', who=staff_name)
+    SV.refresh_payment(conn, b['id'])
+
+
+def order_part(conn, b, expected, staff_name):
+    d = SV.parse_day(expected)
+    if not d:
+        raise BookingError('Enter the date the part is expected.')
+    if b['status'] == SV.ARRIVED and b['quote_status'] == 'accepted':
+        _move_status(conn, b, SV.PART_ORDERED, (SV.ARRIVED,), quote_where='part', part_expected=d.isoformat())
+    elif b['status'] == SV.PART_ORDERED:
+        _set(conn, b['id'], part_expected=d.isoformat())
+    else:
+        raise BookingError('Order a part once the quote is accepted.')
+    add_event(conn, b['id'], 'part_ordered', f'Part ordered, expected {SV.day_label(d)}', who=staff_name)
+
+
+def part_arrived(conn, b, staff_name):
+    _move_status(conn, b, SV.RETURN_VISIT, (SV.PART_ORDERED,))
+    add_event(conn, b['id'], 'part_arrived', 'Part arrived', who=staff_name)
+
+
+def part_messages(b):
+    SV.tell_customer(b, f"The part for {b['no']} has arrived. Pick a day for the return visit (no extra call-out fee): "
+                        f"{SV.customer_url(b['id'])}")
+
+
+def to_workshop(conn, b, staff_name):
+    if not (b['status'] == SV.ARRIVED and b['quote_status'] == 'accepted'):
+        raise BookingError('Take it to the workshop once the quote is accepted.')
+    _move_status(conn, b, SV.WORKSHOP, (SV.ARRIVED,), quote_where='workshop', workshop_step='collected')
+    add_event(conn, b['id'], 'workshop_collected', 'Collected for our workshop', who=staff_name)
+
+
+def workshop_next(conn, b, staff_name):
+    keys = [k for k, _ in SV.WORKSHOP_STEPS]
+    if b['status'] != SV.WORKSHOP or (b['workshop_step'] or 'collected') == keys[-1]:
+        raise BookingError('Nothing to move on here.')
+    step = keys[keys.index(b['workshop_step'] or 'collected') + 1]
+    _set(conn, b['id'], workshop_step=step)
+    add_event(conn, b['id'], 'workshop_' + step, dict(SV.WORKSHOP_STEPS)[step], who=staff_name)
+    return step
+
+
+def note(conn, b, text, staff_name):
+    if not (text or '').strip():
+        raise BookingError('Write the note first.')
+    add_event(conn, b['id'], 'note', text.strip()[:500], who=staff_name, staff_only=True)
+
+
+def ask_shop_to_call(conn, b, who):
+    if not can_finish(b):
+        raise BookingError('Finish the job steps first.')
+    _set(conn, b['id'], staff_call='No PIN')
+    add_event(conn, b['id'], 'no_pin', f'{who} asked the shop to confirm by phone (customer has no PIN)', who=who, staff_only=True)

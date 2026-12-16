@@ -489,6 +489,11 @@ def mpesa_callback():
             log_activity('M-Pesa callback rejected (IP not allowed)', details=f'IP: {client_ip()}')
             return jsonify({'ResultCode': 1, 'ResultDesc': 'Rejected'}), 403
 
+    # A service booking's prompt (deposit, call-out fee or what's left after the job): its own record
+    if request.args.get('booking_id'):
+        from shop.booking_payments import handle_callback
+        return handle_callback(request.args.get('booking_id', ''))
+
     # Reject anything that doesn't carry the secret token we gave Safaricom for this order
     if not hmac.compare_digest(request.args.get('sig', ''), mpesa_callback_signature(order_id_ref)):
         current_app.logger.warning(f"M-Pesa callback rejected: bad signature for order {order_id_ref!r} from {request.remote_addr}")
@@ -598,6 +603,18 @@ def order_details(order_id):
         return_ok, return_why = returns.can_request(conn, order)
         deal_order = checkout_service.has_deal_items(conn, order_id)
         guest = bool(order['is_guest'])
+        service_links = {}
+        if order['status'] == 'Delivered' and not guest:
+            from shop import services as services_catalogue
+            offered = services_catalogue.list_services(conn)
+            for item in order_items:
+                links = []
+                for kind, label in (('fixed', 'Get it installed'), ('repair', 'Request a repair')):
+                    match = next((s for s in offered if s['kind'] == kind and services_catalogue.matches_product(s, item['name'])), None)
+                    if match:
+                        links.append((label, url_for('services.book', slug=match['slug'], order=order_id)))
+                if links:
+                    service_links[item['product_id']] = links
         if guest:       # returns are asked for from an account; a guest contacts the shop
             return_ok, return_why = False, (GUEST_RETURN_NOTE if order['status'] == 'Delivered' else None)
 
@@ -615,7 +632,7 @@ def order_details(order_id):
                            pay_on_delivery=checkout_service.can_pay_again(order_dict), deal_order=deal_order,
                            resend_in=resend_wait_seconds(order_id), mpesa_phone=order_dict.get('contact_phone'),
                            cancel_reasons=CANCEL_REASONS, return_requests=return_requests, return_ok=return_ok,
-                           return_why=return_why, guest=guest,
+                           return_why=return_why, guest=guest, service_links=service_links,
                            track_link=guest_orders.tracking_url(order_id) if guest else None,
                            title=f"Order #{order_id}")
 

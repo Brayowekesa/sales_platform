@@ -1,6 +1,7 @@
 """Background work, run by `flask --app app run-jobs` (the `jobs` service in docker-compose.yml).
 
-Every minute: end Pamoja deals whose time is up, follow up M-Pesa prompts that got no answer,
+Every minute: end Pamoja deals whose time is up, follow up M-Pesa prompts that got no answer (orders and
+service bookings, whose unpaid held slots are let go),
 send cart reminders, and send (or retry) saved messages. Page views no longer do this work when
 RUN_JOBS_IN_WEB is off (it is on by default, for shops that haven't started the jobs runner yet).
 """
@@ -72,7 +73,8 @@ def run_once():
     from shop import outbox
     from shop.deals import close_due_deals
     from shop.reminders import send_cart_reminders
-    jobs = [('deals_closed', close_due_deals), ('payments', follow_up_payments),
+    from shop.booking_payments import follow_up as follow_up_booking_payments
+    jobs = [('deals_closed', close_due_deals), ('payments', follow_up_payments), ('booking_payments', follow_up_booking_payments),
             ('cart_reminders', send_cart_reminders), ('messages_sent', outbox.drain),
             ('old_logs_deleted', delete_old_logs)]
     results = {}
