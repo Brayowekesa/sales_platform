@@ -113,6 +113,14 @@
                         <label for="quantity_{{ product.id }}">Quantity</label>
                         <input type="number" name="quantity" id="quantity_{{ product.id }}" value="1" min="1" max="{{ product.stock }}" class="form-control" inputmode="numeric">
                     </div>
+                    {% if service_offer %}
+                    <input type="hidden" name="service_offered" value="{{ service_offer.service.id }}">
+                    <div class="custom-control custom-checkbox buy-service">
+                        <input type="checkbox" class="custom-control-input" id="add_service" name="add_service" value="{{ service_offer.service.id }}" {{ 'checked' if service_chosen }}>
+                        <label class="custom-control-label" for="add_service"><strong>{{ 'Mount it for me' if 'mount' in service_offer.service.slug else service_offer.service.name }}, +{{ service_offer.price|money }}</strong>
+                            <small>A technician comes the day after delivery{% if service_offer.option %}. The {{ service_offer.option }} price{% endif %}, paid with your order. <a href="{{ url_for('services.services_page') }}">About our services</a></small></label>
+                    </div>
+                    {% endif %}
                     <button type="submit" class="btn btn-cart btn-lg buy-btn add-to-cart-btn" data-product-id="{{ product.id }}">
                         <i class="fas fa-cart-plus mr-1" aria-hidden="true"></i> Add to cart
                     </button>

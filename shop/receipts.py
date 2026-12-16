@@ -41,6 +41,8 @@ def load_print_order(conn, order_id, user_id=None):
     order['item_count'] = sum(i['quantity'] for i in order['items'])
     order['is_paid'] = order_is_paid(order)
     order['mpesa_receipt'] = mpesa_receipt_number(order)
+    from shop.order_services import for_order as services_for_order
+    order['services'] = services_for_order(conn, order_id)
     if order.get('subtotal') is None:      # very old orders: no separate subtotal saved
         order['subtotal'] = sum(i['price'] * i['quantity'] for i in order['items'])
     return order

@@ -613,3 +613,84 @@ def test_dashboard_jobs_today_and_service_income_in_the_report(app, db, shop, st
 
 def test_no_jobs_card_when_services_are_not_used(app, login):
     assert 'Jobs today' not in login('admin', 'adminpass').get('/admin/dashboard').data.decode()
+
+
+# ------------------------------------------------------------------ "Mount it for me" with an order
+def _tv(db, price=None):
+    c = db()
+    c.execute("UPDATE products SET name = 'Vitron 55\" Smart TV' WHERE id = 1")
+    c.execute("UPDATE services SET match_words = 'TV' WHERE slug = 'tv-wall-mounting'")
+    c.commit()
+
+
+def _delivery_details(shop):
+    return {'contact_name': 'Grace Wanjiru', 'contact_phone': '0712345678', 'delivery_zone': str(shop['zones']['Nairobi suburbs']),
+            'shipping_address': 'Kahawa West, Kamiti Road', 'landmark': 'Green gate'}
+
+
+def test_product_page_offers_mount_it_for_me(app, db, shop):
+    _tv(db)
+    page = app.test_client().get('/product/1').data.decode()
+    assert 'Mount it for me, +KSh 3,000' in page and 'name="add_service"' in page
+    assert 'Mount it for me' not in app.test_client().get('/product/3').data.decode()        # a T-shirt
+
+
+def test_mount_it_for_me_is_paid_with_the_order_and_booked_after_delivery(app, db, shop, login):
+    from shop import order_services
+    _tv(db)
+    jane = login('jane', 'janepass')
+    jane.post('/cart/add/1', data={'quantity': 1, 'service_offered': '1', 'add_service': '1'})
+    cart = jane.get('/cart').data.decode()
+    assert 'TV wall mounting (50&#34; to 65&#34;)' in cart and 'Installation' in cart
+    page = jane.get('/checkout').data.decode()
+    assert 'TV wall mounting' in page and 'data-services="3000' in page
+    jane.post('/checkout', data={**_delivery_details(shop), 'payment_method': 'Cash on Delivery'})
+    order = db().execute('SELECT id, subtotal, delivery_fee, service_fee, total_amount FROM orders ORDER BY id DESC LIMIT 1').fetchone()
+    oid, subtotal, delivery, service_fee, total = order
+    assert service_fee == 3200 and total == subtotal + delivery + 3200                       # 3,000 + 200 travel to the suburbs
+    assert db().execute('SELECT price, travel_fee, booking_id FROM order_services WHERE order_id = ?', (oid,)).fetchone() == (3000, 200, None)
+    assert 'We book it when your order arrives' in jane.get(f'/orders/{oid}').data.decode()
+    with app.app_context():
+        assert order_services.book_delivered() == 0                                          # not delivered yet
+    c = db()
+    c.execute("UPDATE orders SET status = 'Delivered' WHERE id = ?", (oid,))
+    c.commit()
+    with app.app_context():
+        assert order_services.book_delivered() == 1
+        assert order_services.book_delivered() == 0                                          # only once
+    b_id = db().execute('SELECT booking_id FROM order_services WHERE order_id = ?', (oid,)).fetchone()[0]
+    b = booking(db, b_id)
+    assert b['status'] == 'requested' and b['order_id'] == oid and b['upfront_method'] == 'order'
+    assert b['amount_paid'] == 3200 and b['payment_status'] == 'paid' and b['day'] > SV.today().isoformat()
+    assert 'See or change the booking' in jane.get(f'/orders/{oid}').data.decode()
+    admin = login('admin', 'adminpass')
+    assert 'Paid with the order' in admin.get('/admin/bookings?tab=all').data.decode()
+    assert f'Booking S-{1000 + b_id}' in admin.get(f'/admin/orders/{oid}').data.decode()
+
+
+def test_pickup_or_uncovered_area_leaves_installation_out(app, db, shop, login, checkout_details):
+    _tv(db)
+    jane = login('jane', 'janepass')
+    jane.post('/cart/add/1', data={'quantity': 1, 'service_offered': '1', 'add_service': '1'})
+    jane.post('/checkout', data={**checkout_details, 'payment_method': 'Cash on Delivery'})          # pickup
+    order = db().execute('SELECT id, service_fee FROM orders ORDER BY id DESC LIMIT 1').fetchone()
+    assert order[1] == 0 and not db().execute('SELECT 1 FROM order_services WHERE order_id = ?', (order[0],)).fetchone()
+
+
+def test_unticking_or_removing_drops_the_service(app, db, shop, login):
+    _tv(db)
+    jane = login('jane', 'janepass')
+    jane.post('/cart/add/1', data={'quantity': 1, 'service_offered': '1', 'add_service': '1'})
+    jane.post('/cart/service/1', data={'add': '0'})
+    assert 'Mount it for me? +KSh 3,000' in jane.get('/cart').data.decode()
+    jane.post('/cart/service/1', data={'add': '1'})
+    jane.post('/cart/add/1', data={'quantity': 1, 'service_offered': '1'})                  # added again, box unticked
+    assert 'Mount it for me? +KSh 3,000' in jane.get('/cart').data.decode()
+
+
+def test_guest_can_buy_installation_too(app, db, shop):
+    _tv(db)
+    c = app.test_client()
+    c.post('/cart/add/1', data={'quantity': 1, 'service_offered': '1', 'add_service': '1'})
+    c.post('/checkout', data={**_delivery_details(shop), 'contact_phone': '0722333444', 'payment_method': 'Cash on Delivery'})
+    assert db().execute('SELECT service_fee FROM orders ORDER BY id DESC LIMIT 1').fetchone()[0] == 3200

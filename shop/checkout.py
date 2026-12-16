@@ -53,15 +53,22 @@ class Quote:
     wallet_possible: float = 0
     use_wallet: bool = False
     wallet_used: float = 0
+    service_fee: float = 0            # installation bought with the order (shop/order_services.py), travel included
+    services: list = field(default_factory=list)
+    service_travel: float = 0
     total: float = 0
     paid_by_wallet: bool = False
     messages: list = field(default_factory=list)
 
 
-def quote(user_id, lines, zone, promo_code=None, use_credit=True, use_wallet=False, guest_phone=None):
+def quote(user_id, lines, zone, promo_code=None, use_credit=True, use_wallet=False, guest_phone=None,
+          services=None, service_travel=0):
     """Price the cart. Order of money off: promo code (items or delivery), then store credit, then the wallet.
-    user_id None: a guest (no credit or wallet; promo codes counted by guest_phone)."""
+    user_id None: a guest (no credit or wallet; promo codes counted by guest_phone).
+    services: installation lines bought with the order; codes and credit don't apply to them, the wallet can."""
     q = Quote(lines=lines)
+    q.services, q.service_travel = list(services or []), wallet.money(service_travel if services else 0)
+    q.service_fee = wallet.money(sum(s['price'] for s in q.services) + q.service_travel)
     q.subtotal = sum(i['price'] * i['quantity'] for i in lines)
     promo_subtotal = sum(i['price'] * i['quantity'] for i in lines if not i['deal'])
     with get_db_connection() as conn:
@@ -83,7 +90,7 @@ def quote(user_id, lines, zone, promo_code=None, use_credit=True, use_wallet=Fal
     q.credit_possible, q.credit_note = referrals.credit_for_checkout(q.credit_available, q.subtotal - q.items_off, q.subtotal)
     q.use_credit = bool(use_credit)
     q.credit_used = q.credit_possible if q.use_credit else 0
-    q.still_to_pay = q.subtotal + q.delivery_fee - q.discount - q.credit_used
+    q.still_to_pay = q.subtotal + q.delivery_fee - q.discount - q.credit_used + q.service_fee
     q.wallet_possible = wallet.for_checkout(q.wallet_available, q.still_to_pay)
     q.use_wallet = bool(use_wallet) and q.wallet_possible > 0
     q.wallet_used = q.wallet_possible if q.use_wallet else 0
@@ -113,13 +120,13 @@ def place_order(conn, user_id, q, d, payment_method, token=None, guest=False):
         INSERT INTO orders (user_id, subtotal, delivery_fee, total_amount, payment_method, shipping_address, status,
                             contact_name, contact_phone, delivery_method, delivery_zone, delivery_landmark, delivery_lat, delivery_lng,
                             is_gift, sender_name, sender_phone, gift_message, promo_code_id, promo_code, discount, credit_used, wallet_used,
-                            checkout_token)
-        VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            checkout_token, service_fee)
+        VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ''', (user_id, q.subtotal, q.delivery_fee, q.total, payment_method, d['shipping_address'],
           d['receiver_name'], d['receiver_phone'], 'pickup' if d['is_pickup'] else 'delivery', d['zone_name'],
           d['landmark'], d['lat'], d['lng'], 1 if d['is_gift'] else 0, d['sender_name'], d['sender_phone'], d['gift_message'],
           promo['id'] if promo else None, promo['code'] if promo else None, q.discount, q.credit_used, q.wallet_used,
-          token)).lastrowid
+          token, q.service_fee)).lastrowid
     conn.execute('UPDATE orders SET ref = ? WHERE id = ?', (_new_order_ref(conn), order_id))   # what customers see
     if payment_method == MPESA:          # start_mpesa() sends the first prompt right after the commit
         conn.execute('UPDATE orders SET prompt_sent_at = CURRENT_TIMESTAMP WHERE id = ?', (order_id,))
@@ -136,6 +143,9 @@ def place_order(conn, user_id, q, d, payment_method, token=None, guest=False):
     if promo and not promos.take_use(conn, promo['id']):
         raise CheckoutError(f"Sorry, code {promo['code']} was just used up. Remove it to order without it.")
 
+    if q.services:
+        from shop import order_services
+        order_services.save(conn, order_id, q.services, q.service_travel)
     for item in q.lines:
         conn.execute('''INSERT INTO order_items (order_id, product_id, quantity, price, deal_id, variant_id, variant_label)
                         VALUES (?, ?, ?, ?, ?, ?, ?)''',

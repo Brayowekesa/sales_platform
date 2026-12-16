@@ -186,10 +186,13 @@ def admin_order_details(order_id):
             WHERE oi.order_id = ?
             ORDER BY oi.id
         ''', (order_id,)).fetchall()
+        from shop import order_services
+        bought_services = order_services.for_order(conn, order_id)
 
     rider_link = public_url('orders.rider_delivery', token=rider_token(order_id)) \
         if order.get('status') == 'Shipped' and order.get('delivery_method') != 'pickup' else None
     return render_template('admin/order_details.html', order=order, order_items=order_items, history=history,
+                           bought_services=bought_services,
                            open_deal=deals_open[0] if deals_open else None,
                            proofs=proofs, rider_link=rider_link, max_proof_files=MAX_PROOF_FILES,
                            sms_enabled=sms_enabled(), next_statuses=[st for st in S.allowed_next(order.get('status'))

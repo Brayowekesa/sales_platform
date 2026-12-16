@@ -17,7 +17,7 @@ from shop.deals import deal_info
 from shop.views.cart import cart_lines
 from shop.gifts import GIFT_ORDERS_PER_DAY, gift_message_problem, order_from_gift_token, recipient_sms
 from shop.notifications import notify_order_event, send_sms, sms_enabled, to_international
-from shop import checkout as checkout_service, payment_records, promos
+from shop import checkout as checkout_service, order_services, payment_records, promos, services as SV
 from shop.checkout import AlreadyOrdered
 from shop.payments import WALLET_PAYMENT, CheckoutError, mpesa_enabled, payment_methods, confirm_delivery_with_pin, lipa_na_mpesa_stk_push, mpesa_callback_signature, order_progress, record_order_status, release_order_stock
 from shop.security import client_ip, log_activity, rate_limited, record_rate_event, utc_minutes_ago
@@ -100,6 +100,7 @@ def checkout():
     with get_db_connection() as conn:
         earlier = order_for_token(conn, viewer_id, posted_token)
         cart_items_raw = cart_lines(conn, viewer_id)
+        service_all = order_services.lines_for_cart(conn, cart_items_raw)
         if guest:
             last_name, saved_phone = guest_orders.saved_contact()      # from a guest order in this browser
             saved_addresses = []
@@ -161,6 +162,7 @@ def checkout():
                 form[name].data = value
     chosen_address_id = str(picked['id']) if picked else ''
     selected_zone = zones_by_id.get(form.delivery_zone.data or '')
+    service_lines, service_travel, service_note = order_services.priced(service_all, selected_zone)
 
     # Promo code: typed at checkout, or saved from a shared link (/promo/KARIBU10)
     if request.method == 'POST' and request.form.get('remove_promo'):
@@ -176,7 +178,8 @@ def checkout():
     q = checkout_service.quote(viewer_id, cart_items_raw, selected_zone, code,
                                use_credit=request.method == 'GET' or bool(request.form.get('use_credit')),
                                use_wallet=request.method == 'POST' and bool(request.form.get('use_wallet')),
-                               guest_phone=(form.contact_phone.data or None) if guest and request.method == 'POST' else None)
+                               guest_phone=(form.contact_phone.data or None) if guest and request.method == 'POST' else None,
+                               services=service_lines, service_travel=service_travel)
     if code and q.promo:
         session['promo_code'] = code
     elif code:
@@ -210,7 +213,9 @@ def checkout():
                                saved_addresses=saved_addresses, chosen_address_id=chosen_address_id,
                                label_suggestions=addresses.LABEL_SUGGESTIONS, gift_label_suggestions=addresses.GIFT_LABEL_SUGGESTIONS,
                                can_save_more=len(saved_addresses) < addresses.MAX_PER_USER,
-                               checkout_token=checkout_token(), guest=guest, sms_on=sms_enabled())
+                               checkout_token=checkout_token(), guest=guest, sms_on=sms_enabled(),
+                               service_all=service_all, service_lines=service_lines, service_fee=q.service_fee,
+                               services_sum=sum(s['price'] for s in service_all), service_note=service_note)
 
     if request.method == 'POST' and (request.form.get('apply_promo') or request.form.get('remove_promo')):
         # "Apply" / "Remove" only recalculates the page; nothing is ordered yet
@@ -349,6 +354,7 @@ def checkout():
 
             session.pop('promo_code', None)
             session.pop('checkout_token', None)       # the next checkout gets a fresh one
+            order_services.clear()
             if guest:
                 guest_cart.clear()
                 guest_orders.remember(order_id)
@@ -603,6 +609,11 @@ def order_details(order_id):
         return_ok, return_why = returns.can_request(conn, order)
         deal_order = checkout_service.has_deal_items(conn, order_id)
         guest = bool(order['is_guest'])
+        bought_services = order_services.for_order(conn, order_id)
+        for s in bought_services:
+            s['booking'] = SV.load(conn, s['booking_id']) if s['booking_id'] else None
+            s['state'] = (SV.customer_status(s['booking']) + (f", {SV.when_label(s['booking'])}" if s['booking']['status'] in SV.OPEN else '')) \
+                if s['booking'] else None
         service_links = {}
         if order['status'] == 'Delivered' and not guest:
             from shop import services as services_catalogue
@@ -613,6 +624,8 @@ def order_details(order_id):
                     match = next((s for s in offered if s['kind'] == kind and services_catalogue.matches_product(s, item['name'])), None)
                     if match:
                         links.append((label, url_for('services.book', slug=match['slug'], order=order_id)))
+                if any(s['product_id'] == item['product_id'] for s in bought_services):
+                    links = [link for link in links if link[0] != 'Get it installed']      # already bought with the order
                 if links:
                     service_links[item['product_id']] = links
         if guest:       # returns are asked for from an account; a guest contacts the shop
@@ -632,7 +645,7 @@ def order_details(order_id):
                            pay_on_delivery=checkout_service.can_pay_again(order_dict), deal_order=deal_order,
                            resend_in=resend_wait_seconds(order_id), mpesa_phone=order_dict.get('contact_phone'),
                            cancel_reasons=CANCEL_REASONS, return_requests=return_requests, return_ok=return_ok,
-                           return_why=return_why, guest=guest, service_links=service_links,
+                           return_why=return_why, guest=guest, service_links=service_links, bought_services=bought_services,
                            track_link=guest_orders.tracking_url(order_id) if guest else None,
                            title=f"Order #{order_id}")
 

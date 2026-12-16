@@ -165,6 +165,7 @@ def handle_callback(booking_ref):
         return jsonify({'ResultCode': 1, 'ResultDesc': 'Internal Server Error'}), 200
 
 
+@SV.with_links
 def follow_up(limit=50):
     """Background job: ask Safaricom about unanswered prompts; close them after GIVE_UP_AFTER_MINUTES;
     held slots whose time ran out (and have no fresh prompt) become expired."""
