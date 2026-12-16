@@ -26,6 +26,7 @@ DEAL_PAY_UPFRONT = ('Pamoja deals are paid upfront, so the price can drop for ev
 DEAL_PAY_WALLET_ONLY = ('Pamoja deals are paid upfront. Online M-Pesa payment is not available yet, so please pay from your '
                         'wallet (top it up first if needed) or remove the deal item.')
 PAY_AGAIN_HOURS = 24          # a failed M-Pesa order can be paid again (same prices and code) for this long
+RESEND_AFTER_SECONDS = 60     # at most one M-Pesa prompt per order in this time (unless the last one failed)
 
 
 class AlreadyOrdered(Exception):
@@ -120,6 +121,8 @@ def place_order(conn, user_id, q, d, payment_method, token=None, guest=False):
           promo['id'] if promo else None, promo['code'] if promo else None, q.discount, q.credit_used, q.wallet_used,
           token)).lastrowid
     conn.execute('UPDATE orders SET ref = ? WHERE id = ?', (_new_order_ref(conn), order_id))   # what customers see
+    if payment_method == MPESA:          # start_mpesa() sends the first prompt right after the commit
+        conn.execute('UPDATE orders SET prompt_sent_at = CURRENT_TIMESTAMP WHERE id = ?', (order_id,))
     if q.credit_used:
         try:
             referrals.spend(conn, user_id, order_id, q.credit_used)   # locks, then checks the balance
@@ -179,6 +182,7 @@ def start_mpesa(order_id, phone, push=lipa_na_mpesa_stk_push):
             conn.commit()
             return True, None
         reason = response.get('ResponseDescription') or 'M-Pesa payment initiation failed.'
+        conn.execute('UPDATE orders SET prompt_sent_at = NULL WHERE id = ?', (order_id,))   # no prompt went out
         if conn.execute('UPDATE orders SET status = ? WHERE id = ? AND status = ?',
                         (S.PAYMENT_FAILED, order_id, S.PENDING_PAYMENT)).rowcount:
             release_order_stock(conn, order_id)
@@ -197,6 +201,18 @@ def can_pay_again(order):
     if order['status'] not in (S.PAYMENT_FAILED, S.PENDING_PAYMENT) or order['payment_method'] != MPESA:
         return False
     return str(order['order_date'])[:19] > utc_minutes_ago(PAY_AGAIN_HOURS * 60)
+
+
+def claim_prompt(conn, order_id):
+    """Note that a new M-Pesa prompt is about to go out. Returns False when one went out in the last
+    RESEND_AFTER_SECONDS and the order is still waiting for it (after a failed payment, paying again is never held up).
+    It is one UPDATE, so of two taps that arrive together only one gets True: the other waits for the first one's
+    transaction (row lock on PostgreSQL, write lock on SQLite), then finds the order waiting with a fresh time.
+    Run it first in the caller's transaction, before reopen_for_payment, and send the prompt only after the commit."""
+    from shop.security import utc_minutes_ago
+    return conn.execute('''UPDATE orders SET prompt_sent_at = CURRENT_TIMESTAMP
+                           WHERE id = ? AND (status = ? OR prompt_sent_at IS NULL OR prompt_sent_at < ?)''',
+                        (order_id, S.PAYMENT_FAILED, utc_minutes_ago(RESEND_AFTER_SECONDS / 60))).rowcount == 1
 
 
 def reopen_for_payment(conn, order_id, payment_method):

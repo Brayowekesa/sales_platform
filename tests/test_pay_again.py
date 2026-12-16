@@ -43,6 +43,14 @@ def order_with_code(login, db, admin_wallet=0):
     return jane, db().execute('SELECT id FROM orders').fetchone()[0]
 
 
+def age_prompts(db):
+    """Make every prompt two minutes old, so a new one may be sent."""
+    c = db()
+    c.execute('UPDATE payments SET created_at = ?', (utc_minutes_ago(2),))
+    c.execute('UPDATE orders SET prompt_sent_at = ?', (utc_minutes_ago(2),))
+    c.commit()
+
+
 def row(db, oid):
     return db().execute('SELECT status, payment_method, total_amount, discount, wallet_used FROM orders WHERE id=?', (oid,)).fetchone()
 
@@ -139,7 +147,7 @@ def test_failed_prompt_start_and_resend_wait(app, login, db, prompts):
     assert row(db, oid)[0] == 'Pending Payment'
     r = jane.post(f'/orders/{oid}/pay-again', data={'phone_number': '0712345678'}, follow_redirects=True)
     assert b'A prompt was just sent' in r.data and len(prompts) == 2
-    c = db(); c.execute('UPDATE payments SET created_at = ?', (utc_minutes_ago(2),)); c.commit()
+    age_prompts(db)
     jane.post(f'/orders/{oid}/pay-again', data={'phone_number': '0712345678'})
     assert len(prompts) == 3
 
@@ -147,7 +155,7 @@ def test_failed_prompt_start_and_resend_wait(app, login, db, prompts):
 def test_an_older_prompt_can_still_pay_but_only_the_latest_can_fail_the_order(app, login, db, prompts):
     jane, oid = order_with_code(login, db)
     first = db().execute('SELECT transaction_id, total_amount FROM orders WHERE id=?', (oid,)).fetchone()
-    c = db(); c.execute('UPDATE payments SET created_at = ?', (utc_minutes_ago(2),)); c.commit()
+    age_prompts(db)
     jane.post(f'/orders/{oid}/pay-again', data={'phone_number': '0712345678'})       # a second prompt
     with app.app_context():
         sig = mpesa_callback_signature(str(oid))
@@ -168,6 +176,52 @@ def test_waiting_page_asks_for_status_without_reloading(login, db, prompts):
     data = jane.get(f'/orders/{oid}/payment-status').get_json()
     assert data['waiting'] is True and data['status'] == 'Pending Payment' and 0 < data['resend_in'] <= 60
     assert login('admin', 'adminpass').get(f'/orders/{oid}/payment-status').status_code == 404
+
+
+def second_tap_during_the_first(monkeypatch, client, oid):
+    """Fake Safaricom that is slow: while it answers the first "Pay again", the same customer taps it again.
+    Returns a list that ends up holding the response to that second tap."""
+    answer = ov.lipa_na_mpesa_stk_push
+    second = []
+
+    def slow_push(amount, phone, order_id):
+        if not second:
+            second.append(None)
+            second[0] = client.post(f'/orders/{oid}/pay-again', data={'phone_number': '0712345678'}, follow_redirects=True)
+        return answer(amount, phone, order_id)
+    monkeypatch.setattr(ov, 'lipa_na_mpesa_stk_push', slow_push)
+    return second
+
+
+def test_two_quick_taps_on_pay_again_send_one_prompt(login, db, prompts, monkeypatch):
+    jane, oid = order_with_code(login, db)
+    age_prompts(db)                                                   # the first prompt timed out on the phone
+    second = second_tap_during_the_first(monkeypatch, login('jane', 'janepass'), oid)
+    r = jane.post(f'/orders/{oid}/pay-again', data={'phone_number': '0712345678'}, follow_redirects=True)
+    assert b'Payment prompt sent' in r.data
+    assert b'A prompt was just sent' in second[0].data
+    assert len(prompts) == 2                                          # the checkout prompt and one "Pay again"
+    assert db().execute('SELECT COUNT(*) FROM payments WHERE order_id=?', (oid,)).fetchone()[0] == 2
+
+
+def test_two_quick_taps_after_a_failed_payment_send_one_prompt_and_take_stock_once(app, login, db, prompts, monkeypatch):
+    jane, oid = order_with_code(login, db)
+    s0 = stock(db)
+    fail(app, db, oid)                                                # cancelled on the phone a moment ago
+    second = second_tap_during_the_first(monkeypatch, login('jane', 'janepass'), oid)
+    r = jane.post(f'/orders/{oid}/pay-again', data={'phone_number': '0712345678'}, follow_redirects=True)
+    assert b'Payment prompt sent' in r.data and b'A prompt was just sent' in second[0].data
+    assert len(prompts) == 2 and row(db, oid)[0] == 'Pending Payment' and stock(db) == s0
+
+
+def test_pay_again_right_after_safaricom_refused_the_prompt(login, db, prompts):
+    jane, oid = order_with_code(login, db)
+    age_prompts(db)
+    prompts.answers.append({'ResponseCode': '1', 'ResponseDescription': 'Unable to lock subscriber.'})
+    r = jane.post(f'/orders/{oid}/pay-again', data={'phone_number': '0712345678'}, follow_redirects=True)
+    assert b'could not start the payment' in r.data and row(db, oid)[0] == 'Payment Failed'
+    r = jane.post(f'/orders/{oid}/pay-again', data={'phone_number': '0712345678'}, follow_redirects=True)
+    assert b'Payment prompt sent' in r.data and len(prompts) == 3     # no minute's wait after a refused prompt
 
 
 def test_code_that_covers_everything_sends_no_mpesa_prompt(login, db, prompts, checkout_details):
