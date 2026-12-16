@@ -759,6 +759,7 @@ a:focus-visible,.btn:focus-visible,button:focus-visible,summary:focus-visible{ou
 .deal-card-price span{font-weight:800;font-size:1.1rem;color:var(--accent-dark)}
 .deal-card-price small{color:var(--muted)}
 .home-deals{margin:0 0 2rem}
+.home-services{margin:0 0 2rem}
 .home-deals-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.8rem}
 .home-deals-head h2{font-size:1.3rem;font-weight:800;margin:0}
 .home-deals-head h2 i{color:var(--accent)}

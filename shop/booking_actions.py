@@ -39,11 +39,11 @@ def create(conn, service, d, r=None):
         total = SV.money(d['option_price'] + d['addon_price'] + d['travel_fee'])
     upfront = 0.0
     if pay in ('deposit', 'wallet'):
-        upfront = SV.money(service['upfront'])
+        upfront = SV.upfront_for(service, r)
         if total is not None:
             upfront = min(upfront, total)
     elif pay == 'all':
-        upfront = total if total is not None else SV.money(service['upfront'])
+        upfront = total if total is not None else SV.upfront_for(service, r)
     held = pay in ('deposit', 'all') and upfront > 0
     hold_until = SV.utc_text(SV.now_local() + timedelta(minutes=r['hold_minutes'])) if held else None
     method = {'deposit': 'mpesa', 'all': 'mpesa', 'wallet': 'wallet', 'none': 'none', 'staff': 'staff'}[pay]
@@ -187,10 +187,16 @@ def cancel(conn, b, who, reason, refund=None, staff_id=None, staff=False, r=None
     return how, amount
 
 
-def cancelled_messages(b, how, amount, by_customer=True):
+def cancelled_messages(b, how, amount, by_customer=True, rebook=False):
     money_note = {'wallet': f' KSh {amount:,.0f} is back in your shop wallet.',
                   'owed': f" We'll send KSh {amount:,.0f} back to your M-Pesa."}.get(how, '')
-    SV.tell_customer(b, f"Booking {b['no']} ({b['service_name']}, {when_label(b, False)}) is cancelled.{money_note}")
+    if rebook:      # the shop's fault (technician can't come): say sorry and offer a new time
+        from flask import url_for
+        link = url_for('services.book', slug=b['service_slug'], _external=True)
+        SV.tell_customer(b, f"Sorry, we have to cancel booking {b['no']} ({b['service_name']}, {when_label(b, False)}).{money_note} "
+                            f"Pick a new time: {link}")
+    else:
+        SV.tell_customer(b, f"Booking {b['no']} ({b['service_name']}, {when_label(b, False)}) is cancelled.{money_note}")
     if b['technician_id']:
         SV.tell_technician(b, f"Job {b['no']} on {when_label(b, False)} is cancelled.")
     if by_customer:
@@ -357,6 +363,7 @@ def record_cash(conn, b, amount, staff_name):
     if amount <= 0:
         raise BookingError('Enter the amount received.')
     conn.execute('UPDATE service_bookings SET amount_paid = amount_paid + ? WHERE id = ?', (amount, b['id']))
+    BP.record(conn, b['id'], 'cash', amount)
     add_event(conn, b['id'], 'paid', f'KSh {amount:,.0f} cash received', who=staff_name)
     SV.refresh_payment(conn, b['id'])
 
@@ -368,6 +375,7 @@ def confirm_cash(conn, b, staff_name):
     if conn.execute('UPDATE service_bookings SET amount_paid = amount_paid + ?, cash_to_confirm = 0 WHERE id = ? AND cash_to_confirm = ?',
                     (amount, b['id'], b['cash_to_confirm'])).rowcount == 0:
         raise BookingError('This booking was just changed. Please reload the page.')
+    BP.record(conn, b['id'], 'cash', amount)
     add_event(conn, b['id'], 'paid', f'KSh {amount:,.0f} cash checked in', who=staff_name)
     SV.refresh_payment(conn, b['id'])
 

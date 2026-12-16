@@ -114,6 +114,8 @@ def _read_form(conn, service, zones, guest, r):
     pay = f.get('pay') or 'deposit'
     if not mpesa_enabled():
         pay = 'none'
+    elif not SV.upfront_for(service, r):
+        pay = 'all' if pay == 'all' and service['kind'] == SV.FIXED else 'none'     # nothing due now unless they want to pay it all
     elif pay not in ('deposit', 'all', 'wallet'):
         pay = 'deposit'
     if pay == 'all' and service['kind'] == SV.REPAIR:
@@ -242,7 +244,7 @@ def _book_page(service, zones, addon, saved, wallet_balance, r, pre, form):
                            mpesa_on=mpesa_enabled(), rules=r, avail=avail, chips=chips, day=day,
                            months=SV.calendar_months(avail), closed_text=SV.closed_text(r), values=values,
                            first_day=SV.day_label(SV.first_day(r)), token=session['booking_token'],
-                           upfront=SV.money(service['upfront']), title=f"Book {service['name']}")
+                           upfront=SV.upfront_for(service, r), title=f"Book {service['name']}")
 
 
 def _save_photos(conn, booking_id, who, files):
@@ -344,7 +346,8 @@ def pay_page(booking_id):
         return redirect(url_for('services.booking_page', booking_id=booking_id))
     with get_db_connection() as conn:
         wallet_balance = BP.wallet_available(conn, b['user_id']) if not b['is_guest'] else 0
-        last = conn.execute('SELECT status FROM booking_payments WHERE booking_id = ? ORDER BY id DESC LIMIT 1', (booking_id,)).fetchone()
+        last = conn.execute('''SELECT status FROM booking_payments WHERE booking_id = ? AND checkout_request_id IS NOT NULL
+                                ORDER BY id DESC LIMIT 1''', (booking_id,)).fetchone()
         since = BP.seconds_since_last_prompt(conn, booking_id)
     amount = SV.upfront_left(b)
     if request.method == 'POST':
@@ -401,7 +404,8 @@ def _seconds_left(utc_text):
 def pay_status(booking_id):
     with get_db_connection() as conn:
         b = SV.load(conn, booking_id)
-        last = conn.execute('SELECT status FROM booking_payments WHERE booking_id = ? ORDER BY id DESC LIMIT 1', (booking_id,)).fetchone()
+        last = conn.execute('''SELECT status FROM booking_payments WHERE booking_id = ? AND checkout_request_id IS NOT NULL
+                                ORDER BY id DESC LIMIT 1''', (booking_id,)).fetchone()
     resp = jsonify({'status': b['status'], 'held': b['status'] == SV.HELD, 'failed': bool(last and last['status'] in (BP.FAILED, BP.CANCELLED)),
                     'hold_left': _seconds_left(b['hold_until'])})
     resp.headers['Cache-Control'] = 'no-store'

@@ -202,10 +202,12 @@ def admin_booking_action(booking_id):
                 after = A.done_messages
                 done = 'Marked done.'
             elif action == 'cancel':
-                refund = request.form.get('refund') == '1'
-                how, amount = A.cancel(conn, b, staff, (request.form.get('reason') or '').strip()[:200] or 'Cancelled by the shop',
+                by_shop = request.form.get('by') == 'shop'          # the shop can't come: everything back and a link to rebook
+                refund = by_shop or request.form.get('refund') == '1'
+                how, amount = A.cancel(conn, b, staff, (request.form.get('reason') or '').strip()[:200] or
+                                       ('Cancelled by the shop' if by_shop else 'Cancelled for the customer'),
                                        refund=refund, staff_id=current_user.id, staff=True)
-                after = lambda nb: A.cancelled_messages(nb, how, amount, by_customer=False)   # noqa: E731
+                after = lambda nb: A.cancelled_messages(nb, how, amount, by_customer=False, rebook=by_shop)   # noqa: E731
                 done = 'Booking cancelled.' + {'wallet': f' KSh {amount:,.0f} put back in the wallet.',
                                                'owed': f' KSh {amount:,.0f} to send back by M-Pesa.'}.get(how, '')
             elif action == 'mpesa_refund':
@@ -365,6 +367,7 @@ def _save_rules(conn, f):
         if not v.isdigit() or not lo <= int(v) <= hi:
             raise BookingError(f'{label}: enter a whole number from {lo} to {hi}.')
         values[key] = v
+    values['svc_fixed_upfront'] = 'deposit' if f.get('svc_fixed_upfront') == 'deposit' else 'none'
     values['svc_closed_weekdays'] = ','.join(sorted(w for w in f.getlist('svc_closed_weekdays') if w in '0123456')) or 'none'
     dates = SV.parse_dates(f.get('svc_closed_dates'))
     if dates is None:
@@ -435,7 +438,7 @@ def admin_edit_service(service_id=None):
     while len(options) < 4:
         options.append({'label': '', 'price': ''})
     return render_template('admin/services/edit_service.html', service=service, options=options, products=products,
-                           mpesa_on=mpesa_enabled(), title=f"Edit: {service['name']}" if service else 'Add a service')
+                           mpesa_on=mpesa_enabled(), rules=SV.rules(), title=f"Edit: {service['name']}" if service else 'Add a service')
 
 
 # ---------------------------------------------------------------- technicians

@@ -13,8 +13,10 @@ from shop.extensions import mail
 
 @pytest.fixture
 def shop(app, db):
-    """The starter services switched on with prices, two areas covered, a technician, a bracket add-on."""
+    """The starter services switched on with prices, two areas covered, a technician, a bracket add-on.
+    Fixed-price jobs take their deposit here (the shop's default is to pay after the job; see test_fixed_jobs_pay_after)."""
     c = db()
+    c.execute("INSERT INTO settings (key, value) VALUES ('svc_fixed_upfront', 'deposit')")
     opts = json.dumps([{'label': 'Up to 43"', 'price': 2000}, {'label': '50" to 65"', 'price': 3000}, {'label': '75" and up', 'price': 4500}])
     c.execute("UPDATE services SET is_active = 1, upfront = 500, options = ?, price = 2000, addon_product_id = 3 WHERE slug = 'tv-wall-mounting'", (opts,))
     c.execute("UPDATE services SET is_active = 1, upfront = 500, price = 1500 WHERE slug = 'tv-setup'")
@@ -421,7 +423,7 @@ def test_admin_pages_render_and_roles(app, db, shop, stk, login):
     assert packer.get('/admin/bookings').status_code == 302 and b'Bookings' not in packer.get('/admin/orders').data
     manager = login('mo', 'adminpass')
     assert manager.get('/admin/bookings').status_code == 200
-    assert manager.get('/admin/services').status_code == 302 and manager.get('/admin/technicians').status_code == 302
+    assert manager.get('/admin/services').status_code == 200 and manager.get('/admin/technicians').status_code == 302
 
 
 def test_admin_edits_prices_rules_and_areas(app, db, shop, login):
@@ -500,3 +502,114 @@ def test_messages_go_out(app, db, shop, stk, login):
     with mail.record_messages() as outbox:
         _requested(app, db, shop, stk, client=jane)
     assert any('Booking S-' in m.subject for m in outbox)
+
+
+# ------------------------------------------------------------------ the default: fixed jobs pay after the job
+def _pay_after(db):
+    c = db()
+    c.execute("UPDATE settings SET value = 'none' WHERE key = 'svc_fixed_upfront'")
+    c.commit()
+
+
+def test_fixed_jobs_pay_after_by_default(app, db, shop, stk):
+    _pay_after(db)
+    c = app.test_client()
+    page = c.get('/services/tv-wall-mounting/book').data.decode()
+    assert 'Pay after the job' in page and 'Pay it all now with M-Pesa' in page and 'Deposit now' not in page
+    r = c.post('/services/tv-wall-mounting/book', data=form(shop, app, pay='deposit'))     # an old form still books with nothing due
+    b = booking(db, last_booking(db))
+    assert 'new=1' in r.location and not stk
+    assert b['status'] == 'requested' and b['upfront_due'] == 0 and b['upfront_method'] == 'none'
+
+
+def test_fixed_jobs_can_still_pay_it_all_now(app, db, shop, stk):
+    _pay_after(db)
+    c = app.test_client()
+    c.post('/services/tv-wall-mounting/book', data=form(shop, app, pay='all'))
+    b = booking(db, last_booking(db))
+    assert b['status'] == 'held' and b['pay_all'] == 1 and stk[-1][0] == 3200        # 3,000 + 200 travel
+
+
+def test_repairs_keep_the_call_out_when_fixed_jobs_pay_after(app, db, shop, stk):
+    _pay_after(db)
+    c = app.test_client()
+    c.post('/services/tv-repair/book', data=form(shop, app, item='Samsung TV', problem='No picture', option='',
+                                                 day=free_day(app, 'tv-repair')))
+    assert stk[-1][0] == 800 and booking(db, last_booking(db))['status'] == 'held'
+
+
+def test_owner_switches_the_deposit_rule(app, db, shop, login):
+    _pay_after(db)
+    admin = login('admin', 'adminpass')
+    data = {'what': 'rules', 'svc_slots': '8-12, 12-16, 16-19', 'svc_ahead_days': '14', 'svc_earliest_days': '1',
+            'svc_cutoff_hour': '18', 'svc_hold_minutes': '10', 'svc_quote_limit': '20000', 'svc_guarantee_days': '30',
+            'svc_fixed_upfront': 'deposit'}
+    admin.post('/admin/services', data=data)
+    assert SV.rules(dict(db().execute("SELECT key, value FROM settings WHERE key LIKE 'svc_%'").fetchall()))['fixed_deposit']
+
+
+def test_managers_edit_services_but_not_technicians_and_packers_see_neither(app, db, shop, login):
+    from werkzeug.security import generate_password_hash
+    c = db()
+    for name, role in (('mary', 'manager'), ('pete', 'packer')):
+        c.execute("INSERT INTO users (username, email, password_hash, is_admin, confirmed, role) VALUES (?, ?, ?, 1, 1, ?)",
+                  (name, f'{name}@example.com', generate_password_hash(name + 'pass'), role))
+    c.commit()
+    mary, pete = login('mary', 'marypass'), login('pete', 'petepass')
+    for path in ('/admin/services', '/admin/services/1', '/admin/bookings'):
+        assert mary.get(path).status_code == 200
+        assert pete.get(path).status_code in (302, 403)
+    assert mary.get('/admin/technicians').status_code in (302, 403)
+
+
+def test_home_page_shows_services_only_when_switched_on(app, db, client=None):
+    assert b'Installs and repairs' not in app.test_client().get('/').data          # starters are hidden
+    c = db()
+    c.execute("UPDATE services SET is_active = 1, price = 1500 WHERE slug = 'tv-setup'")
+    c.commit()
+    page = app.test_client().get('/').data.decode()
+    assert 'Installs and repairs' in page and 'TV setup' in page and 'From KSh 1,500' in page
+
+
+def test_shop_cancels_gives_everything_back_and_a_rebook_link(app, db, shop, stk, login, monkeypatch):
+    jane = login('jane', 'janepass')
+    _, b_id = _requested(app, db, shop, stk, client=jane)
+    day = SV.parse_day(booking(db, b_id)['day'])
+    _at(monkeypatch, datetime.combine(day - timedelta(days=1), datetime.min.time()).replace(hour=20))   # after the free time
+    admin = login('admin', 'adminpass')
+    with mail.record_messages() as outbox:
+        admin.post(f'/admin/bookings/{b_id}/action', data={'action': 'cancel', 'by': 'shop', 'reason': 'Technician sick'})
+    b = booking(db, b_id)
+    assert b['status'] == 'cancelled' and b['refunded_amount'] == 500
+    assert any('Pick a new time' in m.body and '/services/tv-wall-mounting/book' in m.body for m in outbox)
+
+
+def test_staff_cancel_for_the_customer_follows_the_rule(app, db, shop, stk, login, monkeypatch):
+    jane = login('jane', 'janepass')
+    _, b_id = _requested(app, db, shop, stk, client=jane)
+    day = SV.parse_day(booking(db, b_id)['day'])
+    _at(monkeypatch, datetime.combine(day - timedelta(days=1), datetime.min.time()).replace(hour=20))
+    login('admin', 'adminpass').post(f'/admin/bookings/{b_id}/action', data={'action': 'cancel', 'by': 'customer'})
+    assert booking(db, b_id)['refunded_amount'] == 0
+
+
+def test_dashboard_jobs_today_and_service_income_in_the_report(app, db, shop, stk, login, monkeypatch):
+    admin = login('admin', 'adminpass')
+    assert 'Jobs today' in admin.get('/admin/dashboard').data.decode()
+    jane = login('jane', 'janepass')
+    _, b_id = _requested(app, db, shop, stk, client=jane, day=free_day(app, skip=2))       # KSh 500 deposit by M-Pesa
+    jane.post(f'/bookings/{b_id}/change', data={'action': 'cancel'})                      # back to the wallet: -500
+    c = app.test_client()                                                                   # a guest's 500 stays
+    c.post('/services/tv-wall-mounting/book', data=form(shop, app, contact_phone='0722111222', mpesa_phone='0722111222'))
+    b2 = last_booking(db)
+    callback(c, b2, f'ws_B_{b2}_2', receipt='SLK9ZZ1ABC')
+    page = admin.get('/admin/reports/sales-over-time').data.decode()
+    assert 'Services money received' in page and 'KSh 500' in page
+    from shop import revenue
+    with app.app_context(), get_db_connection() as conn:
+        rows = revenue.service_received_rows(conn, '2000-01-01 00:00:00')
+    assert sorted(a for _, a in rows) == [-500, 500, 500]
+
+
+def test_no_jobs_card_when_services_are_not_used(app, login):
+    assert 'Jobs today' not in login('admin', 'adminpass').get('/admin/dashboard').data.decode()

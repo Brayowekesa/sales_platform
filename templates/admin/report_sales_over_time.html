@@ -45,12 +45,19 @@
         <span class="kpi-value">{{ average_order_value|money }}</span>
         <span class="kpi-note">per order</span>
     </div>
+    {% if show_services %}
+    <a class="kpi-card" href="{{ url_for('admin.admin_bookings', tab='done') }}">
+        <span class="kpi-top"><span class="kpi-label">Services money received</span><span class="kpi-icon"><i class="fas fa-tools" aria-hidden="true"></i></span></span>
+        <span class="kpi-value">{{ total_services|money }}</span>
+        <span class="kpi-note">Installs and repairs, apart from product sales · {{ jobs_done }} job{{ '' if jobs_done == 1 else 's' }} done</span>
+    </a>
+    {% endif %}
 </section>
 
 <div class="card">
     {% call card_head('Orders placed and money received, by day', 'fa-chart-line') %}<span class="text-muted">{{ period_label }}</span>{% endcall %}
     <div class="card-body">
-        {% if total_orders_period or total_received %}
+        {% if total_orders_period or total_received or show_services %}
         <div class="chart-box"><canvas id="salesOverTimeChart" role="img" aria-label="Daily sales from {{ start_date }} to {{ end_date }}, {{ total_sales_period|money }} in total"></canvas></div>
         {% else %}
             {% call empty('fa-chart-line', 'No sales in this period', 'Try a longer period, or check back after your next order.') %}
@@ -62,19 +69,20 @@
 {% endblock %}
 
 {% block admin_scripts_extra %}
-{% if total_orders_period or total_received %}
+{% if total_orders_period or total_received or show_services %}
 {# Chart.js is served from our own static/vendor folder (no CDN) #}
 <script src="{{ url_for('static', filename='vendor/chartjs-4.6.1/chart.umd.min.js') }}"></script>
 <script>
 (function () {
-    var labels = {{ labels|tojson }}, points = {{ data_points|tojson }}, received = {{ received_points|tojson }};
+    var labels = {{ labels|tojson }}, points = {{ data_points|tojson }}, received = {{ received_points|tojson }}, services = {{ service_points|tojson if show_services else 'null' }};
     var cur = {{ CURRENCY_SYMBOL|tojson }};
     var fmt = function (v) { return cur + ' ' + Number(v).toLocaleString('en-KE', { maximumFractionDigits: 0 }); };
     new Chart(document.getElementById('salesOverTimeChart'), {
         type: 'bar',
         data: { labels: labels, datasets: [
             { label: 'Orders placed', data: points, backgroundColor: '#1d8fd6', borderRadius: 4, maxBarThickness: 22 },
-            { label: 'Money received', data: received, backgroundColor: '#1f9d6b', borderRadius: 4, maxBarThickness: 22 }] },
+            { label: 'Money received', data: received, backgroundColor: '#1f9d6b', borderRadius: 4, maxBarThickness: 22 }]
+            .concat(services ? [{ label: 'Services', data: services, backgroundColor: '#f28c28', borderRadius: 4, maxBarThickness: 22 }] : []) },
         options: {
             responsive: true, maintainAspectRatio: false,
             plugins: { legend: { display: true, position: 'bottom' }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + fmt(c.parsed.y); } } } },

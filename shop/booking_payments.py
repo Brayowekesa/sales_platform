@@ -8,6 +8,9 @@ prompt and its result is a row in `booking_payments`, kept like the orders' paym
 - failed     the customer cancelled the prompt, the PIN was wrong, or it timed out
 - cancelled  no answer in time
 - duplicate  a receipt already recorded on another prompt
+Money that moves without a prompt is a row too (no checkout_request_id), so service income can be counted
+from this table alone: purpose 'cash' or 'wallet' with status paid, and purpose 'refund' with status refunded
+(to the wallet or sent back by M-Pesa).
 """
 import hmac
 
@@ -21,6 +24,7 @@ from shop.wallet import WalletError, _add as wallet_add, _lock as wallet_lock, b
 
 lipa_na_mpesa_stk_push = payments.lipa_na_mpesa_stk_push      # replaced in tests
 REQUESTED, PAID, FAILED, LATE, CANCELLED, DUPLICATE = 'requested', 'paid', 'failed', 'late', 'cancelled', 'duplicate'
+REFUNDED = 'refunded'
 MONEY_IN = (PAID, LATE)
 ASK_AFTER_MINUTES = 2
 ASK_EVERY_MINUTES = 2
@@ -32,6 +36,12 @@ def money(x):
     return round(float(x or 0), 2)
 
 
+def record(conn, booking_id, purpose, amount, status=PAID, note=None):
+    """A money movement that isn't an M-Pesa prompt: cash, wallet, or a refund."""
+    conn.execute('''INSERT INTO booking_payments (booking_id, purpose, amount_requested, amount_paid, status, result_desc)
+                    VALUES (?, ?, ?, ?, ?, ?)''', (booking_id, purpose, money(amount), money(amount), status, note))
+
+
 # ---------------------------------------------------------------- M-Pesa prompts
 def amount_for(b, purpose):
     return SV.upfront_left(b) if purpose == 'upfront' else SV.balance(b)
@@ -39,7 +49,8 @@ def amount_for(b, purpose):
 
 def seconds_since_last_prompt(conn, booking_id):
     from datetime import datetime, timezone
-    last = conn.execute("SELECT MAX(created_at) FROM booking_payments WHERE booking_id = ?", (booking_id,)).fetchone()[0]
+    last = conn.execute('''SELECT MAX(created_at) FROM booking_payments
+                           WHERE booking_id = ? AND checkout_request_id IS NOT NULL''', (booking_id,)).fetchone()[0]
     if not last:
         return None
     if isinstance(last, str):
@@ -213,6 +224,7 @@ def pay_from_wallet(conn, b, amount, note=None):
     wallet_add(conn, b['user_id'], -amount, 'service', note or f"{b['service_name']}, booking {SV.booking_no(b)}")
     conn.execute('UPDATE service_bookings SET amount_paid = amount_paid + ?, wallet_used = wallet_used + ? WHERE id = ?',
                  (amount, amount, b['id']))
+    record(conn, b['id'], 'wallet', amount)
     return amount
 
 
@@ -228,6 +240,7 @@ def refund(conn, b, amount, staff_id=None, why='cancelled'):
     wallet_add(conn, b['user_id'], amount, 'service_refund', f"Booking {SV.booking_no(b)} {why}: money back in your wallet",
                staff_id=staff_id)
     conn.execute('UPDATE service_bookings SET refunded_amount = refunded_amount + ? WHERE id = ?', (amount, b['id']))
+    record(conn, b['id'], 'refund', amount, REFUNDED, 'Back to the shop wallet')
     return 'wallet', amount
 
 
@@ -245,5 +258,6 @@ def record_mpesa_refund(conn, b, amount, reference, staff_name):
         raise SV.BookingError('Enter the M-Pesa code of the money you sent back.')
     conn.execute('UPDATE service_bookings SET refund_due = ?, refunded_amount = refunded_amount + ? WHERE id = ?',
                  (money(b['refund_due'] - amount), amount, b['id']))
+    record(conn, b['id'], 'refund', amount, REFUNDED, f'Sent back by M-Pesa ({reference})')
     SV.add_event(conn, b['id'], 'refund', f'KSh {amount:,.0f} sent back by M-Pesa ({reference})', who=staff_name)
     SV.refresh_payment(conn, b['id'])

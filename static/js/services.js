@@ -94,13 +94,13 @@
                 $('sum-option').textContent = money(price);
                 if ($('sum-addon-row')) { $('sum-addon-row').hidden = !extra; $('sum-addon').textContent = money(extra); }
                 $('sum-total').textContent = money(total);
-                var now = how === 'all' ? total : Math.min(upfront, total);
+                var now = how === 'all' ? total : (how === 'none' ? 0 : Math.min(upfront, total));
                 if ($('sum-now')) {
                     $('sum-now').textContent = money(now);
-                    $('sum-now-label').textContent = how === 'all' ? 'To pay now' : (how === 'wallet' ? 'Deposit from your wallet' : 'Deposit to pay now');
+                    $('sum-now-label').textContent = how === 'all' || !upfront ? 'To pay now' : (how === 'wallet' ? 'Deposit from your wallet' : 'Deposit to pay now');
                     $('sum-later').textContent = money(total - now);
                 }
-                if (mpesa && upfront > 0) {
+                if (mpesa && (upfront > 0 || how === 'all')) {
                     submit.textContent = how === 'all' ? 'Pay ' + money(total) + ' and book'
                         : (how === 'wallet' ? 'Book and pay the deposit from my wallet' : 'Pay ' + money(now) + ' ' + word + ' and book');
                 }
@@ -117,7 +117,7 @@
             $('when-off').hidden = ok;
             $('when-body').hidden = !ok;
             submit.disabled = !ok;
-            if (!mpesa || !upfront) submit.textContent = ok && picked('day') ? 'Request booking for ' + dayText() : 'Request booking';
+            if (!mpesa || (!upfront && how !== 'all')) submit.textContent = ok && picked('day') ? 'Request booking for ' + dayText() : 'Request booking';
         }
         function dayText() {
             var d = picked('day');

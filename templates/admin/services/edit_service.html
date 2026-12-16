@@ -41,8 +41,8 @@
                 </div>
                 {% endfor %}
                 <div class="form-group"><label for="price">One price (no sizes)</label><input class="form-control" id="price" name="price" inputmode="numeric" value="{{ (s.price or 0)|int }}"></div>
-                <div class="form-group"><label for="upfront">Deposit to hold a slot, or the repair call-out fee (KSh)</label><input class="form-control" id="upfront" name="upfront" inputmode="numeric" value="{{ (s.upfront or 0)|int }}">
-                    <small class="form-text text-muted">It counts toward the total. When online M-Pesa is off{% if not mpesa_on %} (it is now){% endif %}, no deposit is taken and bookings wait for a call from the shop.</small></div>
+                <div class="form-group"><label for="upfront">Repair call-out fee, or the deposit to hold a slot (KSh)</label><input class="form-control" id="upfront" name="upfront" inputmode="numeric" value="{{ (s.upfront or 0)|int }}">
+                    <small class="form-text text-muted">It counts toward the total. Fixed-price jobs only take a deposit when the booking rules say so (now: {{ "yes" if rules.fixed_deposit else "no, they pay after the job" }}). When online M-Pesa is off{% if not mpesa_on %} (it is now){% endif %}, no deposit is taken and bookings wait for a call from the shop.</small></div>
                 <div class="form-group mb-0"><label for="addon_product_id">Add-on product (e.g. a wall bracket)</label>
                     <select class="form-control" id="addon_product_id" name="addon_product_id"><option value="">None</option>
                         {% for p in products %}<option value="{{ p.id }}" {{ 'selected' if s.addon_product_id == p.id }}>{{ p.name }} · {{ p.price|money }}</option>{% endfor %}</select></div>

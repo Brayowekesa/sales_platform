@@ -650,22 +650,27 @@ menu has a **Services** group: **Bookings**, **Services** and **Technicians**.
    add-on product (e.g. a wall bracket). Then switch it on.
 2. **Services > Areas:** pick which delivery areas technicians go to and any travel fee. Customers in
    other areas can still leave their address and are told you'll call.
-3. **Services > Rules:** time windows (default 8-12, 12-4, 4-7), how far ahead people can book, closed
-   days and dates, the free-change cut-off (default 6 pm the day before) and the quote limit.
+3. **Services > Rules:** time windows (default 8-12, 12-4, 4-7), how far ahead people can book (default
+   14 days), closed days and dates, the free-change cut-off (default 6 pm the day before), the quote limit,
+   and whether fixed-price jobs take a deposit (default: no, they pay after the job).
 4. **Technicians:** add each technician with their phone and the services they do. Use **Off today** when
    someone is sick.
 
 ### Money
 
-- **Install / setup:** a small deposit by M-Pesa holds the time. The rest is paid by M-Pesa or cash when
-  the job is done. The customer can also pay everything up front.
+- **Install / setup:** nothing up front by default; the customer pays by M-Pesa or cash when the job is
+  done, or pays it all now if they prefer. If you switch on deposits in the rules, the service's deposit
+  by M-Pesa holds the time.
 - **Repairs:** a call-out fee, which counts toward the repair. The technician sends a quote before any work.
 - **Moving and cancelling:** free until the cut-off. The deposit or call-out goes back to the customer's
   wallet (guests: it shows as *Send refund* and the owner records the M-Pesa refund). After the cut-off the
   customer can move once more and the deposit is kept.
 - **M-Pesa switched off:** no deposit is taken. The booking waits for you to call the customer and confirm.
-- Booking payments are kept on the booking (Money box and timeline). They don't show on the **Payments**
-  page or in sales reports yet.
+- **The shop cancels** (technician sick, can't come): choose *The shop can't come*. Everything paid goes
+  back and the customer gets an SMS with a link to pick a new time. *The customer asked* follows the
+  free-cancel rule above.
+- Service money is counted apart from product sales: the dashboard's **Jobs today** card and
+  **Reports > Sales over time** (*Services money received*). It isn't on the **Payments** page.
 
 ### A normal day
 
@@ -682,5 +687,5 @@ menu has a **Services** group: **Bookings**, **Services** and **Technicians**.
 5. Cash collected by the technician shows as *Confirm cash* until you confirm you received it.
 
 Repairs can also wait for a part (**Order a part**, then **Part arrived** books a return visit) or go to the
-workshop. Staff with the *manager* role can handle bookings; services, technicians and M-Pesa refunds are
-for the owner.
+workshop. Staff with the *manager* role can handle bookings and edit services; technicians and M-Pesa
+refunds are for the owner. Packers don't see services.

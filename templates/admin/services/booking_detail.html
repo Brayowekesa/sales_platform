@@ -216,15 +216,17 @@
                     <summary class="btn btn-outline-danger btn-sm">Cancel booking</summary>
                     <form method="POST" action="{{ post }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="cancel">
                         <input class="form-control form-control-sm mb-1" name="reason" maxlength="200" placeholder="Why (the customer sees this)" aria-label="Why">
+                        <div class="custom-control custom-radio"><input type="radio" class="custom-control-input" id="by-shop" name="by" value="shop" checked><label class="custom-control-label small" for="by-shop">The shop can't come: give everything back and text a link to pick a new time</label></div>
+                        <div class="custom-control custom-radio mb-1"><input type="radio" class="custom-control-input" id="by-customer" name="by" value="customer"><label class="custom-control-label small" for="by-customer">The customer asked</label></div>
                         {% if b.amount_paid - b.refunded_amount - b.refund_due > 0 %}
-                        <div class="custom-control custom-checkbox mb-2">
+                        <div class="custom-control custom-checkbox mb-2 ml-4">
                             <input type="checkbox" class="custom-control-input" id="refund" name="refund" value="1" {{ 'checked' if refund_free or b.status == 'requested' }}>
                             <label class="custom-control-label small" for="refund">Give back {{ (b.amount_paid - b.refunded_amount - b.refund_due)|money }} {{ 'to their wallet' if has_account else '(owed by M-Pesa: guest)' }}</label>
                         </div>
                         {% endif %}
                         <button class="btn btn-danger btn-sm">Cancel the booking</button></form>
                 </details>
-                <p class="small text-muted mb-0">Cancel before {{ rules.cutoff_label }} the day before: the call-out or deposit goes back to the customer's wallet. Later, or after the technician has come: the call-out is kept. Sending money back by M-Pesa is for the owner only.</p>
+                <p class="small text-muted mb-0">When the customer asks: before {{ rules.cutoff_label }} the day before, the call-out or deposit goes back to the customer's wallet. Later, or after the technician has come: the call-out is kept. Sending money back by M-Pesa is for the owner only.</p>
             </div>
         </div>
         {% endif %}

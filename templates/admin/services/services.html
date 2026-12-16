@@ -52,6 +52,11 @@
                         <div class="form-group col-6"><label for="svc_quote_limit">Quotes over this are checked by the shop (KSh, 0 = never)</label><input class="form-control" id="svc_quote_limit" name="svc_quote_limit" inputmode="numeric" value="{{ rules.quote_limit }}"></div>
                         <div class="form-group col-6"><label for="svc_guarantee_days">Guarantee on the work (days)</label><input class="form-control" id="svc_guarantee_days" name="svc_guarantee_days" inputmode="numeric" value="{{ rules.guarantee_days }}"></div>
                     </div>
+                    <div class="form-group"><label for="svc_fixed_upfront">Fixed-price jobs (mounting, setup)</label>
+                        <select class="custom-select" id="svc_fixed_upfront" name="svc_fixed_upfront">
+                            <option value="none" {{ 'selected' if not rules.fixed_deposit }}>Nothing up front: pay after the job (or all now, if they want)</option>
+                            <option value="deposit" {{ 'selected' if rules.fixed_deposit }}>Take the service's deposit by M-Pesa to hold the slot</option>
+                        </select><small class="form-text text-muted">Repairs always take the call-out fee up front.</small></div>
                     <fieldset class="form-group"><legend class="col-form-label pt-0">Closed every</legend>
                         {% for d in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] %}<div class="custom-control custom-checkbox custom-control-inline"><input type="checkbox" class="custom-control-input" id="wd{{ loop.index0 }}" name="svc_closed_weekdays" value="{{ loop.index0 }}" {{ 'checked' if loop.index0 in rules.closed_weekdays }}><label class="custom-control-label" for="wd{{ loop.index0 }}">{{ d }}</label></div>{% endfor %}
                     </fieldset>

@@ -216,6 +216,25 @@
     </section>
     {% endif %}
 
+    <!-- Services -->
+    {% if home_services and not filtering %}
+    <section class="home-services" aria-labelledby="services-title">
+        <div class="section-title-bar section-title-row">
+            <h2 id="services-title">Installs and repairs</h2>
+            <a href="{{ url_for('services.services_page') }}" class="section-link">All services <i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+        </div>
+        <p class="section-sub">Book a technician for a day and time that suits you.</p>
+        <ul class="why-list">
+            {% for s in home_services %}
+            <li class="why-item">
+                <span class="why-icon"><i class="fas {{ 'fa-wrench' if s.kind == 'repair' else ('fa-tv' if 'tv' in s.slug else 'fa-tools') }}" aria-hidden="true"></i></span>
+                <span><strong><a href="{{ url_for('services.book', slug=s.slug) }}">{{ s.name }}</a></strong><small>{% if s.kind == 'repair' %}Quote after a check{% else %}From {{ s.from_price|money }}{% endif %}</small></span>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
     {% if not filtering %}{{ product_strip('Recently viewed', recently_viewed, 'recent') }}{% endif %}
 
     <!-- Featured Products -->
