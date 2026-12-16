@@ -248,7 +248,7 @@ def _book_page(service, zones, addon, saved, wallet_balance, r, pre, form):
 
 
 def _save_photos(conn, booking_id, who, files):
-    have = conn.execute('SELECT COUNT(*) FROM booking_photos WHERE booking_id = ?', (booking_id,)).fetchone()[0]
+    have = conn.execute('SELECT COUNT(*) FROM booking_photos WHERE booking_id = ? AND who = ?', (booking_id, who)).fetchone()[0]
     saved = 0
     for f in files or []:
         if not f or not f.filename or have + saved >= SV.MAX_PHOTOS:
@@ -333,7 +333,41 @@ def booking_page(booking_id):
         free_until=SV.free_change_label(b, r), free=SV.change_is_free(b, r), new=request.args.get('new') == '1',
         headline=SV.customer_status(b), when=SV.when_label(b), avail=avail,
         chips=SV.first_free_days(avail, 4) if avail else [], months=SV.calendar_months(avail) if avail else [],
-        order=order, rules=r, can_change=b['status'] in (SV.REQUESTED, SV.CONFIRMED), title=f"Booking {b['no']}"))
+        order=order, rules=r, can_change=b['status'] in (SV.REQUESTED, SV.CONFIRMED), title=f"Booking {b['no']}",
+        guarantee_until=SV.guarantee_until(b, r), can_report=SV.can_report_problem(b, r)))
+
+
+@bp.route('/bookings/<int:booking_id>/rate', methods=['POST'])
+@own_booking
+def rate(booking_id):
+    try:
+        with get_db_connection() as conn:
+            A.rate(conn, SV.load(conn, booking_id), request.form.get('stars'), request.form.get('note'))
+            conn.commit()
+    except BookingError as e:
+        flash(str(e), 'warning')
+    else:
+        flash('Thank you for rating the job.', 'success')
+    return redirect(url_for('services.booking_page', booking_id=booking_id))
+
+
+@bp.route('/bookings/<int:booking_id>/problem', methods=['POST'])
+@own_booking
+def report_problem(booking_id):
+    """Report a problem under the guarantee: what's wrong and up to 4 photos. Staff book a free revisit."""
+    try:
+        with get_db_connection() as conn:
+            b = SV.load(conn, booking_id)
+            A.report_problem(conn, b, request.form.get('what'))
+            _save_photos(conn, booking_id, 'problem', request.files.getlist('photos'))
+            conn.commit()
+            b = SV.load(conn, booking_id)
+    except BookingError as e:
+        flash(str(e), 'warning')
+    else:
+        A.problem_messages(b)
+        flash("Thanks, we got it. We'll call you to book a free visit.", 'success')
+    return redirect(url_for('services.booking_page', booking_id=booking_id))
 
 
 @bp.route('/bookings/<int:booking_id>/pay', methods=['GET', 'POST'])
