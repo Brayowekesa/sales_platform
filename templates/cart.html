@@ -56,6 +56,15 @@
                                 <button type="submit" class="btn btn-link cart-remove" aria-label="Remove {{ what }} from cart"><i class="fas fa-trash-alt" aria-hidden="true"></i><span class="cart-remove-label"> Remove</span></button>
                             </form>
                         </div>
+                        {% set offer = service_offers.pop(item.product_id, None) %}
+                        {% if offer %}
+                        <form action="{{ url_for('cart.toggle_service', product_id=item.product_id) }}" method="POST" class="cart-service {{ 'is-on' if offer.chosen }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/><input type="hidden" name="add" value="{{ '0' if offer.chosen else '1' }}">
+                            <i class="fas fa-tools" aria-hidden="true"></i>
+                            <span>{% if offer.chosen %}<strong>{{ offer.service.name }}{% if offer.option %} ({{ offer.option }}){% endif %}</strong> · {{ offer.price|money }}, a technician comes the day after delivery{% else %}{{ 'Mount it for me' if 'mount' in offer.service.slug else offer.service.name }}? +{{ offer.price|money }}{% endif %}</span>
+                            <button type="submit" class="btn btn-link btn-sm">{{ 'Remove' if offer.chosen else 'Add' }}</button>
+                        </form>
+                        {% endif %}
                     </div>
                     <div class="cart-line-total">{{ (item.price * item.quantity)|money }}</div>
                 </li>
@@ -76,8 +85,9 @@
                 <dl class="summary-totals">
                     <div><dt>Subtotal ({{ item_count }} item{{ '' if item_count == 1 else 's' }})</dt><dd>{{ total_price|money }}</dd></div>
                     {% if savings > 0 %}<div class="summary-save"><dt>You save</dt><dd>{{ savings|money }}</dd></div>{% endif %}
+                    {% if services_total %}<div><dt>Installation</dt><dd>{{ services_total|money }}</dd></div>{% endif %}
                     <div><dt>Delivery</dt><dd class="text-muted font-weight-normal">{% if delivery_hint and not delivery_hint.left %}Free in {{ delivery_hint.where }}{% else %}Chosen at checkout{% endif %}</dd></div>
-                    <div class="summary-total"><dt>Total</dt><dd>{{ total_price|money }}</dd></div>
+                    <div class="summary-total"><dt>Total</dt><dd>{{ (total_price + services_total)|money }}</dd></div>
                 </dl>
                 {% if delivery_hint %}
                 <p class="free-delivery-note{{ ' is-free' if not delivery_hint.left }}" id="free-delivery-note">
@@ -100,7 +110,7 @@
     <div class="buy-bar d-lg-none" data-watch="#cart-checkout" role="region" aria-label="Checkout">
         <div class="buy-bar-price">
             <span class="buy-bar-label">Total</span>
-            <span class="buy-bar-now">{{ total_price|money }}</span>
+            <span class="buy-bar-now">{{ (total_price + services_total)|money }}</span>
         </div>
         <a href="{{ url_for('orders.checkout') }}" class="btn btn-cart buy-bar-btn"><i class="fas fa-lock mr-1" aria-hidden="true"></i> Checkout</a>
     </div>

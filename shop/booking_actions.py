@@ -29,7 +29,8 @@ def _move_status(conn, b, new, allowed, **cols):
 # ---------------------------------------------------------------- booking
 def create(conn, service, d, r=None):
     """Save a new booking from checked form values `d`. Returns its id.
-    d['pay']: deposit (M-Pesa), all (M-Pesa, full price), wallet, none (M-Pesa off: pay after) or staff."""
+    d['pay']: deposit (M-Pesa), all (M-Pesa, full price), wallet, none (pay after), staff, or order (bought and
+    paid with a delivered order: shop/order_services.py)."""
     r = r or SV.rules()
     SV.lock_slot(conn, service['id'], d['day'], d['slot'])
     SV.check_slot(conn, service, d['day'], d['slot'], r)
@@ -46,7 +47,7 @@ def create(conn, service, d, r=None):
         upfront = total if total is not None else SV.upfront_for(service, r)
     held = pay in ('deposit', 'all') and upfront > 0
     hold_until = SV.utc_text(SV.now_local() + timedelta(minutes=r['hold_minutes'])) if held else None
-    method = {'deposit': 'mpesa', 'all': 'mpesa', 'wallet': 'wallet', 'none': 'none', 'staff': 'staff'}[pay]
+    method = {'deposit': 'mpesa', 'all': 'mpesa', 'wallet': 'wallet', 'none': 'none', 'staff': 'staff', 'order': 'order'}[pay]
     if not upfront and method in ('mpesa', 'wallet'):
         method = 'none'
     booking_id = conn.execute('''INSERT INTO service_bookings (user_id, service_id, order_id, option_label, option_price, addon_label,
@@ -60,13 +61,23 @@ def create(conn, service, d, r=None):
                                SV.HELD if held else SV.REQUESTED, hold_until, upfront, 1 if pay == 'all' else 0, method,
                                d.get('token'))).lastrowid
     who = d.get('booked_by') or 'customer'
-    add_event(conn, booking_id, 'booked', 'Booked by phone with the shop' if pay == 'staff' else 'Booked online', who=who)
+    add_event(conn, booking_id, 'booked', {'staff': 'Booked by phone with the shop', 'order': 'Bought with the order; booked after delivery'}
+              .get(pay, 'Booked online'), who=who)
+    if pay == 'order' and total:            # the order's payment covered it (never counted again as service income)
+        conn.execute('UPDATE service_bookings SET amount_paid = ? WHERE id = ?', (total, booking_id))
     b = SV.load(conn, booking_id)
     if pay == 'wallet' and upfront:
         BP.pay_from_wallet(conn, b, upfront)
         add_event(conn, booking_id, 'paid', f"{SV.upfront_word(b).capitalize()} KSh {upfront:,.0f} paid from the shop wallet")
     SV.refresh_payment(conn, booking_id)
     return booking_id
+
+
+def order_booked_messages(b):
+    SV.tell_customer(b, f"Your order is delivered. Installation {b['no']} ({b['service_name']}) is booked for {when_label(b, False)}. "
+                        f"We'll confirm your technician. Change the day for free here: {SV.customer_url(b['id'])}",
+                     subject=f"Installation {b['no']} booked")
+    SV.tell_staff(b, 'Installation booked from a delivered order')
 
 
 def booked_messages(b):

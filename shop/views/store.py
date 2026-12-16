@@ -7,7 +7,7 @@ from shop.pricing import price_chart
 from datetime import datetime
 from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
-from shop import search as product_search, services
+from shop import order_services, search as product_search, services
 from shop.analytics import local_today
 from shop.categories import ACTIVE, DRAFT, ON_SALE
 from shop.db import DatabaseError, IntegrityError, get_db_connection
@@ -282,6 +282,7 @@ def product_details(product_id):
         variants = load_variants(conn, product_id)
         also = also_like(conn, [product_id])
         recent = recently_viewed(conn, exclude={product_id})
+        service_offer = order_services.offer_for(conn, product_data_for_template['name']) if not deal else None
     remember_view(product_id)
     ratings = [r['rating'] for r in processed_reviews if r.get('rating')]
     my_review = None
@@ -305,6 +306,7 @@ def product_details(product_id):
         product=product_data_for_template,  # Pass the (potentially processed) product dict
         reviews=processed_reviews,          # Pass the list of processed review dicts
         review_form=review_form,
+        service_offer=service_offer, service_chosen=service_offer and order_services.chosen().get(str(product_id)) == service_offer['service']['id'],
         title=product_data_for_template['name']
     )
 

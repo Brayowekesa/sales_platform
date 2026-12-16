@@ -672,6 +672,19 @@ menu has a **Services** group: **Bookings**, **Services** and **Technicians**.
 - Service money is counted apart from product sales: the dashboard's **Jobs today** card and
   **Reports > Sales over time** (*Services money received*). It isn't on the **Payments** page.
 
+### Sold with an order ("Mount it for me")
+
+On a fixed-price service, **Offer it on products named** (e.g. `TV, television`) shows *Mount it for me,
++KSh 3,000* under Add to cart on those products, in the cart and at checkout. The price is the size option
+that fits the product name (a 55" TV gets the 50" to 65" price), plus the area's travel fee once. Promo
+codes and credit don't apply to it; it's paid with the order, however the order is paid. Pickup orders
+and areas technicians don't cover can't have it (checkout says so). The order page, packing view and
+receipt show it as **Installation**.
+
+When the order is **Delivered**, the booking is made by itself (within a minute, by the jobs runner) for
+the first free time from the next day, already paid. It shows under **Needs you** as *Confirm and
+assign*, and the customer gets the booking link to change the day for free.
+
 ### A normal day
 
 1. **Bookings > Needs you** lists only what is waiting on staff: new requests (*Confirm and assign*),

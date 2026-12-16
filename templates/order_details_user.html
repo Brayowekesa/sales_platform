@@ -262,9 +262,17 @@
                         <strong>{{ (item.price * item.quantity)|money }}</strong>
                     </li>
                     {% endfor %}
+                    {% for s in bought_services %}
+                    <li class="order-service-line">
+                        <span><i class="fas fa-tools mr-1" aria-hidden="true"></i> <strong>{{ s.service_name }}{% if s.option_label %} ({{ s.option_label }}){% endif %}</strong>
+                            <small class="d-block text-muted">{% if s.booking %}{{ s.state }} · <a href="{{ url_for('services.booking_page', booking_id=s.booking.id) }}">See or change the booking</a>{% elif order.status in ('Cancelled', 'Refunded') %}Cancelled with the order{% else %}A technician comes the day after delivery. We book it when your order arrives.{% endif %}</small></span>
+                        <strong>{{ s.price|money }}</strong>
+                    </li>
+                    {% endfor %}
                 </ul>
                 <dl class="summary-totals">
                     <div><dt>Subtotal</dt><dd>{{ (order.subtotal if order.subtotal is not none else order.total_amount)|money }}</dd></div>
+                    {% if order.service_fee %}<div><dt>Installation{% if bought_services|sum(attribute='travel_fee') %} (with travel){% endif %}</dt><dd>{{ order.service_fee|money }}</dd></div>{% endif %}
                     <div><dt>Delivery</dt><dd>{{ 'Free' if not order.delivery_fee else order.delivery_fee|money }}</dd></div>
                     {% if order.discount %}<div class="summary-discount"><dt>Promo code{% if order.promo_code %} {{ order.promo_code }}{% endif %}</dt><dd>- {{ order.discount|money }}</dd></div>{% endif %}
                     {% if order.credit_used %}<div class="summary-discount"><dt>Credit used</dt><dd>- {{ order.credit_used|money }}</dd></div>{% endif %}

@@ -493,7 +493,7 @@ def payment_label(b):
     if b['payment_status'] == REFUNDED:
         return 'Refunded'
     if b['payment_status'] == PAID:
-        return 'Paid'
+        return 'Paid with the order' if b['upfront_method'] == 'order' else 'Paid'
     if b['payment_status'] == UPFRONT_PAID:
         return 'Call-out paid' if b['kind'] == REPAIR else 'Deposit paid'
     if b['upfront_method'] == 'none':
@@ -670,6 +670,20 @@ def booking_from_customer_token(token):
         return int(token_serializer().loads(token, salt='booking-link', max_age=CUSTOMER_LINK_DAYS * 86400)['b'])
     except (BadSignature, SignatureExpired, KeyError, TypeError, ValueError):
         return None
+
+
+def with_links(job):
+    """Run a background job so its messages can build links (cron has no request; see shop/reminders.py)."""
+    from functools import wraps
+    from flask import has_request_context
+
+    @wraps(job)
+    def run(*args, **kwargs):
+        if has_request_context():
+            return job(*args, **kwargs)
+        with current_app.test_request_context('/', base_url=current_app.config.get('PUBLIC_URL') or 'http://localhost'):
+            return job(*args, **kwargs)
+    return run
 
 
 def customer_url(booking_id):
