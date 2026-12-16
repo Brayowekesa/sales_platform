@@ -95,7 +95,8 @@ def test_bad_or_expired_rider_links(app, order):
     with app.test_request_context():
         token = rider_token(order)
         app.config['RIDER_LINK_DAYS'] = 0
-        assert order_from_rider_token(token) is None or order_from_rider_token(token) == order   # 0 days: expires within the second
+        found = order_from_rider_token(token)                       # read once: a second read can land after the second ticks over
+        assert found is None or found == order                      # 0 days: expires within the second
         app.config['RIDER_LINK_DAYS'] = 7
         assert order_from_rider_token(token) == order
 
