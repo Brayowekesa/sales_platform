@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin bookings list (design mockup)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;font-family:'Inter',system-ui,sans-serif;color:#0b2545;background:#f4f7fb}
+a{color:#1677c4}a:hover{color:#105f9e}
+.nav a{display:block;padding:9px 12px;border-radius:8px;color:#cbd5e1;text-decoration:none;font-size:14px}
+.b{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:4px 9px;white-space:nowrap}
+.t{width:100%;min-width:900px;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px;background:#fff}
+.t th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:#5b6b82;font-weight:600;text-align:left;padding:12px 14px;border-bottom:1px solid #e1e8f0}
+.t td{padding:12px 14px;border-bottom:1px solid #e1e8f0;vertical-align:top;line-height:1.4}
+.t tbody tr:last-child td{border-bottom:0}
+.tab{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #e1e8f0;background:#fff;color:#0b2545;font:500 14px 'Inter',sans-serif}
+</style>
+</head>
+<body style="background:#dfe6ee;padding:24px;display:flex;justify-content:center">
+<!-- Design mockup for the planned services feature. Static HTML, not a live page. Prices are placeholders. -->
+<div style="display: flex; flex-wrap: wrap; min-height: 900px">
+  <nav class="nav" aria-label="Admin" style="flex: 1 1 220px; max-width: 248px; background: #0b2545; padding: 16px 12px; box-sizing: border-box">
+    <img src="../../../static/images/brand/logo_on_navy.svg" alt="ESA E-Shop" style="height: 34px; width: auto; margin: 0 0 20px 8px">
+    <a href="#">Dashboard</a><a href="#">Orders</a><a href="#">Products</a><a href="#">Returns</a>
+    <p style="margin: 18px 12px 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #94a3b8">Services</p>
+    <a href="AdminBookings.dc.html" style="background: #1677c4; color: #fff">Bookings <span class="b" style="background: #f97316; color: #fff; margin-left: 6px">5</span></a>
+    <a href="#">Services</a><a href="#">Technicians</a>
+    <p style="margin: 18px 12px 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #94a3b8">Shop</p>
+    <a href="#">Reports</a><a href="#">Settings</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px; box-sizing: border-box">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 20px">
+      <div>
+        <h1 style="margin: 0; font-size: 26px; font-weight: 700">Bookings</h1>
+        <p style="margin: 4px 0 0; color: #5b6b82; font-size: 14px">Tuesday 15 December</p>
+      </div>
+      <a href="#" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; background: #1677c4; color: #fff; font-weight: 600; font-size: 14px; text-decoration: none">+ Add a booking</a>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px">
+      <div style="background: #fff; border: 1px solid #e1e8f0; border-radius: 14px; padding: 16px"><p style="margin: 0; font-size: 13px; color: #5b6b82">New requests to confirm</p><p style="margin: 4px 0 0; font-size: 28px; font-weight: 700; color: #c2410c">3</p></div>
+      <div style="background: #fff; border: 1px solid #e1e8f0; border-radius: 14px; padding: 16px"><p style="margin: 0; font-size: 13px; color: #5b6b82">Quotes waiting for customers</p><p style="margin: 4px 0 0; font-size: 28px; font-weight: 700">2</p></div>
+      <div style="background: #fff; border: 1px solid #e1e8f0; border-radius: 14px; padding: 16px"><p style="margin: 0; font-size: 13px; color: #5b6b82">Jobs today</p><p style="margin: 4px 0 0; font-size: 28px; font-weight: 700">6</p></div>
+      <div style="background: #fff; border: 1px solid #e1e8f0; border-radius: 14px; padding: 16px"><p style="margin: 0; font-size: 13px; color: #5b6b82">Cash to collect today</p><p style="margin: 4px 0 0; font-size: 28px; font-weight: 700">KSh [AMOUNT]</p></div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px">
+      <button class="tab" style="background: #0b2545; color: #fff; border-color: #0b2545">Needs you (5)</button>
+      <button class="tab">Today</button>
+      <button class="tab">Upcoming</button>
+      <button class="tab">Done</button>
+      <button class="tab">All</button>
+      <label for="tech" style="margin-left: auto; font-size: 13px; color: #5b6b82">Technician</label>
+      <select id="tech" style="min-height: 40px; border: 1px solid #e1e8f0; border-radius: 10px; padding: 0 12px; font: 14px 'Inter',sans-serif; color: #0b2545; background: #fff"><option>Everyone</option></select>
+    </div>
+
+    <div style="overflow-x: auto; border: 1px solid #e1e8f0; border-radius: 14px">
+      <table class="t">
+        <thead>
+          <tr><th scope="col" style="width: 10%">Booking</th><th scope="col" style="width: 17%">Service</th><th scope="col" style="width: 20%">Customer and area</th><th scope="col" style="width: 15%">When</th><th scope="col" style="width: 12%">Technician</th><th scope="col" style="width: 13%">Status</th><th scope="col" style="width: 13%">Money</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><a href="AdminJob.dc.html" style="font-weight: 600">S-1053</a></td><td>TV wall mounting<br><span style="color: #5b6b82; font-size: 13px">With order #1187</span></td><td>Peter O.<br><span style="color: #5b6b82; font-size: 13px">Roysambu</span></td><td>Fri 18 Dec<br><span style="color: #5b6b82; font-size: 13px">Morning</span></td><td style="color: #5b6b82">Not assigned</td><td><span class="b" style="background: #fef3c7; color: #92400e">Requested</span></td><td>Paid with order</td></tr>
+          <tr><td><a href="AdminJob.dc.html" style="font-weight: 600">S-1052</a></td><td>Appliance repair<br><span style="color: #5b6b82; font-size: 13px">Fridge</span></td><td>Mary N.<br><span style="color: #5b6b82; font-size: 13px">Githurai 45</span></td><td>Wed 16 Dec<br><span style="color: #5b6b82; font-size: 13px">Afternoon</span></td><td style="color: #5b6b82">Not assigned</td><td><span class="b" style="background: #fef3c7; color: #92400e">Requested</span></td><td>Call-out paid</td></tr>
+          <tr><td><a href="AdminJob.dc.html" style="font-weight: 600">S-1051</a></td><td>TV wall mounting</td><td>Grace W.<br><span style="color: #5b6b82; font-size: 13px">Kahawa West</span></td><td>Thu 17 Dec<br><span style="color: #5b6b82; font-size: 13px">Afternoon</span></td><td style="color: #5b6b82">Not assigned</td><td><span class="b" style="background: #fef3c7; color: #92400e">Requested</span></td><td>Pay after job</td></tr>
+          <tr><td><a href="AdminJob.dc.html" style="font-weight: 600">S-1042</a></td><td>TV repair</td><td>Daniel M.<br><span style="color: #5b6b82; font-size: 13px">Kasarani</span></td><td>Today<br><span style="color: #5b6b82; font-size: 13px">Afternoon</span></td><td>Joseph K.</td><td><span class="b" style="background: #ffedd5; color: #9a3412">Quote sent</span></td><td>Call-out paid</td></tr>
+          <tr><td><a href="AdminJob.dc.html" style="font-weight: 600">S-1040</a></td><td>TV repair</td><td>Faith A.<br><span style="color: #5b6b82; font-size: 13px">Ruiru</span></td><td>Today<br><span style="color: #5b6b82; font-size: 13px">Morning</span></td><td>Joseph K.</td><td><span class="b" style="background: #ffedd5; color: #9a3412">Quote sent</span></td><td>Call-out paid</td></tr>
+          <tr><td><a href="AdminJob.dc.html" style="font-weight: 600">S-1039</a></td><td>TV setup and tuning</td><td>Kevin L.<br><span style="color: #5b6b82; font-size: 13px">Zimmerman</span></td><td>Today<br><span style="color: #5b6b82; font-size: 13px">Evening</span></td><td>Brian O.</td><td><span class="b" style="background: #e8f3fc; color: #105f9e">On the way</span></td><td>Pay after job</td></tr>
+          <tr><td><a href="AdminJob.dc.html" style="font-weight: 600">S-1036</a></td><td>TV wall mounting</td><td>Ann K.<br><span style="color: #5b6b82; font-size: 13px">Kahawa Sukari</span></td><td>Today<br><span style="color: #5b6b82; font-size: 13px">Morning</span></td><td>Brian O.</td><td><span class="b" style="background: #dcfce7; color: #166534">Done</span></td><td style="color: #c2410c; font-weight: 600">Cash to confirm</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin: 12px 0 0; font-size: 13px; color: #5b6b82">Requests sort first, then today's jobs by time. A row turns orange in Money when cash still has to be confirmed.</p>
+  </main>
+</div>
+</body>
+</html>

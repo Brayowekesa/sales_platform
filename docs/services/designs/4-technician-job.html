@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Technician job link (design mockup)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;font-family:'Inter',system-ui,sans-serif;color:#0b2545}
+a{color:#1677c4}a:hover{color:#105f9e}
+.card{background:#fff;border:1px solid #e1e8f0;border-radius:14px;padding:16px;box-shadow:0 1px 2px rgba(11,37,69,.05),0 4px 14px rgba(11,37,69,.06)}
+dl{margin:0;display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px 12px;font-size:14px;line-height:1.4}
+dt{color:#5b6b82}dd{margin:0}
+.btn2{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #e1e8f0;background:#fff;color:#0b2545;font:600 14px 'Inter',sans-serif;text-decoration:none}
+.pin{width:100%;height:56px;border:1px solid #e1e8f0;border-radius:10px;text-align:center;font:700 24px 'Inter',sans-serif;color:#0b2545;box-sizing:border-box}
+</style>
+</head>
+<body style="background:#dfe6ee;padding:24px;display:flex;justify-content:center">
+<!-- Design mockup for the planned services feature. Static HTML, not a live page. Prices are placeholders. -->
+<div style="width: 390px; min-height: 1360px; box-sizing: border-box; background: #f4f7fb">
+  <header style="background: #0b2545; padding: 14px 16px; display: flex; justify-content: center">
+    <img src="../../../static/images/brand/logo_on_navy.svg" alt="ESA E-Shop" style="height: 34px; width: auto">
+  </header>
+
+  <div style="padding: 16px 16px 32px; display: flex; flex-direction: column; gap: 14px">
+    <section class="card">
+      <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5b6b82">Job S-1051</span>
+      <h1 style="margin: 4px 0 2px; font-size: 22px; font-weight: 700">TV wall mounting</h1>
+      <p style="margin: 0 0 14px; font-size: 14px; color: #5b6b82">Thu 17 Dec, 12 to 4 pm</p>
+      <div style="background: #fff3ea; border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px">
+        <span style="font-size: 13px; font-weight: 600; color: #c2410c">Collect after the job</span>
+        <strong style="font-size: 20px">KSh [TOTAL]</strong>
+      </div>
+      <dl>
+        <dt>Customer</dt><dd>Grace W.</dd>
+        <dt>Phone</dt><dd>0712 345 678</dd>
+        <dt>Address</dt><dd>Kahawa West, Kamiti Road<br><span style="color: #5b6b82">Green gate opposite the petrol station</span></dd>
+        <dt>TV</dt><dd>55", customer has a bracket</dd>
+        <dt>Note</dt><dd>Wall is stone. Please call 30 minutes before.</dd>
+      </dl>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px">
+        <a class="btn2" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg>Call</a>
+        <a class="btn2" href="#" style="color: #15803d">WhatsApp</a>
+        <a class="btn2" href="#">Map</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin: 0 0 12px; font-size: 16px; font-weight: 700">Job steps</h2>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 10px; background: #dcfce7; color: #166534; font-size: 14px; font-weight: 600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>On my way · 12:55 pm</div>
+        <button style="min-height: 50px; border: 0; border-radius: 12px; background: #1677c4; color: #fff; font: 700 16px 'Inter',sans-serif">I've arrived</button>
+      </div>
+      <p style="margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: #5b6b82">Each tap texts the customer. For a repair, a Send quote step comes after Arrived.</p>
+    </section>
+
+    <section class="card">
+      <h2 style="margin: 0 0 4px; font-size: 16px; font-weight: 700">Finish the job</h2>
+      <p style="margin: 0 0 12px; font-size: 13px; line-height: 1.45; color: #5b6b82">When the TV is up and working, ask the customer for their 4-digit job PIN.</p>
+      <label for="pin1" style="font-size: 13px; font-weight: 600">Customer's PIN</label>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 6px 0 14px">
+        <input id="pin1" class="pin" inputmode="numeric" maxlength="1" aria-label="PIN digit 1">
+        <input class="pin" inputmode="numeric" maxlength="1" aria-label="PIN digit 2">
+        <input class="pin" inputmode="numeric" maxlength="1" aria-label="PIN digit 3">
+        <input class="pin" inputmode="numeric" maxlength="1" aria-label="PIN digit 4">
+      </div>
+      <p style="margin: 0 0 6px; font-size: 13px; font-weight: 600">Photos of the work (up to 4)</p>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px">
+        <button aria-label="Add photo" style="aspect-ratio: 1; border: 1.5px dashed #94a3b8; border-radius: 10px; background: #f4f7fb; color: #5b6b82; font-size: 22px">+</button>
+      </div>
+      <p style="margin: 0 0 6px; font-size: 13px; font-weight: 600">How did the customer pay?</p>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px">
+        <button class="btn2" style="border: 2px solid #1677c4; background: #e8f3fc; color: #105f9e">Send M-Pesa prompt</button>
+        <button class="btn2">Cash</button>
+      </div>
+      <button style="width: 100%; min-height: 50px; border: 0; border-radius: 12px; background: #f97316; color: #fff; font: 700 16px 'Inter',sans-serif">Mark job done</button>
+    </section>
+
+    <p style="margin: 0; text-align: center; font-size: 12px; line-height: 1.5; color: #5b6b82">This link is only for you and stops working if the job moves to someone else. Problem? Call the shop on [SHOP PHONE].</p>
+  </div>
+</div>
+</body>
+</html>

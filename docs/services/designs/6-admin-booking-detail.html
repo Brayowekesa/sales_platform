@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin booking detail (design mockup)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;font-family:'Inter',system-ui,sans-serif;color:#0b2545;background:#f4f7fb}
+a{color:#1677c4}a:hover{color:#105f9e}
+.nav a{display:block;padding:9px 12px;border-radius:8px;color:#cbd5e1;text-decoration:none;font-size:14px}
+.card{background:#fff;border:1px solid #e1e8f0;border-radius:14px;padding:18px;box-shadow:0 1px 2px rgba(11,37,69,.05),0 4px 14px rgba(11,37,69,.06)}
+.card h2{margin:0 0 12px;font-size:15px;font-weight:700}
+dl{margin:0;display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px 12px;font-size:14px;line-height:1.4}
+dt{color:#5b6b82}dd{margin:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #e1e8f0;background:#fff;color:#0b2545;font:600 14px 'Inter',sans-serif;text-decoration:none}
+.q{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px}
+.q th,.q td{padding:9px 0;border-bottom:1px solid #e1e8f0;text-align:left}
+.q thead th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:#5b6b82;font-weight:600}
+.q tfoot th,.q tfoot td{border-bottom:0;font-weight:700}
+.ev{display:flex;gap:12px;font-size:14px;line-height:1.4;padding-bottom:12px}
+</style>
+</head>
+<body style="background:#dfe6ee;padding:24px;display:flex;justify-content:center">
+<!-- Design mockup for the planned services feature. Static HTML, not a live page. Prices are placeholders. -->
+<div style="display: flex; flex-wrap: wrap; min-height: 1150px">
+  <nav class="nav" aria-label="Admin" style="flex: 1 1 220px; max-width: 248px; background: #0b2545; padding: 16px 12px; box-sizing: border-box">
+    <img src="../../../static/images/brand/logo_on_navy.svg" alt="ESA E-Shop" style="height: 34px; width: auto; margin: 0 0 20px 8px">
+    <a href="#">Dashboard</a><a href="#">Orders</a><a href="#">Products</a><a href="#">Returns</a>
+    <p style="margin: 18px 12px 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #94a3b8">Services</p>
+    <a href="AdminBookings.dc.html" style="background: #1677c4; color: #fff">Bookings</a>
+    <a href="#">Services</a><a href="#">Technicians</a>
+    <p style="margin: 18px 12px 6px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #94a3b8">Shop</p>
+    <a href="#">Reports</a><a href="#">Settings</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 24px 32px 40px; box-sizing: border-box">
+    <p style="margin: 0 0 8px; font-size: 13px"><a href="AdminBookings.dc.html">Bookings</a> <span style="color: #5b6b82">/ S-1042</span></p>
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px">
+      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+        <h1 style="margin: 0; font-size: 26px; font-weight: 700">S-1042 · TV repair</h1>
+        <span style="background: #ffedd5; color: #9a3412; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 5px 10px">Quote sent, waiting for customer</span>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <a class="btn" href="#" style="color: #15803d">WhatsApp customer</a>
+        <a class="btn" href="#">Print job sheet</a>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <div style="flex: 2 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+        <section class="card">
+          <h2>Customer and job</h2>
+          <dl>
+            <dt>Customer</dt><dd>Daniel M. · 0722 *** 104 · has an account</dd>
+            <dt>Address</dt><dd>Kasarani, Mwiki Road<br><span style="color: #5b6b82">Blue flats, 3rd floor, door 12</span> · <a href="#">Map</a></dd>
+            <dt>Item</dt><dd>Samsung 55" TV, bought here (order #1094, Aug 2026)</dd>
+            <dt>Problem</dt><dd>"No picture, sound works. Started after a power cut."</dd>
+          </dl>
+          <div style="display: flex; gap: 8px; margin-top: 14px">
+            <div style="width: 96px; height: 72px; border-radius: 10px; background: #e1e8f0; color: #5b6b82; font-size: 11px; display: flex; align-items: center; justify-content: center; text-align: center">Customer photo</div>
+            <div style="width: 96px; height: 72px; border-radius: 10px; background: #e1e8f0; color: #5b6b82; font-size: 11px; display: flex; align-items: center; justify-content: center; text-align: center">Customer photo</div>
+            <div style="width: 96px; height: 72px; border-radius: 10px; background: #e8f3fc; color: #105f9e; font-size: 11px; display: flex; align-items: center; justify-content: center; text-align: center">Technician photo</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px"><h2 style="margin: 0">Quote</h2><a class="btn" href="#">Edit quote</a></div>
+          <p style="margin: 0 0 8px; font-size: 13px; color: #5b6b82">Sent by Joseph K. today at 2:05 pm. Found: failed backlight strip.</p>
+          <table class="q">
+            <thead><tr><th scope="col" style="width: 60%">Line</th><th scope="col" style="width: 20%">Warranty</th><th scope="col" style="width: 20%; text-align: right">Amount</th></tr></thead>
+            <tbody>
+              <tr><th scope="row" style="font-weight: 400">Labour</th><td>30 days</td><td style="text-align: right">KSh [PRICE]</td></tr>
+              <tr><th scope="row" style="font-weight: 400">Backlight strip (part)</th><td>3 months</td><td style="text-align: right">KSh [PRICE]</td></tr>
+              <tr><th scope="row" style="font-weight: 400; color: #15803d">Call-out fee, paid</th><td><br></td><td style="text-align: right; color: #15803d">− KSh [FEE]</td></tr>
+            </tbody>
+            <tfoot><tr><th scope="row">Due after the repair</th><td><br></td><td style="text-align: right">KSh [TOTAL]</td></tr></tfoot>
+          </table>
+        </section>
+
+        <section class="card">
+          <h2>Timeline</h2>
+          <div class="ev"><span style="color: #5b6b82; flex: 0 0 120px">Today 2:05 pm</span><span>Quote sent to customer by SMS</span></div>
+          <div class="ev"><span style="color: #5b6b82; flex: 0 0 120px">Today 1:40 pm</span><span>Joseph K. arrived</span></div>
+          <div class="ev"><span style="color: #5b6b82; flex: 0 0 120px">Today 12:50 pm</span><span>Joseph K. on the way</span></div>
+          <div class="ev"><span style="color: #5b6b82; flex: 0 0 120px">Sat 12 Dec</span><span>Confirmed by Wanjiru (manager), job link sent</span></div>
+          <div class="ev" style="padding-bottom: 0"><span style="color: #5b6b82; flex: 0 0 120px">Sat 12 Dec</span><span>Booked online, call-out fee paid by M-Pesa</span></div>
+          <div style="display: flex; gap: 8px; margin-top: 14px">
+            <label for="note" style="position: absolute; left: -9999px">Add a staff note</label>
+            <input id="note" placeholder="Add a staff note" style="flex: 1; min-height: 40px; border: 1px solid #e1e8f0; border-radius: 10px; padding: 0 12px; font: 14px 'Inter',sans-serif">
+            <button class="btn">Add</button>
+          </div>
+        </section>
+      </div>
+
+      <div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+        <section class="card">
+          <h2>When</h2>
+          <p style="margin: 0 0 12px; font-size: 15px; font-weight: 600">Today, Tue 15 Dec<br><span style="font-weight: 400; color: #5b6b82">Afternoon, 12 to 4 pm</span></p>
+          <a class="btn" href="#" style="width: 100%; box-sizing: border-box">Move to another time</a>
+        </section>
+
+        <section class="card">
+          <h2>Technician</h2>
+          <label for="tech" style="font-size: 13px; color: #5b6b82">Assigned to</label>
+          <select id="tech" style="display: block; width: 100%; min-height: 40px; margin: 6px 0 10px; border: 1px solid #e1e8f0; border-radius: 10px; padding: 0 10px; font: 14px 'Inter',sans-serif; color: #0b2545; background: #fff"><option>Joseph K. · TV and appliance repair</option></select>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+            <a class="btn" href="#">Resend job link</a>
+            <a class="btn" href="#" style="color: #15803d">WhatsApp link</a>
+          </div>
+          <p style="margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: #5b6b82">Changing the technician makes a new job link and stops the old one.</p>
+        </section>
+
+        <section class="card">
+          <h2>Money</h2>
+          <dl style="grid-template-columns: minmax(0, 1fr) auto">
+            <dt>Call-out fee</dt><dd style="text-align: right; color: #15803d">Paid · M-Pesa</dd>
+            <dt>Balance after repair</dt><dd style="text-align: right">KSh [TOTAL]</dd>
+            <dt>Payment status</dt><dd style="text-align: right">Call-out paid</dd>
+          </dl>
+          <div style="display: grid; gap: 8px; margin-top: 14px">
+            <a class="btn" href="#">Send M-Pesa prompt</a>
+            <a class="btn" href="#">Record cash received</a>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Other actions</h2>
+          <div style="display: grid; gap: 8px">
+            <a class="btn" href="#">Mark quote declined</a>
+            <a class="btn" href="#" style="color: #dc2626">Cancel booking</a>
+          </div>
+          <p style="margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: #5b6b82">Refunds go to the customer's wallet. Sending one back by M-Pesa is for the owner only.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>
