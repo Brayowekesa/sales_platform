@@ -1,0 +1,50 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head %}
+{% block admin_title %}Add a booking{% endblock %}
+{% block admin_content %}
+{% call page_head('Add a booking', 'Services', 'For a customer who books by phone or in the shop. No deposit: they pay after the job.') %}
+    <a href="{{ url_for('admin.admin_bookings') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> Bookings</a>
+{% endcall %}
+<form method="POST" class="row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-lg-6">
+        <div class="card">
+            {% call card_head('What', 'fa-tools') %}{% endcall %}
+            <div class="card-body">
+                <div class="form-group"><label for="service_id">Service</label>
+                    <select class="form-control" id="service_id" name="service_id" required>
+                        {% for s in services %}<option value="{{ s.id }}" {{ 'selected' if form.get('service_id') == s.id|string }}>{{ s.name }}{% if not s.is_active %} (hidden on the site){% endif %}</option>{% endfor %}
+                    </select></div>
+                <div class="form-group"><label for="option">Size (fixed-price services with sizes)</label>
+                    <select class="form-control" id="option" name="option"><option value="">-</option>
+                        {% for s in services if s.options_list %}<optgroup label="{{ s.name }}">{% for o in s.options_list %}<option value="{{ o.label }}" {{ 'selected' if form.get('option') == o.label }}>{{ o.label }} · {{ o.price|money }}</option>{% endfor %}</optgroup>{% endfor %}
+                    </select></div>
+                <div class="form-group"><label for="item">Item (repairs)</label><input class="form-control" id="item" name="item" maxlength="120" value="{{ form.get('item', '') }}"></div>
+                <div class="form-group"><label for="problem">What's wrong (repairs)</label><textarea class="form-control" id="problem" name="problem" rows="2" maxlength="500">{{ form.get('problem', '') }}</textarea></div>
+                <div class="form-group mb-0"><label for="note">Note for the technician</label><input class="form-control" id="note" name="note" maxlength="300" value="{{ form.get('note', '') }}"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card">
+            {% call card_head('Who, where and when', 'fa-map-marker-alt') %}{% endcall %}
+            <div class="card-body">
+                <div class="form-row">
+                    <div class="form-group col-sm-6"><label for="contact_name">Name</label><input class="form-control" id="contact_name" name="contact_name" maxlength="80" required value="{{ form.get('contact_name', '') }}"></div>
+                    <div class="form-group col-sm-6"><label for="contact_phone">Phone</label><input class="form-control" id="contact_phone" name="contact_phone" maxlength="16" required value="{{ form.get('contact_phone', '') }}"></div>
+                </div>
+                <div class="form-group"><label for="zone">Area</label>
+                    <select class="form-control" id="zone" name="zone" required>{% for z in zones %}<option value="{{ z.id }}" {{ 'selected' if form.get('zone') == z.id|string }}>{{ z.name }}{% if not z.services_cover %} (not covered){% endif %}</option>{% endfor %}</select></div>
+                <div class="form-group"><label for="address">Address</label><input class="form-control" id="address" name="address" maxlength="300" required value="{{ form.get('address', '') }}"></div>
+                <div class="form-group"><label for="landmark">Landmark</label><input class="form-control" id="landmark" name="landmark" maxlength="200" value="{{ form.get('landmark', '') }}"></div>
+                <div class="form-row">
+                    <div class="form-group col-sm-6"><label for="day">Day</label><select class="form-control" id="day" name="day">{% for k, label in days %}<option value="{{ k }}" {{ 'selected' if form.get('day') == k }}>{{ label }}</option>{% endfor %}</select></div>
+                    <div class="form-group col-sm-6"><label for="slot">Time</label><select class="form-control" id="slot" name="slot">{% for k, label in slots %}<option value="{{ k }}" {{ 'selected' if form.get('slot') == k }}>{{ label }}</option>{% endfor %}</select></div>
+                </div>
+                <p class="small text-muted">If the phone number belongs to a customer account, the booking goes into that account.</p>
+                <button class="btn btn-primary">Add the booking</button>
+            </div>
+        </div>
+    </div>
+</form>
+{% endblock %}

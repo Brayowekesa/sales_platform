@@ -1,0 +1,54 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head %}
+{% block admin_title %}{{ title }}{% endblock %}
+{% block admin_content %}
+{% call page_head(title, 'Services') %}
+    <a href="{{ url_for('admin.admin_services') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> Services</a>
+{% endcall %}
+{% set s = service or {} %}
+<form method="POST" class="row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-lg-7">
+        <div class="card">
+            {% call card_head('The service', 'fa-tools') %}{% endcall %}
+            <div class="card-body">
+                <div class="form-group"><label for="name">Name</label><input class="form-control" id="name" name="name" maxlength="80" required value="{{ s.name or '' }}"></div>
+                <div class="form-group"><label for="kind">Type</label>
+                    <select class="form-control" id="kind" name="kind">
+                        <option value="fixed" {{ 'selected' if s.kind != 'repair' }}>Install and set up: fixed price, deposit to hold the slot</option>
+                        <option value="repair" {{ 'selected' if s.kind == 'repair' }}>Repair: call-out fee, then a quote</option>
+                    </select></div>
+                <div class="form-group"><label for="description">What we do (shown on the services page)</label><textarea class="form-control" id="description" name="description" rows="2" maxlength="300">{{ s.description or '' }}</textarea></div>
+                <div class="form-group"><label for="match_words">Show "Get it installed" / "Request a repair" on delivered items named</label><input class="form-control" id="match_words" name="match_words" maxlength="200" value="{{ s.match_words or '' }}" placeholder="TV, television"><small class="form-text text-muted">Words separated by commas. Empty: no button on orders.</small></div>
+                <div class="form-row">
+                    <div class="form-group col-6"><label for="duration_hours">Time per job (hours)</label><input class="form-control" id="duration_hours" name="duration_hours" inputmode="decimal" value="{{ ((s.duration_minutes or 60) / 60)|round(1) }}"></div>
+                    <div class="form-group col-6"><label for="jobs_per_slot">Jobs per time slot</label><input class="form-control" id="jobs_per_slot" name="jobs_per_slot" inputmode="numeric" value="{{ s.jobs_per_slot or 3 }}"></div>
+                    <div class="form-group col-6"><label for="sort_order">Order on the page</label><input class="form-control" id="sort_order" name="sort_order" inputmode="numeric" value="{{ s.sort_order or 0 }}"></div>
+                </div>
+                <div class="custom-control custom-checkbox"><input type="checkbox" class="custom-control-input" id="is_active" name="is_active" value="1" {{ 'checked' if s.is_active }}><label class="custom-control-label" for="is_active">Show on the site</label></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card">
+            {% call card_head('Prices', 'fa-tags') %}{% endcall %}
+            <div class="card-body">
+                <p class="small text-muted">Fixed-price services: a price for each size (e.g. TV size), or one price below. Repairs: only the call-out fee.</p>
+                {% for o in options %}
+                <div class="form-row">
+                    <div class="form-group col-7"><input class="form-control form-control-sm" name="option_label" maxlength="40" value="{{ o.label }}" placeholder="{{ ['Up to 43\"', '50\" to 65\"', '75\" and up', 'Size'][loop.index0] }}" aria-label="Size {{ loop.index }}"></div>
+                    <div class="form-group col-5"><input class="form-control form-control-sm" name="option_price" inputmode="numeric" value="{{ o.price|int if o.price != '' else '' }}" placeholder="KSh" aria-label="Price for size {{ loop.index }}"></div>
+                </div>
+                {% endfor %}
+                <div class="form-group"><label for="price">One price (no sizes)</label><input class="form-control" id="price" name="price" inputmode="numeric" value="{{ (s.price or 0)|int }}"></div>
+                <div class="form-group"><label for="upfront">Deposit to hold a slot, or the repair call-out fee (KSh)</label><input class="form-control" id="upfront" name="upfront" inputmode="numeric" value="{{ (s.upfront or 0)|int }}">
+                    <small class="form-text text-muted">It counts toward the total. When online M-Pesa is off{% if not mpesa_on %} (it is now){% endif %}, no deposit is taken and bookings wait for a call from the shop.</small></div>
+                <div class="form-group mb-0"><label for="addon_product_id">Add-on product (e.g. a wall bracket)</label>
+                    <select class="form-control" id="addon_product_id" name="addon_product_id"><option value="">None</option>
+                        {% for p in products %}<option value="{{ p.id }}" {{ 'selected' if s.addon_product_id == p.id }}>{{ p.name }} · {{ p.price|money }}</option>{% endfor %}</select></div>
+            </div>
+        </div>
+        <button class="btn btn-primary">Save</button>
+    </div>
+</form>
+{% endblock %}
