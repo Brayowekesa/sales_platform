@@ -188,7 +188,8 @@ def get_db_connection():
 # ---------------------------------------------------------------- schema
 # Written once; {ID}, {TS} and {MONEY} become the right types for each database.
 # {MONEY} stays floating point because old migrations also used it for map pins: migration 27 turns the
-# real money columns into NUMERIC(12,2). A new money column: use {CENTS}, and add it to MONEY_COLUMNS.
+# real money columns into NUMERIC(12,2). A new money column: use {CENTS} (and add it to MONEY_COLUMNS only if its
+# table existed before migration 27; newer tables are made with NUMERIC from the start).
 _TYPES = {
     'sqlite': {'ID': 'INTEGER PRIMARY KEY AUTOINCREMENT', 'TS': 'DATETIME', 'MONEY': 'REAL', 'CENTS': 'REAL'},
     'postgres': {'ID': 'SERIAL PRIMARY KEY', 'TS': 'TIMESTAMP', 'MONEY': 'DOUBLE PRECISION', 'CENTS': 'NUMERIC(12,2)'},
@@ -884,6 +885,164 @@ def _migration_32_lookup_indexes(conn):
         conn.execute(f'CREATE INDEX IF NOT EXISTS {name} ON {table}({columns})')
 
 
+def _migration_35_services(conn):
+    """Services (TV mounting, setup, repairs): the catalogue, technicians, bookings with their history,
+    repair quotes, job photos and M-Pesa prompts; delivery zones say which areas technicians cover.
+    Numbered 35 so it doesn't clash with 34 (pay-again prompt time, PR #59)."""
+    t = _TYPES[conn.dialect]
+    conn.execute('ALTER TABLE delivery_zones ADD COLUMN services_cover INTEGER NOT NULL DEFAULT 1')   # technicians go there
+    conn.execute(f"ALTER TABLE delivery_zones ADD COLUMN travel_fee {t['CENTS']} NOT NULL DEFAULT 0")
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS services (
+        id {t['ID']},
+        name TEXT NOT NULL,
+        slug TEXT NOT NULL UNIQUE,
+        kind TEXT NOT NULL DEFAULT 'fixed',        -- fixed (mounting, setup) or repair (call-out fee, then a quote)
+        description TEXT,
+        price {t['CENTS']} NOT NULL DEFAULT 0,      -- fixed price (or the lowest size price); repairs: 0
+        options TEXT,                              -- JSON list of size options, each with a label and a price; empty = one price
+        upfront {t['CENTS']} NOT NULL DEFAULT 0,    -- deposit (fixed) or call-out fee (repair), taken by M-Pesa or wallet
+        addon_product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,   -- e.g. a wall bracket
+        match_words TEXT,                          -- "TV, television": delivered items with these words get the buttons
+        duration_minutes INTEGER NOT NULL DEFAULT 60,
+        jobs_per_slot INTEGER NOT NULL DEFAULT 3,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS technicians (
+        id {t['ID']},
+        name TEXT NOT NULL,
+        phone TEXT NOT NULL,
+        service_ids TEXT,                          -- "1,2": what they can do
+        zone_ids TEXT,                             -- "3,4": where they go; empty = all areas
+        is_active INTEGER NOT NULL DEFAULT 1,
+        off_day TEXT,                              -- Nairobi date they are off ("Off today")
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS service_bookings (
+        id {t['ID']},
+        user_id INTEGER NOT NULL REFERENCES users(id),     -- a guest booking has its own guest row, as guest checkout
+        service_id INTEGER NOT NULL REFERENCES services(id),
+        order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,   -- booked from a delivered order
+        option_label TEXT,
+        option_price {t['CENTS']} NOT NULL DEFAULT 0,
+        addon_label TEXT,
+        addon_price {t['CENTS']} NOT NULL DEFAULT 0,
+        travel_fee {t['CENTS']} NOT NULL DEFAULT 0,
+        item TEXT,                                 -- repairs: "Samsung 55\" TV"
+        problem TEXT,
+        customer_note TEXT,
+        contact_name TEXT NOT NULL,
+        contact_phone TEXT NOT NULL,
+        zone_id INTEGER,
+        zone_name TEXT,
+        address TEXT,
+        landmark TEXT,
+        lat {t['MONEY']},
+        lng {t['MONEY']},
+        day TEXT NOT NULL,                         -- Nairobi date 'YYYY-MM-DD'
+        slot TEXT NOT NULL,                        -- '12-16' (hours)
+        status TEXT NOT NULL DEFAULT 'requested',  -- see shop/services.py
+        hold_until {t['TS']},                      -- held slot while the M-Pesa prompt is answered
+        upfront_due {t['CENTS']} NOT NULL DEFAULT 0,
+        pay_all INTEGER NOT NULL DEFAULT 0,        -- the customer chose to pay the whole price up front
+        upfront_method TEXT,                       -- mpesa, wallet, none (M-Pesa off), staff
+        amount_paid {t['CENTS']} NOT NULL DEFAULT 0,       -- M-Pesa and cash received, and wallet money used
+        wallet_used {t['CENTS']} NOT NULL DEFAULT 0,
+        cash_to_confirm {t['CENTS']} NOT NULL DEFAULT 0,   -- the technician says they took cash: staff confirm
+        refund_due {t['CENTS']} NOT NULL DEFAULT 0,
+        refunded_amount {t['CENTS']} NOT NULL DEFAULT 0,
+        payment_status TEXT NOT NULL DEFAULT 'unpaid',
+        transaction_id TEXT,                       -- latest M-Pesa CheckoutRequestID
+        technician_id INTEGER REFERENCES technicians(id) ON DELETE SET NULL,
+        link_version INTEGER NOT NULL DEFAULT 0,   -- raised on every (re)assignment: old job links stop working
+        job_pin TEXT,
+        pin_attempts INTEGER NOT NULL DEFAULT 0,
+        done_with_pin INTEGER NOT NULL DEFAULT 0,
+        quote_status TEXT,                         -- draft, check, sent, accepted, declined
+        quote_found TEXT,
+        quote_where TEXT,                          -- here, part, workshop
+        quote_warranty_work TEXT,
+        quote_warranty_part TEXT,
+        quote_total {t['CENTS']},
+        quote_sent_at {t['TS']},
+        part_expected TEXT,                        -- Nairobi date
+        workshop_step TEXT,                        -- collected, repairing, ready
+        return_visit INTEGER NOT NULL DEFAULT 0,   -- the current day/slot is a return visit
+        moves INTEGER NOT NULL DEFAULT 0,          -- moves after the free time (only one allowed)
+        cancel_reason TEXT,
+        staff_call TEXT,                           -- the technician asked the shop to call the customer (no PIN)
+        checkout_token TEXT UNIQUE,                -- one booking per booking page (double tap)
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP,
+        confirmed_at {t['TS']},
+        done_at {t['TS']})''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_bookings_day ON service_bookings(day, slot, service_id)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_bookings_status ON service_bookings(status)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_bookings_user ON service_bookings(user_id)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_bookings_technician ON service_bookings(technician_id, day)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_bookings_order ON service_bookings(order_id)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_bookings_service ON service_bookings(service_id)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_services_addon ON services(addon_product_id)')
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS booking_events (
+        id {t['ID']},
+        booking_id INTEGER NOT NULL REFERENCES service_bookings(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,                        -- booked, paid, confirmed, on_way, arrived, quote, note, moved, ...
+        note TEXT,
+        who TEXT,                                  -- customer, technician name, staff name
+        staff_only INTEGER NOT NULL DEFAULT 0,     -- staff notes: not shown to the customer
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_booking_events_booking ON booking_events(booking_id)')
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS booking_quote_lines (
+        id {t['ID']},
+        booking_id INTEGER NOT NULL REFERENCES service_bookings(id) ON DELETE CASCADE,
+        label TEXT NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'labour',       -- labour or part (each has its own warranty)
+        amount {t['CENTS']} NOT NULL DEFAULT 0,
+        sort_order INTEGER NOT NULL DEFAULT 0)''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_booking_quote_lines_booking ON booking_quote_lines(booking_id)')
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS booking_photos (
+        id {t['ID']},
+        booking_id INTEGER NOT NULL REFERENCES service_bookings(id) ON DELETE CASCADE,
+        who TEXT NOT NULL,                         -- customer or technician
+        path TEXT NOT NULL,                        -- file name in the private proof folder
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_booking_photos_booking ON booking_photos(booking_id)')
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS booking_payments (
+        id {t['ID']},
+        booking_id INTEGER NOT NULL REFERENCES service_bookings(id),   -- no cascade: payment history is kept
+        purpose TEXT NOT NULL,                     -- upfront (deposit or call-out) or balance (after the job)
+        checkout_request_id TEXT,
+        mpesa_receipt TEXT,
+        phone_hash TEXT,
+        amount_requested {t['CENTS']},
+        amount_paid {t['CENTS']},
+        status TEXT NOT NULL DEFAULT 'requested',  -- requested, paid, failed, late, cancelled, duplicate
+        result_code INTEGER,
+        result_desc TEXT,
+        checked_at {t['TS']},
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP,
+        updated_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS ux_booking_payments_checkout ON booking_payments(checkout_request_id)')
+    conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS ux_booking_payments_receipt ON booking_payments(mpesa_receipt)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_booking_payments_booking ON booking_payments(booking_id)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_booking_payments_status ON booking_payments(status, created_at)')
+    # The four services from the design, hidden until staff set real prices and switch them on
+    import json
+    starters = [
+        ('TV wall mounting', 'tv-wall-mounting', 'fixed', 'We fix your TV to the wall, hide the cables and check the picture.',
+         json.dumps([{'label': 'Up to 43"', 'price': 0}, {'label': '50" to 65"', 'price': 0}, {'label': '75" and up', 'price': 0}]),
+         'TV, television', 90, 4),
+        ('TV setup and tuning', 'tv-setup', 'fixed', 'Channels, Wi-Fi, apps and your decoder, set up and working.', None,
+         'TV, television, decoder', 60, 4),
+        ('TV repair', 'tv-repair', 'repair', 'No picture, no sound, lines on the screen. We check it at home and send you a price before any work.',
+         None, 'TV, television', 120, 2),
+        ('Appliance repair', 'appliance-repair', 'repair', 'Fridges, cookers, microwaves and washing machines.', None,
+         'fridge, cooker, microwave, washing machine, oven, freezer', 120, 2),
+    ]
+    for i, (name, slug, kind, desc, options, words, minutes, per_slot) in enumerate(starters):
+        conn.execute('''INSERT INTO services (name, slug, kind, description, options, match_words, duration_minutes,
+                                             jobs_per_slot, is_active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)''',
+                     (name, slug, kind, desc, options, words, minutes, per_slot, (i + 1) * 10))
+
+
 ORDER_REF_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'    # no 0/O or 1/I, easy to read out on the phone
 
 
@@ -930,6 +1089,8 @@ MIGRATIONS = [
     (31, 'verified phone numbers', _migration_31_verified_phones),
     (32, 'indexes for product pages, order pages and reports', _migration_32_lookup_indexes),
     (33, 'guest checkout (order with a name and phone, no account)', _migration_33_guest_checkout),
+    # 34 is the pay-again prompt time (PR #59)
+    (35, 'services: technicians, bookings, repair quotes', _migration_35_services),
 ]
 
 
@@ -968,8 +1129,10 @@ def init_db():
         if version == 0 and conn.dialect == 'sqlite' and 'users' in {
                 r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}:
             _upgrade_old_sqlite(conn)
+        # Every migration not applied yet, so one merged out of order (34 after 35) still runs
+        applied = {r[0] for r in conn.execute('SELECT version FROM schema_version').fetchall()}
         for number, description, migrate in MIGRATIONS:
-            if number > version:
+            if number not in applied:
                 migrate(conn)
                 conn.execute('INSERT INTO schema_version (version) VALUES (?)', (number,))
                 current_app.logger.info(f'Database migrated to version {number}: {description}')
