@@ -18,6 +18,7 @@ Staff run everything from the admin panel at `/admin`.
 | **Installable app + offline page** | The shop can be added to the phone's home screen. With no network it shows a friendly offline page. |
 | **Pamoja deals (buy together)** | The price drops as more people join a deal (e.g. 1 buyer KSh 2,500, 5 buyers KSh 2,100). Everyone pays the lowest price reached when the deal ends. Deal pages are made for sharing on WhatsApp. |
 | **Tuma kwa Mama (gift orders)** | Send an order to someone else. The receiver gets SMS updates and a tracking link without prices (except the amount to pay for cash on delivery). |
+| **Guest checkout** | First-time buyers order with just a name and phone number, no account or email code. They get the order's link by SMS (and on the order page), can find it again at *Track my order* with the order number and phone, and can make an account afterwards to keep it. Limit: 3 open guest orders per phone number a day. |
 | **M-Pesa + cash on delivery** | STK push to the customer's phone, with a protected callback. Or pay when the parcel arrives. |
 | **Delivery zones and pickup points** | Each zone has its own fee, optional free-delivery amount and delivery time. Pickup points have no address form. |
 | **Wallet (shop coins)** | Customers send money to the shop and keep it as coins (1 coin = KSh 1) until they choose to spend it at checkout, in full or in part. Cancelled orders, wallet refunds on returns and Pamoja deal savings go back in. It never expires, has a top-up limit, and staff record top-ups and pay-backs with the M-Pesa code. |

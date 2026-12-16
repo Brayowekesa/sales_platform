@@ -57,19 +57,22 @@ class Quote:
     messages: list = field(default_factory=list)
 
 
-def quote(user_id, lines, zone, promo_code=None, use_credit=True, use_wallet=False):
-    """Price the cart. Order of money off: promo code (items or delivery), then store credit, then the wallet."""
+def quote(user_id, lines, zone, promo_code=None, use_credit=True, use_wallet=False, guest_phone=None):
+    """Price the cart. Order of money off: promo code (items or delivery), then store credit, then the wallet.
+    user_id None: a guest (no credit or wallet; promo codes counted by guest_phone)."""
     q = Quote(lines=lines)
     q.subtotal = sum(i['price'] * i['quantity'] for i in lines)
     promo_subtotal = sum(i['price'] * i['quantity'] for i in lines if not i['deal'])
     with get_db_connection() as conn:
         if promo_code:
             try:
-                q.promo = promos.check(conn, promo_code, user_id, promo_subtotal, any(i['deal'] for i in lines))
+                q.promo = promos.check(conn, promo_code, user_id, promo_subtotal, any(i['deal'] for i in lines),
+                                       guest_phone=guest_phone)
             except promos.PromoError as e:
                 q.promo_error = str(e)
-        q.credit_available = referrals.balance(conn, user_id)
-        q.wallet_available = wallet.balance(conn, user_id)
+        if user_id is not None:
+            q.credit_available = referrals.balance(conn, user_id)
+            q.wallet_available = wallet.balance(conn, user_id)
     q.items_off = promos.items_discount(q.promo, promo_subtotal)
     # Free delivery counts what the items cost after the promo code's discount (credit and the wallet
     # are ways of paying, so they don't change it).
@@ -90,14 +93,19 @@ def quote(user_id, lines, zone, promo_code=None, use_credit=True, use_wallet=Fal
     return q
 
 
-def place_order(conn, user_id, q, d, payment_method, token=None):
+def place_order(conn, user_id, q, d, payment_method, token=None, guest=False):
     """Save the order (inside the caller's transaction). `d` holds the delivery details.
-    M-Pesa orders are saved as Pending Payment; call start_mpesa() after the commit."""
+    M-Pesa orders are saved as Pending Payment; call start_mpesa() after the commit.
+    guest=True: user_id is a guest-checkout row made in this transaction; the cart lives in the
+    visitor's session (the caller empties it after the commit) and a repeat tap is caught by the
+    checkout token (unique per order)."""
     from shop.reminders import mark_recovered
     from shop.views.cart import cart_lines
     # The cart is read again inside the order's transaction: if another tap already ordered it, it's empty
-    if not cart_lines(conn, user_id):
+    if not guest and not cart_lines(conn, user_id):
         raise AlreadyOrdered()
+    if guest and (q.credit_used or q.wallet_used):            # a guest has neither; never take someone else's
+        raise CheckoutError('Please reload the checkout page and try again.')
     promo = q.promo
     # The unique checkout token turns a second tap of the same page into an IntegrityError here
     order_id = conn.execute('''
@@ -150,8 +158,9 @@ def place_order(conn, user_id, q, d, payment_method, token=None):
         record_order_status(conn, order_id, S.PROCESSING, 'Order received - pay when it arrives')
 
     conn.execute('UPDATE users SET phone = ? WHERE id = ?', (d['contact_phone'], user_id))
-    conn.execute('DELETE FROM carts WHERE user_id = ?', (user_id,))
-    mark_recovered(conn, user_id, order_id)                      # came back after a cart reminder?
+    if not guest:
+        conn.execute('DELETE FROM carts WHERE user_id = ?', (user_id,))
+        mark_recovered(conn, user_id, order_id)                  # came back after a cart reminder?
     return order_id
 
 

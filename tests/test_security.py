@@ -5,7 +5,7 @@ import shop.views.cart as cart_view
 from conftest import fake_png
 
 
-def test_guests_can_browse_and_fill_a_cart_but_log_in_to_buy(app):
+def test_guests_can_browse_fill_a_cart_and_check_out(app):
     g = app.test_client()
     r = g.get('/'); assert r.status_code == 200 and b'product-card' in r.data
     assert g.get('/search?query=note').status_code == 200
@@ -16,7 +16,8 @@ def test_guests_can_browse_and_fill_a_cart_but_log_in_to_buy(app):
     r = g.post('/cart/add/1', headers={'X-Requested-With': 'XMLHttpRequest'})
     assert r.status_code == 200 and r.get_json()['count'] == 1               # guest cart (critique H3)
     assert g.get('/cart').status_code == 200
-    assert '/login' in g.get('/checkout').headers['Location']
+    assert g.get('/checkout').status_code == 200                              # guest checkout (test_guest_checkout.py)
+    assert '/login' in g.get('/orders').headers['Location']                   # order history needs an account
 
 
 def test_admin_section_closed_to_guests_and_customers(app, login):

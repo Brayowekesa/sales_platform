@@ -851,6 +851,13 @@ def _migration_31_verified_phones(conn):
     conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS ux_users_phone_verified ON users(phone_verified) WHERE phone_verified IS NOT NULL')
 
 
+def _migration_33_guest_checkout(conn):
+    """Guest checkout: each guest order's customer is a users row marked is_guest (it can never log in)."""
+    conn.execute('ALTER TABLE users ADD COLUMN is_guest INTEGER DEFAULT 0')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_contact_phone ON orders(contact_phone)')    # guest limits, Find my order
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_sender_phone ON orders(sender_phone)')
+
+
 # (index name, table, columns): lookups that run on busy pages, and columns that point at a row
 # that can be deleted (without an index, PostgreSQL reads the whole table on every such delete).
 _LOOKUP_INDEXES = [
@@ -922,6 +929,7 @@ MIGRATIONS = [
     (30, 'customer-facing order references', _migration_30_order_refs),
     (31, 'verified phone numbers', _migration_31_verified_phones),
     (32, 'indexes for product pages, order pages and reports', _migration_32_lookup_indexes),
+    (33, 'guest checkout (order with a name and phone, no account)', _migration_33_guest_checkout),
 ]
 
 

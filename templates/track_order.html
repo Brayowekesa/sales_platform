@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+
+{% block title %}Find my order - {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+<div class="container my-4 my-md-5">
+    <div class="find-order">
+        <h1 class="h3 mb-2">Find my order</h1>
+        <p class="text-muted">Ordered without an account? Enter your order number (it starts with ESA-) and the phone number you ordered with.</p>
+        <form method="POST" action="{{ url_for('orders.find_order') }}" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label for="ref" class="form-label">Order number</label>
+                <input type="text" class="form-control" id="ref" name="ref" value="{{ ref }}" maxlength="20" placeholder="ESA-7KQ4M2" autocapitalize="characters" autocomplete="off" spellcheck="false" required>
+            </div>
+            <div class="form-group">
+                <label for="phone" class="form-label">Phone number</label>
+                <input type="text" class="form-control" id="phone" name="phone" value="{{ phone }}" maxlength="20" placeholder="07XX XXX XXX" inputmode="tel" autocomplete="tel" required>
+            </div>
+            <button class="btn btn-primary btn-block"><i class="fas fa-search mr-1" aria-hidden="true"></i> Find my order</button>
+        </form>
+        <p class="small text-muted mt-3 mb-0">Ordered with an account? <a href="{{ url_for('auth.login', next=url_for('orders.order_history')) }}">Log in</a> to see all your orders. Can't find it? <a href="{{ url_for('pages.page_contact') }}">Contact us</a>.</p>
+    </div>
+</div>
+{% endblock %}

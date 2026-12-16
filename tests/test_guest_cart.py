@@ -1,4 +1,5 @@
-"""Visitors can fill a cart before logging in; it joins their account cart when they do (critique H3)."""
+"""Visitors can fill a cart before logging in; it joins their account cart when they do (critique H3).
+Checking out without an account is in test_guest_checkout.py."""
 import re
 
 from shop import guest_cart
@@ -41,8 +42,9 @@ def test_cart_joins_the_account_on_login_and_checkout_continues(app, db, login, 
     g = app.test_client()
     g.post('/cart/add/3', data={'quantity': 2}, headers=AJAX)
     g.post('/cart/add/5', data={'quantity': 1}, headers=AJAX)
-    r = g.get('/checkout')
-    assert r.status_code == 302 and '/login?next=/checkout' in r.headers['Location']
+    r = g.get('/checkout')                       # guests may check out; the page offers to log in instead
+    assert r.status_code == 200 and "checking out as a guest" in r.get_data(as_text=True)
+    assert re.search(r'href="/login\?next=(/|%2F)checkout"', r.get_data(as_text=True))
     r = g.post('/login?next=/checkout', data={'login_identifier': 'jane', 'password': 'janepass'})
     assert r.headers['Location'].endswith('/checkout')
     assert account_cart(db) == [(3, 3), (5, 1)]

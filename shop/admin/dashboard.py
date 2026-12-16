@@ -86,7 +86,7 @@ def admin_dashboard():
         total_sales = revenue.money_received(conn, since_30)          # "Money received (30 days)"
 
         # Total Users
-        total_users_data = conn.execute('SELECT COUNT(id) FROM users').fetchone()
+        total_users_data = conn.execute('SELECT COUNT(id) FROM users WHERE COALESCE(is_guest, 0) = 0').fetchone()   # accounts, not guest checkouts
         total_users = total_users_data[0] if total_users_data else 0
 
         # Total Products

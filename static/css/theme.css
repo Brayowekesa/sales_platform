@@ -309,6 +309,15 @@ select.form-control{padding-right:2rem;text-overflow:ellipsis}
 .summary-note{font-size:.8rem;color:var(--muted);margin:.8rem 0 0}
 .summary-totals .summary-discount dt,.summary-totals .summary-discount dd{color:#15803d}
 .credit-box{margin-top:.9rem;padding:.6rem .75rem;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;font-size:.9rem}
+/* Guest checkout: the note at checkout, the box on a guest's order page, Find my order */
+.guest-checkout-note{margin:0 0 1rem;padding:.65rem .8rem;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;font-size:.92rem}
+.guest-box{padding:1rem;margin-bottom:1rem;background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px}
+.guest-box h3{font-size:1rem;margin-bottom:.4rem}
+.guest-box .track-link{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin:.5rem 0 .75rem}
+.guest-box .track-link input{flex:1 1 14rem;min-width:0;font-size:.85rem}
+.guest-box .guest-actions{display:flex;gap:.5rem;flex-wrap:wrap}
+.guest-box .guest-actions form{margin:0}
+.find-order{max-width:28rem;margin:0 auto}
 .promo-box{margin-top:.9rem;padding-top:.9rem;border-top:1px dashed var(--line)}
 .promo-label{font-size:.85rem;font-weight:600;color:var(--ink);margin-bottom:.35rem}
 .promo-box .form-control{text-transform:uppercase;letter-spacing:.04em}

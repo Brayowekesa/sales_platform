@@ -4,9 +4,10 @@ import ipaddress
 import hmac
 import re
 import secrets
-from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, send_file, session, url_for
+from functools import wraps
+from flask import Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user, login_required
-from shop import addresses, alerts, referrals, returns
+from shop import addresses, alerts, guest_cart, guest_orders, referrals, returns
 from shop.jobs import close_deals_from_web
 from shop.db import IntegrityError, get_db_connection
 from shop.extensions import csrf
@@ -27,6 +28,39 @@ bp = Blueprint('orders', __name__)
 # Placing orders: at most this many tries per customer, and M-Pesa prompts per phone, in 10 minutes
 CHECKOUT_TRIES_PER_10_MIN = 5
 STK_PROMPTS_PER_PHONE_PER_10_MIN = 5
+# Guests: tries are counted per phone number (above), and per network with a looser limit, because many
+# phones on one mobile network can share an address
+GUEST_TRIES_PER_NETWORK_PER_10_MIN = 30
+GUEST_RETURN_NOTE = 'To return an item from this order, contact us and mention the order number - or create an account to ask from here.'
+
+
+def is_guest_visitor():
+    return not current_user.is_authenticated
+
+
+def own_order_required(view):
+    """The order's own customer only: a logged-in customer sees their own orders; a visitor sees the guest
+    orders this browser placed or opened with its tracking link (shop/guest_orders.py). Sets g.order_owner."""
+    @wraps(view)
+    def wrapped(order_id, *args, **kwargs):
+        with get_db_connection() as conn:
+            owner = None
+            if current_user.is_authenticated and conn.execute(
+                    'SELECT 1 FROM orders WHERE id = ? AND user_id = ?', (order_id, current_user.id)).fetchone():
+                owner = current_user.id
+            if owner is None:
+                owner = guest_orders.owner_if_viewable(conn, order_id)
+        if owner is None:
+            if not current_user.is_authenticated:
+                return current_app.login_manager.unauthorized()
+            owner = current_user.id          # not theirs: the view answers "not found" as before
+        g.order_owner = owner
+        return view(order_id, *args, **kwargs)
+    return wrapped
+
+
+def is_staff():
+    return bool(getattr(current_user, 'is_admin', False))
 
 
 def checkout_token():
@@ -37,31 +71,45 @@ def checkout_token():
 
 
 def order_for_token(conn, user_id, token):
+    """The order already made from this checkout page. user_id None: a guest's (the token is a secret
+    kept in that visitor's session, so it alone identifies their order)."""
     if not token:
         return None
-    row = conn.execute('SELECT id FROM orders WHERE checkout_token = ? AND user_id = ?', (token, user_id)).fetchone()
+    if user_id is None:
+        row = conn.execute('''SELECT o.id FROM orders o JOIN users u ON u.id = o.user_id
+                              WHERE o.checkout_token = ? AND u.is_guest = 1''', (token,)).fetchone()
+    else:
+        row = conn.execute('SELECT id FROM orders WHERE checkout_token = ? AND user_id = ?', (token, user_id)).fetchone()
     return row['id'] if row else None
 
 
 def already_placed(order_id):
+    if is_guest_visitor():
+        guest_orders.remember(order_id)
     flash('Your order was already placed - here it is.', 'info')
     return redirect(url_for('orders.order_details', order_id=order_id))
 
 
 @bp.route('/checkout', methods=['GET', 'POST'])
-@login_required
 def checkout():
+    """Checkout for customers with an account and, with just a name and phone, for guests."""
+    guest = is_guest_visitor()
+    viewer_id = None if guest else current_user.id
     form = CheckoutForm()
     posted_token = (request.form.get('checkout_token') or '')[:64] if request.method == 'POST' else ''
     with get_db_connection() as conn:
-        earlier = order_for_token(conn, current_user.id, posted_token)
-        cart_items_raw = cart_lines(conn, current_user.id)
-        saved_phone = conn.execute('SELECT phone FROM users WHERE id = ?', (current_user.id,)).fetchone()['phone']
-        # The name they used last time (a real name, not the username); gift orders hold the recipient's name instead
-        last_order = conn.execute('''SELECT contact_name, sender_name, is_gift FROM orders WHERE user_id = ?
-                                     ORDER BY order_date DESC, id DESC LIMIT 1''', (current_user.id,)).fetchone()
-        saved_addresses = addresses.list_for(conn, current_user.id)
-    last_name = (last_order['sender_name'] if last_order['is_gift'] else last_order['contact_name']) if last_order else None
+        earlier = order_for_token(conn, viewer_id, posted_token)
+        cart_items_raw = cart_lines(conn, viewer_id)
+        if guest:
+            last_name, saved_phone = guest_orders.saved_contact()      # from a guest order in this browser
+            saved_addresses = []
+        else:
+            saved_phone = conn.execute('SELECT phone FROM users WHERE id = ?', (current_user.id,)).fetchone()['phone']
+            # The name they used last time (a real name, not the username); gift orders hold the recipient's name instead
+            last_order = conn.execute('''SELECT contact_name, sender_name, is_gift FROM orders WHERE user_id = ?
+                                         ORDER BY order_date DESC, id DESC LIMIT 1''', (current_user.id,)).fetchone()
+            saved_addresses = addresses.list_for(conn, current_user.id)
+            last_name = (last_order['sender_name'] if last_order['is_gift'] else last_order['contact_name']) if last_order else None
 
     if earlier:      # a second tap (or a refresh) of a checkout page whose order is already made
         return already_placed(earlier)
@@ -124,9 +172,11 @@ def checkout():
     if code:
         form.promo_code.data = code
     # Prices: store credit is used unless they untick it; the wallet only when they tick it
-    q = checkout_service.quote(current_user.id, cart_items_raw, selected_zone, code,
+    # (a guest has no credit or wallet; their promo code is counted by the phone number they typed)
+    q = checkout_service.quote(viewer_id, cart_items_raw, selected_zone, code,
                                use_credit=request.method == 'GET' or bool(request.form.get('use_credit')),
-                               use_wallet=request.method == 'POST' and bool(request.form.get('use_wallet')))
+                               use_wallet=request.method == 'POST' and bool(request.form.get('use_wallet')),
+                               guest_phone=(form.contact_phone.data or None) if guest and request.method == 'POST' else None)
     if code and q.promo:
         session['promo_code'] = code
     elif code:
@@ -138,11 +188,13 @@ def checkout():
 
     if request.method == 'GET':
         # Pre-fill from the customer's account and last order
-        form.contact_name.data = form.contact_name.data or last_name or current_user.username
+        form.contact_name.data = form.contact_name.data or last_name or (None if guest else current_user.username)
         form.contact_phone.data = form.contact_phone.data or saved_phone
 
-    with get_db_connection() as conn:
-        phone_gift = referrals.reward_amount() if referrals.waiting_for_phone(conn, current_user.id) else 0
+    phone_gift = 0
+    if not guest:
+        with get_db_connection() as conn:
+            phone_gift = referrals.reward_amount() if referrals.waiting_for_phone(conn, current_user.id) else 0
     has_deal = any(i['deal'] for i in cart_items_raw)      # Pamoja deals are paid upfront (M-Pesa or wallet)
 
     def show_form():
@@ -158,7 +210,7 @@ def checkout():
                                saved_addresses=saved_addresses, chosen_address_id=chosen_address_id,
                                label_suggestions=addresses.LABEL_SUGGESTIONS, gift_label_suggestions=addresses.GIFT_LABEL_SUGGESTIONS,
                                can_save_more=len(saved_addresses) < addresses.MAX_PER_USER,
-                               checkout_token=checkout_token())
+                               checkout_token=checkout_token(), guest=guest, sms_on=sms_enabled())
 
     if request.method == 'POST' and (request.form.get('apply_promo') or request.form.get('remove_promo')):
         # "Apply" / "Remove" only recalculates the page; nothing is ordered yet
@@ -246,8 +298,11 @@ def checkout():
                 form.gift_message.errors.append(problem)
                 return show_form()
             with get_db_connection() as conn:
-                recent = conn.execute('SELECT COUNT(*) FROM orders WHERE user_id = ? AND is_gift = 1 AND order_date > ?',
-                                      (current_user.id, utc_minutes_ago(24 * 60))).fetchone()[0]
+                if guest:       # a guest's gift orders are counted by the sender's phone number
+                    recent = guest_orders.gift_orders_today(conn, contact_phone, utc_minutes_ago(24 * 60))
+                else:
+                    recent = conn.execute('SELECT COUNT(*) FROM orders WHERE user_id = ? AND is_gift = 1 AND order_date > ?',
+                                          (current_user.id, utc_minutes_ago(24 * 60))).fetchone()[0]
             if recent >= GIFT_ORDERS_PER_DAY:
                 flash(f"You can send up to {GIFT_ORDERS_PER_DAY} gift orders a day. Please try again tomorrow, or contact us.", 'warning')
                 return show_form()
@@ -258,15 +313,26 @@ def checkout():
                 flash('Enter the M-Pesa number to send the payment prompt to.', 'danger')
                 return show_form()
         # Limit tries: stops scripted orders tying up stock and M-Pesa prompts flooding someone's phone
-        if rate_limited('checkout', str(current_user.id), CHECKOUT_TRIES_PER_10_MIN, 10):
-            flash('You have tried to place several orders in a few minutes. Please wait a little and try again, '
-                  'or check My Orders - your order may already be there.', 'warning')
+        tries_key = f'guest:{to_international(contact_phone)}' if guest else str(current_user.id)
+        if rate_limited('checkout', tries_key, CHECKOUT_TRIES_PER_10_MIN, 10) or (
+                guest and rate_limited('guest_checkout_ip', client_ip(), GUEST_TRIES_PER_NETWORK_PER_10_MIN, 10)):
+            flash('You have tried to place several orders in a few minutes. Please wait a little and try again'
+                  + ('.' if guest else ', or check My Orders - your order may already be there.'), 'warning')
             return show_form()
+        if guest:
+            with get_db_connection() as conn:
+                open_today = guest_orders.open_guest_orders_today(conn, contact_phone, utc_minutes_ago(24 * 60))
+            if open_today >= guest_orders.GUEST_ORDERS_PER_PHONE_PER_DAY:
+                flash(f'This phone number already has {open_today} orders today without an account. To order more, '
+                      'please create an account or contact us.', 'warning')
+                return show_form()
         if mpesa_phone and rate_limited('stk_push', to_international(mpesa_phone), STK_PROMPTS_PER_PHONE_PER_10_MIN, 10):
             flash('Several M-Pesa prompts were sent to that number in the last few minutes. Please wait a little, '
                   'or choose Cash on Delivery.', 'warning')
             return show_form()
-        record_rate_event('checkout', str(current_user.id))
+        record_rate_event('checkout', tries_key)
+        if guest:
+            record_rate_event('guest_checkout_ip', client_ip())
         if mpesa_phone:
             record_rate_event('stk_push', to_international(mpesa_phone))
         token = posted_token or None
@@ -277,20 +343,27 @@ def checkout():
         conn = get_db_connection()
         try:
             with conn:      # one transaction: commits if the order is saved, rolls back on any problem
-                order_id = checkout_service.place_order(conn, current_user.id, q, details, payment_method, token)
+                # a guest's order gets its own guest customer row, made in the same transaction
+                owner_id = guest_orders.create_guest(conn, contact_phone) if guest else current_user.id
+                order_id = checkout_service.place_order(conn, owner_id, q, details, payment_method, token, guest=guest)
 
             session.pop('promo_code', None)
             session.pop('checkout_token', None)       # the next checkout gets a fresh one
+            if guest:
+                guest_cart.clear()
+                guest_orders.remember(order_id)
+                guest_orders.remember_contact(form.contact_name.data.strip(), contact_phone)
             if dropped_code:
                 flash(f'Your order is placed without code {dropped_code}. {promo_error}', 'warning')
-            saved_as, save_problem = remember_address(form, picked, is_pickup, {
+            saved_as, save_problem = (None, None) if guest else remember_address(form, picked, is_pickup, {
                 'contact_name': receiver_name, 'contact_phone': receiver_phone, 'delivery_zone_id': selected_zone['id'],
                 'address': shipping_address, 'landmark': landmark, 'lat': lat, 'lng': lng, 'is_gift': is_gift})
             if saved_as:
                 flash(f'Address saved as {saved_as} for your next order.', 'success')
             elif save_problem:
                 flash(f'Your order is placed, but the address was not saved: {save_problem}', 'warning')
-            log_activity("Order placed", user_id=current_user.id, details=f"Order ID: {order_id}, Total: {total_amount}, Payment: {payment_method}"
+            log_activity("Order placed" + (" (guest checkout)" if guest else ""), user_id=owner_id,
+                         details=f"Order ID: {order_id}, Total: {total_amount}, Payment: {payment_method}"
                          + (f", Code: {promo['code']} (-{discount})" if promo else '')
                          + (f", Wallet: {wallet_used}" if wallet_used else ''))
             if payment_method == 'Lipa na M-Pesa':
@@ -299,7 +372,7 @@ def checkout():
                 if not ok:
                     flash(f"M-Pesa could not start the payment: {reason} Your order is saved - try again below, "
                           f"or switch to cash on delivery.", 'danger')
-                    log_activity("M-Pesa prompt failed", user_id=current_user.id, details=f"Order ID: {order_id}, {reason}")
+                    log_activity("M-Pesa prompt failed", user_id=owner_id, details=f"Order ID: {order_id}, {reason}")
                     return redirect(url_for('orders.order_details', order_id=order_id))
             notify_order_event(order_id, 'placed')
             alerts.order_event(order_id, 'new_order')
@@ -310,7 +383,7 @@ def checkout():
         except IntegrityError:
             # Same token as an order made a moment ago by another tap: show that order instead of an error
             with get_db_connection() as c2:
-                earlier = order_for_token(c2, current_user.id, token)
+                earlier = order_for_token(c2, viewer_id, token)
             if earlier:
                 return already_placed(earlier)
             current_app.logger.error('Checkout failed on a database constraint', exc_info=True)
@@ -318,13 +391,13 @@ def checkout():
             return show_form()
         except CheckoutError as ce: # Problem the customer can fix (stock, credit or wallet changed, code used up)
             flash(str(ce), 'danger')
-            log_activity("Order placement failed", user_id=current_user.id, details=str(ce))
+            log_activity("Order placement failed", user_id=viewer_id, details=str(ce))
             return show_form()
         except Exception as e:
             # conn.rollback() is handled by 'with conn:'
             current_app.logger.exception(f"Checkout failed: {e}")
             flash('Sorry, something went wrong while placing your order. Please try again.', 'danger')
-            log_activity("Order placement failed", user_id=current_user.id, details=str(e))
+            log_activity("Order placement failed", user_id=viewer_id, details=str(e))
             return show_form()
         finally:
             conn.close() # Close connection explicitly if not using global app context connection management
@@ -335,7 +408,7 @@ def checkout():
 
 def already_placed_by_other_tap(token):
     with get_db_connection() as conn:
-        earlier = order_for_token(conn, current_user.id, token)
+        earlier = order_for_token(conn, None if is_guest_visitor() else current_user.id, token)
     if earlier:
         return already_placed(earlier)
     flash('Your order was already placed - you can find it in My Orders.', 'info')
@@ -493,16 +566,16 @@ def order_history():
 
 
 @bp.route('/orders/<int:order_id>') # This is order_details for the user
-@login_required
+@own_order_required
 def order_details(order_id):
     close_deals_from_web()
     with get_db_connection() as conn:
         # Ensure user can only see their own order
         order = conn.execute('''
-            SELECT o.*, u.username
+            SELECT o.*, u.username, COALESCE(u.is_guest, 0) AS is_guest
             FROM orders o JOIN users u ON o.user_id = u.id
             WHERE o.id = ? AND o.user_id = ?
-        ''', (order_id, current_user.id)).fetchone()
+        ''', (order_id, g.order_owner)).fetchone()
 
         if not order:
             flash('Order not found or you do not have permission to view it.', 'danger')
@@ -520,10 +593,13 @@ def order_details(order_id):
         proofs = conn.execute('SELECT id, kind FROM order_proofs WHERE order_id = ? ORDER BY id', (order_id,)).fetchall()
         deal_rows = conn.execute('''SELECT DISTINCT d.* FROM order_items oi JOIN group_deals d ON d.id = oi.deal_id
                                     WHERE oi.order_id = ? AND d.status = 'active' ''', (order_id,)).fetchall()
-        open_deal = deal_info(conn, deal_rows[0], current_user.id) if deal_rows else None
+        open_deal = deal_info(conn, deal_rows[0], g.order_owner) if deal_rows else None
         return_requests = returns.requests_for_order(conn, order_id)
         return_ok, return_why = returns.can_request(conn, order)
         deal_order = checkout_service.has_deal_items(conn, order_id)
+        guest = bool(order['is_guest'])
+        if guest:       # returns are asked for from an account; a guest contacts the shop
+            return_ok, return_why = False, (GUEST_RETURN_NOTE if order['status'] == 'Delivered' else None)
 
     order_dict = dict(order)
     gift_link = None
@@ -539,18 +615,20 @@ def order_details(order_id):
                            pay_on_delivery=checkout_service.can_pay_again(order_dict), deal_order=deal_order,
                            resend_in=resend_wait_seconds(order_id), mpesa_phone=order_dict.get('contact_phone'),
                            cancel_reasons=CANCEL_REASONS, return_requests=return_requests, return_ok=return_ok,
-                           return_why=return_why, title=f"Order #{order_id}")
+                           return_why=return_why, guest=guest,
+                           track_link=guest_orders.tracking_url(order_id) if guest else None,
+                           title=f"Order #{order_id}")
 
 
 # --- Packing proof (customer side) and the rider's delivery page ---
 @bp.route('/orders/<int:order_id>/proof/<int:proof_id>')
-@login_required
+@own_order_required
 def proof_file(order_id, proof_id):
     """Packing-proof photos/videos are private: only the order's customer and admins can see them."""
     with get_db_connection() as conn:
         row = conn.execute('''SELECT p.path, o.user_id FROM order_proofs p JOIN orders o ON o.id = p.order_id
                               WHERE p.id = ? AND p.order_id = ?''', (proof_id, order_id)).fetchone()
-    if not row or (row['user_id'] != current_user.id and not current_user.is_admin):
+    if not row or (row["user_id"] != g.order_owner and not is_staff()):
         abort(404)
     path = proof_file_path(row['path'])
     if not path:
@@ -561,7 +639,7 @@ def proof_file(order_id, proof_id):
 
 
 @bp.route('/orders/<int:order_id>/proof-response', methods=['POST'])
-@login_required
+@own_order_required
 def proof_response(order_id):
     answer = request.form.get('answer')
     note = (request.form.get('note') or '').strip()[:300]
@@ -569,7 +647,7 @@ def proof_response(order_id):
         flash("Please tell us what's wrong so we can fix it before sending.", 'warning')
         return redirect(url_for('orders.order_details', order_id=order_id))
     with get_db_connection() as conn:
-        order = conn.execute('SELECT id, status FROM orders WHERE id = ? AND user_id = ?', (order_id, current_user.id)).fetchone()
+        order = conn.execute('SELECT id, status FROM orders WHERE id = ? AND user_id = ?', (order_id, g.order_owner)).fetchone()
         if not order:
             abort(404)
         has_proof = conn.execute('SELECT 1 FROM order_proofs WHERE order_id = ?', (order_id,)).fetchone()
@@ -580,7 +658,7 @@ def proof_response(order_id):
                      (answer, note or None, order_id))
         record_order_status(conn, order_id, 'Customer checked the item',
                             'Looks right' if answer == 'ok' else f'Reported a problem: {note}')
-    log_activity('Customer answered packing proof', user_id=current_user.id, details=f'Order ID: {order_id}, answer: {answer}')
+    log_activity('Customer answered packing proof', user_id=g.order_owner, details=f'Order ID: {order_id}, answer: {answer}')
     if answer == 'ok':
         flash("Thanks for checking! We'll send it out.", 'success')
     else:
@@ -589,11 +667,11 @@ def proof_response(order_id):
 
 
 @bp.route('/orders/<int:order_id>/gift-resend', methods=['POST'])
-@login_required
+@own_order_required
 def gift_resend(order_id):
     """Buyer re-sends the latest SMS to the person they're sending to (e.g. they lost the PIN)."""
     with get_db_connection() as conn:
-        order = conn.execute('SELECT * FROM orders WHERE id = ? AND user_id = ? AND is_gift = 1', (order_id, current_user.id)).fetchone()
+        order = conn.execute('SELECT * FROM orders WHERE id = ? AND user_id = ? AND is_gift = 1', (order_id, g.order_owner)).fetchone()
     if not order:
         abort(404)
     text = recipient_sms(dict(order), 'resend')
@@ -606,9 +684,76 @@ def gift_resend(order_id):
     else:
         record_rate_event('gift_resend', str(order_id))
         send_sms(order['contact_phone'], text)
-        log_activity('Gift SMS re-sent', user_id=current_user.id, details=f'Order ID: {order_id}')
+        log_activity('Gift SMS re-sent', user_id=g.order_owner, details=f'Order ID: {order_id}')
         flash(f"Sent again to {order['contact_name']}.", 'success')
     return redirect(url_for('orders.order_details', order_id=order_id))
+
+
+# --- Guest orders: tracking link, "Find my order", and keeping the order in an account ---
+@bp.route('/track/<token>')
+def guest_track(token):
+    """The link texted to a guest (and shown on their order page): opens the order on any phone."""
+    order_id = guest_orders.order_from_tracking_token(token)
+    if not order_id:
+        flash('That tracking link has expired. Enter your order number and phone number to find it.', 'warning')
+        return redirect(url_for('orders.find_order'))
+    with get_db_connection() as conn:
+        exists = conn.execute('SELECT 1 FROM orders WHERE id = ?', (order_id,)).fetchone()
+        still_guest = exists and guest_orders.is_guest_order(conn, order_id)
+    if not exists:
+        abort(404)
+    if not still_guest:              # it was moved into an account: it's under My Orders there
+        flash('This order is now in an account. Log in to see it.', 'info')
+        return redirect(url_for('auth.login', next=url_for('orders.order_details', order_id=order_id)))
+    guest_orders.remember(order_id)
+    response = redirect(url_for('orders.order_details', order_id=order_id))
+    response.headers['X-Robots-Tag'] = 'noindex'
+    return response
+
+
+@bp.route('/track', methods=['GET', 'POST'])
+def find_order():
+    """Find a guest order with its number (ESA-7KQ4M2) and the phone number used for it."""
+    ref = (request.form.get('ref') or '').strip()[:20]
+    phone = re.sub(r'\s+', '', request.form.get('phone') or '')[:20]
+    if request.method == 'POST':
+        if rate_limited('guest_find', client_ip(), guest_orders.FIND_TRIES_PER_HOUR, 60):
+            flash('Too many tries from your network. Please wait an hour, or contact us with your order number.', 'warning')
+            return render_template('track_order.html', ref=ref, phone=phone, title='Find my order'), 429
+        record_rate_event('guest_find', client_ip())
+        with get_db_connection() as conn:
+            order_id = guest_orders.find(conn, ref, phone)
+        if order_id:
+            guest_orders.remember(order_id)
+            return redirect(url_for('orders.order_details', order_id=order_id))
+        flash("We couldn't find an order with that number and phone number. Check both, or contact us. "
+              "Orders made with an account are under My Orders once you log in.", 'danger')
+    response = current_app.make_response(render_template('track_order.html', ref=ref, phone=phone, title='Find my order'))
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+@bp.route('/orders/<int:order_id>/keep', methods=['POST'])
+@own_order_required
+def keep_in_account(order_id):
+    """'Create an account' / 'Log in' on a guest order: the guest orders of this browser join the account
+    the person signs up for or logs in to next (see models._bring_guest_orders)."""
+    with get_db_connection() as conn:
+        if not guest_orders.is_guest_order(conn, order_id):
+            return redirect(url_for('orders.order_details', order_id=order_id))
+    ids = guest_orders.session_order_ids()
+    back = url_for('orders.order_details', order_id=order_id)
+    if current_user.is_authenticated:          # already logged in: move them now
+        with get_db_connection() as conn:
+            moved = guest_orders.claim(conn, current_user.id, ids)
+        guest_orders.forget(ids)
+        if moved:
+            flash('Your order is now in your account, under My Orders.', 'success')
+        return redirect(back)
+    guest_orders.mark_for_claim(ids)
+    if request.form.get('to') == 'login':
+        return redirect(url_for('auth.login', next=back))
+    return redirect(url_for('auth.register', next=back))
 
 
 @bp.route('/gift/<token>')
@@ -651,14 +796,14 @@ def resend_wait_seconds(order_id):
 
 
 def _own_order(conn, order_id):
-    order = conn.execute('SELECT * FROM orders WHERE id = ? AND user_id = ?', (order_id, current_user.id)).fetchone()
+    order = conn.execute('SELECT * FROM orders WHERE id = ? AND user_id = ?', (order_id, g.order_owner)).fetchone()
     if not order:
         abort(404)
     return order
 
 
 @bp.route('/orders/<int:order_id>/pay-again', methods=['POST'])
-@login_required
+@own_order_required
 def pay_again(order_id):
     """Send a new M-Pesa prompt for the same order: after a failed payment, or when the first prompt got lost."""
     back = redirect(url_for('orders.order_details', order_id=order_id))
@@ -686,7 +831,7 @@ def pay_again(order_id):
         flash(str(e), 'warning')
         return back
     ok, reason = checkout_service.start_mpesa(order_id, phone, lipa_na_mpesa_stk_push)
-    log_activity('M-Pesa prompt sent again' if ok else 'M-Pesa prompt failed', user_id=current_user.id,
+    log_activity('M-Pesa prompt sent again' if ok else 'M-Pesa prompt failed', user_id=g.order_owner,
                  details=f'Order ID: {order_id}' + ('' if ok else f', {reason}'))
     if ok:
         flash('Payment prompt sent - check your phone and enter your M-Pesa PIN.', 'success')
@@ -696,7 +841,7 @@ def pay_again(order_id):
 
 
 @bp.route('/orders/<int:order_id>/pay-on-delivery', methods=['POST'])
-@login_required
+@own_order_required
 def pay_on_delivery(order_id):
     """Switch a failed (or still unpaid) M-Pesa order to cash on delivery."""
     back = redirect(url_for('orders.order_details', order_id=order_id))
@@ -714,7 +859,7 @@ def pay_on_delivery(order_id):
         except CheckoutError as e:
             flash(str(e), 'warning')
             return back
-    log_activity('Switched to cash on delivery', user_id=current_user.id, details=f'Order ID: {order_id}')
+    log_activity('Switched to cash on delivery', user_id=g.order_owner, details=f'Order ID: {order_id}')
     notify_order_event(order_id, 'status')
     alerts.order_event(order_id, 'new_order')
     flash("Done - you'll pay when your order arrives.", 'success')
@@ -722,7 +867,7 @@ def pay_on_delivery(order_id):
 
 
 @bp.route('/orders/<int:order_id>/payment-status')
-@login_required
+@own_order_required
 def payment_status(order_id):
     """Small answer for the waiting page, so it doesn't reload the whole page."""
     with get_db_connection() as conn:
@@ -743,7 +888,7 @@ CANCEL_REASONS = {
 
 
 @bp.route('/orders/<int:order_id>/cancel', methods=['POST'])
-@login_required
+@own_order_required
 def cancel_order(order_id):
     """The customer cancels their own order while it hasn't been sent (stock goes back on sale)."""
     reason_key = request.form.get('reason') if request.form.get('reason') in CANCEL_REASONS else 'other'
@@ -755,9 +900,9 @@ def cancel_order(order_id):
         # (an order paid fully from the wallet can be cancelled too: the money simply goes back into the wallet)
         cur = conn.execute(f"UPDATE orders SET status = 'Cancelled' WHERE id = ? AND user_id = ? "
                            f"AND (status IN ({','.join('?' * len(CANCELLABLE))}) OR (status = 'Paid' AND payment_method = ?))",
-                           (order_id, current_user.id, *CANCELLABLE, WALLET_PAYMENT))
+                           (order_id, g.order_owner, *CANCELLABLE, WALLET_PAYMENT))
         if cur.rowcount == 0:
-            exists = conn.execute('SELECT status FROM orders WHERE id = ? AND user_id = ?', (order_id, current_user.id)).fetchone()
+            exists = conn.execute('SELECT status FROM orders WHERE id = ? AND user_id = ?', (order_id, g.order_owner)).fetchone()
             if not exists:
                 abort(404)
             flash("This order can't be cancelled here any more - it's on its way or already paid. "
@@ -768,7 +913,7 @@ def cancel_order(order_id):
         record_order_status(conn, order_id, 'Cancelled', f'Cancelled by the customer - {reason}'
                             + (f'. KSh {back:,.0f} is back in your wallet' if back else ''))
         conn.commit()
-    log_activity('Customer cancelled order', user_id=current_user.id, details=f'Order ID: {order_id}, reason: {reason}')
+    log_activity('Customer cancelled order', user_id=g.order_owner, details=f'Order ID: {order_id}, reason: {reason}')
     notify_order_event(order_id, 'status')
     alerts.order_event(order_id, 'cancelled')
     flash('Your order has been cancelled. Nothing more to pay.'
