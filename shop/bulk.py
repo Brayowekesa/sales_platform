@@ -71,8 +71,9 @@ TEMPLATE_NOTES = [
     'size, colour - optional. Every row of one product needs a size (or none of them), and the same for colour. '
     'All sizes/colours of a product sell at one price.',
     'sku - optional code for a size/colour (e.g. TS-M-BLK). An existing SKU updates that size/colour.',
-    'image_url - optional: the name of a photo already uploaded to the shop (static/uploads), e.g. uploads/kettle.jpg. '
-    'Add new photos on the product page.',
+    'image_url - optional: a web link to the picture (https://..., e.g. "Copy image address" on a picture; Google Drive '
+    'and Dropbox share links work if the file is shared with anyone who has the link), or the name of a photo already '
+    'in the shop, e.g. uploads/kettle.jpg. JPG, PNG, WebP or GIF, up to 8 MB.',
     '',
     'Existing products are matched by SKU (sizes/colours), otherwise by exact name + category. Everything else is added as new.',
     'Nothing changes until you check the preview and press Import.',
@@ -313,6 +314,10 @@ def _photo(raw, upload_folder):
     if not value:
         return None, None
     shown = value if len(value) <= 60 else value[:57] + '...'
+    from shop.photo_links import is_link
+    if is_link(value):
+        # downloaded when Import is pressed (shop/photo_links.py); the preview only says so
+        return None, f'Photo from the link {shown} is downloaded when you press Import.'
     path = value
     for prefix in ('/static/', 'static/', '/'):
         if path.startswith(prefix):

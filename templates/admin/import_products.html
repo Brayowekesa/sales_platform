@@ -140,6 +140,14 @@
     {% if result.same %}{{ result.same }} row{{ '' if result.same == 1 else 's' }} already matched the shop.{% endif %}
     {% if result.created %}New "was" prices only show to customers once the shop has sold at that price for 14 days.{% endif %}</p>
 </div>
+{% if result.photo_problems %}
+<div class="card">
+    {% call card_head('Photos not downloaded (' ~ result.photo_problems|length ~ ')', 'fa-image') %}<span class="text-muted">those products were saved without the photo</span>{% endcall %}
+    <div class="card-body">
+        <ul class="mb-0">{% for line, why in result.photo_problems %}<li>Row {{ line }}: {{ why }}</li>{% endfor %}</ul>
+    </div>
+</div>
+{% endif %}
 {% set problems = plan.rows|selectattr('action', 'equalto', 'error')|list %}
 {% if problems %}
 <div class="card">

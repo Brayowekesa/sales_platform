@@ -252,10 +252,9 @@ def test_image_url_must_be_an_existing_upload(admin, db, app):
         f.write(b'\xff\xd8\xff fake')
     try:
         rows = [['Photo One', 'Electronics', '100', '', '1', '', '', '', '', f'uploads/{name}'],
-                ['Photo Two', 'Electronics', '100', '', '1', '', '', '', '', '../../shop/config.py'],
-                ['Photo Three', 'Electronics', '100', '', '1', '', '', '', '', 'https://evil.example/x.jpg']]
+                ['Photo Two', 'Electronics', '100', '', '1', '', '', '', '', '../../shop/config.py']]
         page = upload(admin, csv_file(rows)).data.decode()
-        assert 'ignored' in row_block(page, 3) and 'ignored' in row_block(page, 4)
+        assert 'ignored' in row_block(page, 3)
         confirm(admin, page)
         assert count(db, "SELECT image FROM products WHERE name = 'Photo One'") == f'uploads/{name}'
         assert count(db, "SELECT image FROM products WHERE name = 'Photo Two'") == 'uploads/default.jpg'

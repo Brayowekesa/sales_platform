@@ -65,6 +65,9 @@ def admin_import_products_confirm():
     if stored is None:
         flash('This preview has expired or was already imported. Please upload the file again.', 'warning')
         return redirect(url_for('admin.admin_import_products'))
+    # photos given as web links are downloaded now, before the database work (a failed one just skips the photo)
+    from shop.photo_links import fetch_for_import
+    photo_problems = fetch_for_import(stored, current_app.config['UPLOAD_FOLDER'])
     try:
         with get_db_connection() as conn:
             # checked again against the shop as it is now (stock or products may have changed since the preview)
@@ -80,7 +83,8 @@ def admin_import_products_confirm():
         send_wishlist_alerts(product_id, found)
     counts = plan['counts']
     result = {'created': created, 'updated': updated, 'same': counts['same'], 'skipped': counts['error'],
-              'rows': counts['rows'], 'filename': stored.get('filename')}
+              'rows': counts['rows'], 'filename': stored.get('filename'),
+              'photo_problems': sorted(photo_problems.items())}
     log_activity('Admin bulk import', user_id=current_user.id,
                  details=f'{result["filename"]}: {created} created, {updated} updated, '
                          f'{counts["same"]} rows unchanged, {counts["error"]} rows skipped')
