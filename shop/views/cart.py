@@ -1,7 +1,7 @@
 """Cart and wishlist."""
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
-from shop import guest_cart
+from shop import guest_cart, order_services
 from shop.db import IntegrityError, get_db_connection
 from shop.deals import apply_deal_prices
 from shop.forms import UpdateCartForm
@@ -102,6 +102,7 @@ def view_cart():
         in_cart = {i['product_id'] for i in cart_items}
         suggestions = [p for p in also_like(conn, sorted(in_cart), limit=10) if p['id'] not in in_cart][:8] if cart_items \
             else recently_viewed(conn)
+        service_offers = order_services.cart_offers(conn, cart_items)
 
     total_price = sum(item['price'] * item['quantity'] for item in cart_items)
     # Savings shown in the cart: only checked discounts (same honest-price rule as the product page)
@@ -120,7 +121,29 @@ def view_cart():
     return render_template('cart.html', cart_items=cart_items, total_price=total_price, savings=savings, item_count=item_count,
                            delivery_hint=delivery_hint,
                            update_forms=update_forms, has_problem=any(i['problem'] for i in cart_items), title='Your Cart',
-                           suggestions=suggestions, guest=not current_user.is_authenticated)
+                           suggestions=suggestions, guest=not current_user.is_authenticated,
+                           service_offers=service_offers, services_total=sum(o['price'] for o in service_offers.values() if o['chosen']))
+
+
+def _remember_service(conn, product_id, product_name):
+    """"Mount it for me" ticked (or unticked) under Add to cart."""
+    if not request.form.get('service_offered'):
+        return
+    offer = order_services.offer_for(conn, product_name)
+    wanted = request.form.get('add_service')
+    order_services.set_choice(product_id, offer['service']['id'] if offer and wanted == str(offer['service']['id']) else None)
+
+
+@bp.route('/cart/service/<int:product_id>', methods=['POST'])
+def toggle_service(product_id):
+    """The cart's "Mount it for me" tick box."""
+    with get_db_connection() as conn:
+        product = conn.execute('SELECT name FROM products WHERE id = ?', (product_id,)).fetchone()
+        offer = order_services.offer_for(conn, product['name']) if product else None
+    if not offer:
+        abort(404)
+    order_services.set_choice(product_id, offer['service']['id'] if request.form.get('add') == '1' else None)
+    return redirect(url_for('orders.checkout') if request.args.get('back') == 'checkout' else url_for('cart.view_cart'))
 
 
 @bp.route('/cart/add/<int:product_id>', methods=['POST'])
@@ -164,6 +187,7 @@ def add_to_cart(product_id):
             if quantity > remaining_stock:
                 return jsonify({'success': False, 'message': f"Only {remaining_stock} left in stock for {name}."}), 400
 
+            _remember_service(conn, product_id, product['name'])
             if not current_user.is_authenticated:
                 # Visitor: the cart lives in their session until they log in or sign up
                 if not guest_cart.add(product_id, variant_id, quantity, stock):

@@ -118,6 +118,10 @@ def admin_dashboard():
         today_orders, today_placed_value = revenue.orders_placed(conn, since)
         today_sales = revenue.money_received(conn, since)
         out_of_stock_count = conn.execute("SELECT COUNT(id) FROM products WHERE stock <= 0 AND status = 'active'").fetchone()[0] or 0
+        from shop import services as SV
+        jobs = SV.jobs_today(conn)
+        if jobs is not None:
+            jobs['money'] = revenue.service_received(conn, since)
 
 
         # Recent Orders (Last 5)
@@ -246,6 +250,7 @@ def admin_dashboard():
         today_orders=today_orders,
         today_sales=today_sales, today_placed_value=today_placed_value,
         out_of_stock_count=out_of_stock_count,
+        jobs=jobs,
     )
 
 
@@ -364,14 +369,17 @@ def report_sales_over_time():
     from shop.helpers import to_local
     start_date, end_date = report_range()
     start, end = local_day_start_utc(start_date), local_day_start_utc(end_date + timedelta(days=1))
-    placed_by_day, received_by_day = {}, {}
-    total_refunds = 0
+    placed_by_day, received_by_day, services_by_day = {}, {}, {}
+    total_refunds, jobs_done = 0, 0
     try:
         with get_db_connection() as conn:
             cond, vals = revenue.placed_sql()
             rows = conn.execute(f"""SELECT o.order_date, o.total_amount + COALESCE(o.wallet_used, 0) AS value FROM orders o
                                     WHERE {cond} AND o.order_date >= ? AND o.order_date < ?""", (*vals, start, end)).fetchall()
             moves = revenue.received_rows(conn, start, end)
+            service_moves = revenue.service_received_rows(conn, start, end)
+            jobs_done = conn.execute("SELECT COUNT(*) FROM service_bookings WHERE status = 'done' AND done_at >= ? AND done_at < ?",
+                                     (start, end)).fetchone()[0] or 0
         for row in rows:
             local = to_local(row['order_date'])
             if local:
@@ -384,22 +392,28 @@ def report_sales_over_time():
                 received_by_day[local.date()] = received_by_day.get(local.date(), 0) + amount
                 if amount < 0:
                     total_refunds -= amount
+        for when, amount in service_moves:
+            local = to_local(when)
+            if local:
+                services_by_day[local.date()] = services_by_day.get(local.date(), 0) + amount
     except DatabaseError as e:
         current_app.logger.error(f"Database error fetching sales report: {e}")
         flash("Error fetching sales report data.", "danger")
-    labels, placed_points, received_points = [], [], []
+    labels, placed_points, received_points, service_points = [], [], [], []
     day = start_date
     while day <= end_date:
         labels.append(day.strftime('%d %b'))
         placed_points.append(round(placed_by_day.get(day, (0, 0))[0], 2))
         received_points.append(round(received_by_day.get(day, 0), 2))
+        service_points.append(round(services_by_day.get(day, 0), 2))
         day += timedelta(days=1)
     total_placed = sum(placed_points)
     total_orders = sum(v[1] for v in placed_by_day.values())
     return render_template(
         'admin/report_sales_over_time.html',
         title='Sales over time',
-        labels=labels, data_points=placed_points, received_points=received_points,
+        labels=labels, data_points=placed_points, received_points=received_points, service_points=service_points,
+        total_services=round(sum(service_points), 2), jobs_done=jobs_done, show_services=bool(services_by_day or jobs_done),
         start_date=start_date.isoformat(),
         end_date=end_date.isoformat(),
         days=(end_date - start_date).days + 1,

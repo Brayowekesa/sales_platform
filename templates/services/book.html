@@ -141,6 +141,16 @@
                     <label class="svc-label" for="mpesa_phone">M-Pesa number for the prompt</label>
                     <input class="form-control" id="mpesa_phone" name="mpesa_phone" inputmode="tel" maxlength="16" value="{{ values.mpesa_phone or values.contact_phone or '' }}" placeholder="0712 345 678">
                 </div>
+            {% elif mpesa_on and not repair %}
+                <label class="svc-choice"><input type="radio" name="pay" value="none" {{ 'checked' if values.pay != 'all' }}>
+                    <span><strong>Pay after the job</strong><small>Nothing to pay now. Pay by M-Pesa or cash when the job is done</small></span></label>
+                <label class="svc-choice"><input type="radio" name="pay" value="all" {{ 'checked' if values.pay == 'all' }}>
+                    <span><strong>Pay it all now with M-Pesa</strong><small>One prompt for the full total</small></span></label>
+                <div id="mpesa-box">
+                    <label class="svc-label" for="mpesa_phone">M-Pesa number for the prompt</label>
+                    <input class="form-control" id="mpesa_phone" name="mpesa_phone" inputmode="tel" maxlength="16" value="{{ values.mpesa_phone or values.contact_phone or '' }}" placeholder="0712 345 678">
+                </div>
+                <p class="svc-note">We confirm the time and your technician by SMS.</p>
             {% else %}
                 <div class="svc-choice" style="cursor:default"><input type="radio" checked disabled aria-hidden="true">
                     <span><strong>Pay after the job</strong><small>Cash or M-Pesa to the technician when the job is done</small></span></div>
@@ -159,7 +169,7 @@
                 <div id="sum-addon-row" hidden><span>Bracket</span><span id="sum-addon"></span></div>
                 <div><span>Travel fee</span><span id="sum-travel">KSh 0</span></div>
                 <div class="is-total"><span>{{ 'Total' if mpesa_on else 'Total, after the job' }}</span><span id="sum-total">{{ 0|money }}</span></div>
-                {% if mpesa_on and upfront > 0 %}
+                {% if mpesa_on %}
                 <div class="is-now"><span id="sum-now-label">Deposit to pay now</span><span id="sum-now">{{ upfront|money }}</span></div>
                 <div class="is-later"><span>After the job</span><span id="sum-later"></span></div>
                 {% endif %}
@@ -167,7 +177,7 @@
             </div>
         </section>
 
-        <p class="svc-note svc-center">Move for free until {{ rules.cutoff_label }} the day before.{% if mpesa_on and upfront > 0 %} Cancel by then and the {{ word }} goes back to your {{ 'M-Pesa (we send it back)' if guest else 'shop wallet' }}.{% endif %}{% if SHOP.svc_guarantee_days != '0' %} {{ SHOP.svc_guarantee_days or 30 }}-day guarantee on the work.{% endif %}</p>
+        <p class="svc-note svc-center">Move for free until {{ rules.cutoff_label }} the day before.{% if mpesa_on and (upfront > 0 or not repair) %} Cancel by then and {{ ('the ' ~ word) if upfront > 0 else 'anything you paid' }} goes back to your {{ 'M-Pesa (we send it back)' if guest else 'shop wallet' }}.{% endif %}{% if SHOP.svc_guarantee_days != '0' %} {{ SHOP.svc_guarantee_days or 30 }}-day guarantee on the work.{% endif %}</p>
 
         <div class="svc-sticky">
             <button type="submit" class="btn btn-cart" id="svc-submit" data-word="{{ word }}">

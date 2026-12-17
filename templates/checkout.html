@@ -32,11 +32,21 @@
                             <span class="summary-price">{{ (item.price * item.quantity)|money }}</span>
                         </li>
                         {% endfor %}
+                        {% for s in service_all %}
+                        <li class="summary-service">
+                            <span class="summary-thumb"><i class="fas fa-tools" aria-hidden="true"></i></span>
+                            <span class="summary-name">{{ s.service_name }}{% if s.option_label %} ({{ s.option_label }}){% endif %} <small class="text-muted">for {{ s.item }}, the day after delivery</small>
+                                <button type="submit" class="btn btn-link btn-sm p-0 align-baseline" formaction="{{ url_for('cart.toggle_service', product_id=s.product_id, back='checkout') }}" formnovalidate>Remove</button></span>
+                            <span class="summary-price">{{ s.price|money }}</span>
+                        </li>
+                        {% endfor %}
                     </ul>
                     </details>
                     <dl class="summary-totals" data-subtotal="{{ subtotal }}" data-currency="{{ CURRENCY_SYMBOL }}"
-                        data-items-off="{{ items_off }}" data-free-delivery="{{ 1 if free_delivery else 0 }}" data-credit="{{ credit_possible }}" data-wallet="{{ wallet_available }}">
+                        data-items-off="{{ items_off }}" data-free-delivery="{{ 1 if free_delivery else 0 }}" data-credit="{{ credit_possible }}" data-wallet="{{ wallet_available }}" data-services="{{ services_sum }}">
                         <div><dt>Subtotal</dt><dd>{{ subtotal|money }}</dd></div>
+                        {% if service_all %}<div id="services-row"><dt>Installation</dt><dd id="summary-services">{{ service_fee|money if service_lines else 'Not for this option' }}</dd></div>
+                        <div class="small text-muted" id="services-note"{% if not service_note %} hidden{% endif %}>{{ service_note or '' }}</div>{% endif %}
                         <div><dt>Delivery</dt><dd id="summary-delivery">{% if selected_zone %}{{ 'Free' if delivery_fee == 0 or free_delivery else delivery_fee|money }}{% else %}Choose below{% endif %}</dd></div>
                         {% if promo %}<div class="summary-discount"><dt>Code {{ promo.code }}</dt><dd id="summary-discount">{% if free_delivery %}Free delivery{% else %}- {{ items_off|money }}{% endif %}</dd></div>{% endif %}
                         {% if credit_possible %}<div class="summary-discount" id="credit-row"{% if not use_credit %} hidden{% endif %}><dt>Credit</dt><dd>- {{ credit_possible|money }}</dd></div>{% endif %}
@@ -187,7 +197,7 @@
                         {% set fee = 0 if (z.free_over and subtotal - (items_off or 0) >= z.free_over) else z.fee %}
                         <label class="option-card" for="zone-{{ z.id }}">
                             <input type="radio" id="zone-{{ z.id }}" name="delivery_zone" value="{{ z.id }}"
-                                   data-kind="{{ z.kind }}" data-fee="{{ fee }}" required
+                                   data-kind="{{ z.kind }}" data-fee="{{ fee }}" data-travel="{{ z.travel_fee or 0 }}" data-cover="{{ 1 if z.services_cover else 0 }}" data-name="{{ z.name }}" required
                                    {% if form.delivery_zone.data == z.id|string %}checked{% endif %}>
                             <span class="option-icon {{ 'is-pickup' if z.kind == 'pickup' }}"><i class="fas {{ 'fa-store' if z.kind == 'pickup' else 'fa-truck' }}"></i></span>
                             <span class="option-text">
@@ -292,6 +302,7 @@
     var itemsOff = parseFloat(totals.dataset.itemsOff) || 0, freeDelivery = totals.dataset.freeDelivery === '1';
     var credit = parseFloat(totals.dataset.credit) || 0, useCredit = document.getElementById('use_credit');
     var walletHas = parseFloat(totals.dataset.wallet) || 0, useWallet = document.getElementById('use_wallet');
+    var services = parseFloat(totals.dataset.services) || 0;
     var fmt = function (v) { return cur + ' ' + (Math.round(v) === v ? v.toLocaleString('en-KE') : v.toLocaleString('en-KE', {minimumFractionDigits: 2, maximumFractionDigits: 2})); };
     var addressGroup = document.getElementById('address-group');
     function update() {
@@ -299,6 +310,16 @@
         var fee = z ? parseFloat(z.dataset.fee) || 0 : 0;
         if (freeDelivery) fee = 0;                     // promo code: free delivery
         var total = subtotal + fee - itemsOff - (useCredit && useCredit.checked ? credit : 0);
+        if (services) {     // installation: not for pickup or areas technicians don't cover (shop/order_services.py)
+            var ok = !z || (z.dataset.kind !== 'pickup' && z.dataset.cover === '1');
+            var serviceFee = ok ? services + (z ? parseFloat(z.dataset.travel) || 0 : 0) : 0;
+            total += serviceFee;
+            document.getElementById('summary-services').textContent = ok ? fmt(serviceFee) : 'Not for this option';
+            var note = document.getElementById('services-note');
+            note.hidden = ok;
+            if (!ok) note.textContent = z.dataset.kind === 'pickup' ? 'Installation needs a delivery address, so it is left out for pickup.'
+                : "Our technicians don't cover " + z.dataset.name + " yet, so installation is left out. Ask us on WhatsApp.";
+        }
         var creditRow = document.getElementById('credit-row');
         if (creditRow) creditRow.hidden = !(useCredit && useCredit.checked);
         // Wallet: pays what's left, up to what's in it; with nothing left to pay, no payment choice is needed

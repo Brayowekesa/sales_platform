@@ -29,7 +29,7 @@
         {% if techs %}
         <div class="table-responsive">
             <table class="table admin-table table-hover mb-0 stack-table">
-                <thead><tr><th>Name</th><th>Phone</th><th>Can do</th><th>Areas</th><th>Today</th><th>This week</th><th>Status</th><th class="col-actions"><span class="sr-only">Edit</span></th></tr></thead>
+                <thead><tr><th>Name</th><th>Phone</th><th>Can do</th><th>Areas</th><th>Today</th><th>This week</th><th>Rating</th><th>Status</th><th class="col-actions"><span class="sr-only">Edit</span></th></tr></thead>
                 <tbody>
                 {% for t in techs %}
                 <tr>
@@ -39,6 +39,7 @@
                     <td data-label="Areas">{{ t.areas }}</td>
                     <td data-label="Today">{{ (t.today_n ~ ' job' ~ ('s' if t.today_n != 1 else '')) if t.today_n else '-' }}</td>
                     <td data-label="This week">{{ t.week_n }} job{{ 's' if t.week_n != 1 }}{% if t.week_returns %} · {{ t.week_returns }} return visit{{ 's' if t.week_returns != 1 }}{% endif %}</td>
+                    <td data-label="Rating">{% if t.rating %}<span title="{{ t.rating[1] }} rating{{ 's' if t.rating[1] != 1 }}">★ {{ t.rating[0] }}</span> <small class="text-muted">({{ t.rating[1] }})</small>{% else %}-{% endif %}</td>
                     <td data-label="Status">{% if not t.is_active %}<span class="status-badge is-off">Not active</span>{% else %}
                         <form method="POST" action="{{ url_for('admin.admin_edit_technician', technician_id=t.id) }}" class="m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="what" value="off_today">
                             <button class="btn btn-sm {{ 'btn-outline-secondary' if t.off_today else 'btn-outline-success' }}" title="{{ 'Mark working today' if t.off_today else 'Mark off today' }}">{{ 'Off today' if t.off_today else 'Working' }}</button></form>{% endif %}</td>

@@ -9,12 +9,15 @@ import pytest
 from shop import booking_payments as BP, services as SV
 from shop.db import get_db_connection
 from shop.extensions import mail
+from tests.conftest import fake_png
 
 
 @pytest.fixture
 def shop(app, db):
-    """The starter services switched on with prices, two areas covered, a technician, a bracket add-on."""
+    """The starter services switched on with prices, two areas covered, a technician, a bracket add-on.
+    Fixed-price jobs take their deposit here (the shop's default is to pay after the job; see test_fixed_jobs_pay_after)."""
     c = db()
+    c.execute("INSERT INTO settings (key, value) VALUES ('svc_fixed_upfront', 'deposit')")
     opts = json.dumps([{'label': 'Up to 43"', 'price': 2000}, {'label': '50" to 65"', 'price': 3000}, {'label': '75" and up', 'price': 4500}])
     c.execute("UPDATE services SET is_active = 1, upfront = 500, options = ?, price = 2000, addon_product_id = 3 WHERE slug = 'tv-wall-mounting'", (opts,))
     c.execute("UPDATE services SET is_active = 1, upfront = 500, price = 1500 WHERE slug = 'tv-setup'")
@@ -421,7 +424,7 @@ def test_admin_pages_render_and_roles(app, db, shop, stk, login):
     assert packer.get('/admin/bookings').status_code == 302 and b'Bookings' not in packer.get('/admin/orders').data
     manager = login('mo', 'adminpass')
     assert manager.get('/admin/bookings').status_code == 200
-    assert manager.get('/admin/services').status_code == 302 and manager.get('/admin/technicians').status_code == 302
+    assert manager.get('/admin/services').status_code == 200 and manager.get('/admin/technicians').status_code == 302
 
 
 def test_admin_edits_prices_rules_and_areas(app, db, shop, login):
@@ -500,3 +503,260 @@ def test_messages_go_out(app, db, shop, stk, login):
     with mail.record_messages() as outbox:
         _requested(app, db, shop, stk, client=jane)
     assert any('Booking S-' in m.subject for m in outbox)
+
+
+# ------------------------------------------------------------------ the default: fixed jobs pay after the job
+def _pay_after(db):
+    c = db()
+    c.execute("UPDATE settings SET value = 'none' WHERE key = 'svc_fixed_upfront'")
+    c.commit()
+
+
+def test_fixed_jobs_pay_after_by_default(app, db, shop, stk):
+    _pay_after(db)
+    c = app.test_client()
+    page = c.get('/services/tv-wall-mounting/book').data.decode()
+    assert 'Pay after the job' in page and 'Pay it all now with M-Pesa' in page and 'Deposit now' not in page
+    r = c.post('/services/tv-wall-mounting/book', data=form(shop, app, pay='deposit'))     # an old form still books with nothing due
+    b = booking(db, last_booking(db))
+    assert 'new=1' in r.location and not stk
+    assert b['status'] == 'requested' and b['upfront_due'] == 0 and b['upfront_method'] == 'none'
+
+
+def test_fixed_jobs_can_still_pay_it_all_now(app, db, shop, stk):
+    _pay_after(db)
+    c = app.test_client()
+    c.post('/services/tv-wall-mounting/book', data=form(shop, app, pay='all'))
+    b = booking(db, last_booking(db))
+    assert b['status'] == 'held' and b['pay_all'] == 1 and stk[-1][0] == 3200        # 3,000 + 200 travel
+
+
+def test_repairs_keep_the_call_out_when_fixed_jobs_pay_after(app, db, shop, stk):
+    _pay_after(db)
+    c = app.test_client()
+    c.post('/services/tv-repair/book', data=form(shop, app, item='Samsung TV', problem='No picture', option='',
+                                                 day=free_day(app, 'tv-repair')))
+    assert stk[-1][0] == 800 and booking(db, last_booking(db))['status'] == 'held'
+
+
+def test_owner_switches_the_deposit_rule(app, db, shop, login):
+    _pay_after(db)
+    admin = login('admin', 'adminpass')
+    data = {'what': 'rules', 'svc_slots': '8-12, 12-16, 16-19', 'svc_ahead_days': '14', 'svc_earliest_days': '1',
+            'svc_cutoff_hour': '18', 'svc_hold_minutes': '10', 'svc_quote_limit': '20000', 'svc_guarantee_days': '30',
+            'svc_fixed_upfront': 'deposit'}
+    admin.post('/admin/services', data=data)
+    assert SV.rules(dict(db().execute("SELECT key, value FROM settings WHERE key LIKE 'svc_%'").fetchall()))['fixed_deposit']
+
+
+def test_managers_edit_services_but_not_technicians_and_packers_see_neither(app, db, shop, login):
+    from werkzeug.security import generate_password_hash
+    c = db()
+    for name, role in (('mary', 'manager'), ('pete', 'packer')):
+        c.execute("INSERT INTO users (username, email, password_hash, is_admin, confirmed, role) VALUES (?, ?, ?, 1, 1, ?)",
+                  (name, f'{name}@example.com', generate_password_hash(name + 'pass'), role))
+    c.commit()
+    mary, pete = login('mary', 'marypass'), login('pete', 'petepass')
+    for path in ('/admin/services', '/admin/services/1', '/admin/bookings'):
+        assert mary.get(path).status_code == 200
+        assert pete.get(path).status_code in (302, 403)
+    assert mary.get('/admin/technicians').status_code in (302, 403)
+
+
+def test_home_page_shows_services_only_when_switched_on(app, db, client=None):
+    assert b'Installs and repairs' not in app.test_client().get('/').data          # starters are hidden
+    c = db()
+    c.execute("UPDATE services SET is_active = 1, price = 1500 WHERE slug = 'tv-setup'")
+    c.commit()
+    page = app.test_client().get('/').data.decode()
+    assert 'Installs and repairs' in page and 'TV setup' in page and 'From KSh 1,500' in page
+
+
+def test_shop_cancels_gives_everything_back_and_a_rebook_link(app, db, shop, stk, login, monkeypatch):
+    jane = login('jane', 'janepass')
+    _, b_id = _requested(app, db, shop, stk, client=jane)
+    day = SV.parse_day(booking(db, b_id)['day'])
+    _at(monkeypatch, datetime.combine(day - timedelta(days=1), datetime.min.time()).replace(hour=20))   # after the free time
+    admin = login('admin', 'adminpass')
+    with mail.record_messages() as outbox:
+        admin.post(f'/admin/bookings/{b_id}/action', data={'action': 'cancel', 'by': 'shop', 'reason': 'Technician sick'})
+    b = booking(db, b_id)
+    assert b['status'] == 'cancelled' and b['refunded_amount'] == 500
+    assert any('Pick a new time' in m.body and '/services/tv-wall-mounting/book' in m.body for m in outbox)
+
+
+def test_staff_cancel_for_the_customer_follows_the_rule(app, db, shop, stk, login, monkeypatch):
+    jane = login('jane', 'janepass')
+    _, b_id = _requested(app, db, shop, stk, client=jane)
+    day = SV.parse_day(booking(db, b_id)['day'])
+    _at(monkeypatch, datetime.combine(day - timedelta(days=1), datetime.min.time()).replace(hour=20))
+    login('admin', 'adminpass').post(f'/admin/bookings/{b_id}/action', data={'action': 'cancel', 'by': 'customer'})
+    assert booking(db, b_id)['refunded_amount'] == 0
+
+
+def test_dashboard_jobs_today_and_service_income_in_the_report(app, db, shop, stk, login, monkeypatch):
+    admin = login('admin', 'adminpass')
+    assert 'Jobs today' in admin.get('/admin/dashboard').data.decode()
+    jane = login('jane', 'janepass')
+    _, b_id = _requested(app, db, shop, stk, client=jane, day=free_day(app, skip=2))       # KSh 500 deposit by M-Pesa
+    jane.post(f'/bookings/{b_id}/change', data={'action': 'cancel'})                      # back to the wallet: -500
+    c = app.test_client()                                                                   # a guest's 500 stays
+    c.post('/services/tv-wall-mounting/book', data=form(shop, app, contact_phone='0722111222', mpesa_phone='0722111222'))
+    b2 = last_booking(db)
+    callback(c, b2, f'ws_B_{b2}_2', receipt='SLK9ZZ1ABC')
+    page = admin.get('/admin/reports/sales-over-time').data.decode()
+    assert 'Services money received' in page and 'KSh 500' in page
+    from shop import revenue
+    with app.app_context(), get_db_connection() as conn:
+        rows = revenue.service_received_rows(conn, '2000-01-01 00:00:00')
+    assert sorted(a for _, a in rows) == [-500, 500, 500]
+
+
+def test_no_jobs_card_when_services_are_not_used(app, login):
+    assert 'Jobs today' not in login('admin', 'adminpass').get('/admin/dashboard').data.decode()
+
+
+# ------------------------------------------------------------------ "Mount it for me" with an order
+def _tv(db, price=None):
+    c = db()
+    c.execute("UPDATE products SET name = 'Vitron 55\" Smart TV' WHERE id = 1")
+    c.execute("UPDATE services SET match_words = 'TV' WHERE slug = 'tv-wall-mounting'")
+    c.commit()
+
+
+def _delivery_details(shop):
+    return {'contact_name': 'Grace Wanjiru', 'contact_phone': '0712345678', 'delivery_zone': str(shop['zones']['Nairobi suburbs']),
+            'shipping_address': 'Kahawa West, Kamiti Road', 'landmark': 'Green gate'}
+
+
+def test_product_page_offers_mount_it_for_me(app, db, shop):
+    _tv(db)
+    page = app.test_client().get('/product/1').data.decode()
+    assert 'Mount it for me, +KSh 3,000' in page and 'name="add_service"' in page
+    assert 'Mount it for me' not in app.test_client().get('/product/3').data.decode()        # a T-shirt
+
+
+def test_mount_it_for_me_is_paid_with_the_order_and_booked_after_delivery(app, db, shop, login):
+    from shop import order_services
+    _tv(db)
+    jane = login('jane', 'janepass')
+    jane.post('/cart/add/1', data={'quantity': 1, 'service_offered': '1', 'add_service': '1'})
+    cart = jane.get('/cart').data.decode()
+    assert 'TV wall mounting (50&#34; to 65&#34;)' in cart and 'Installation' in cart
+    page = jane.get('/checkout').data.decode()
+    assert 'TV wall mounting' in page and 'data-services="3000' in page
+    jane.post('/checkout', data={**_delivery_details(shop), 'payment_method': 'Cash on Delivery'})
+    order = db().execute('SELECT id, subtotal, delivery_fee, service_fee, total_amount FROM orders ORDER BY id DESC LIMIT 1').fetchone()
+    oid, subtotal, delivery, service_fee, total = order
+    assert service_fee == 3200 and total == subtotal + delivery + 3200                       # 3,000 + 200 travel to the suburbs
+    assert db().execute('SELECT price, travel_fee, booking_id FROM order_services WHERE order_id = ?', (oid,)).fetchone() == (3000, 200, None)
+    assert 'We book it when your order arrives' in jane.get(f'/orders/{oid}').data.decode()
+    with app.app_context():
+        assert order_services.book_delivered() == 0                                          # not delivered yet
+    c = db()
+    c.execute("UPDATE orders SET status = 'Delivered' WHERE id = ?", (oid,))
+    c.commit()
+    with app.app_context():
+        assert order_services.book_delivered() == 1
+        assert order_services.book_delivered() == 0                                          # only once
+    b_id = db().execute('SELECT booking_id FROM order_services WHERE order_id = ?', (oid,)).fetchone()[0]
+    b = booking(db, b_id)
+    assert b['status'] == 'requested' and b['order_id'] == oid and b['upfront_method'] == 'order'
+    assert b['amount_paid'] == 3200 and b['payment_status'] == 'paid' and b['day'] > SV.today().isoformat()
+    assert 'See or change the booking' in jane.get(f'/orders/{oid}').data.decode()
+    admin = login('admin', 'adminpass')
+    assert 'Paid with the order' in admin.get('/admin/bookings?tab=all').data.decode()
+    assert f'Booking S-{1000 + b_id}' in admin.get(f'/admin/orders/{oid}').data.decode()
+
+
+def test_pickup_or_uncovered_area_leaves_installation_out(app, db, shop, login, checkout_details):
+    _tv(db)
+    jane = login('jane', 'janepass')
+    jane.post('/cart/add/1', data={'quantity': 1, 'service_offered': '1', 'add_service': '1'})
+    jane.post('/checkout', data={**checkout_details, 'payment_method': 'Cash on Delivery'})          # pickup
+    order = db().execute('SELECT id, service_fee FROM orders ORDER BY id DESC LIMIT 1').fetchone()
+    assert order[1] == 0 and not db().execute('SELECT 1 FROM order_services WHERE order_id = ?', (order[0],)).fetchone()
+
+
+def test_unticking_or_removing_drops_the_service(app, db, shop, login):
+    _tv(db)
+    jane = login('jane', 'janepass')
+    jane.post('/cart/add/1', data={'quantity': 1, 'service_offered': '1', 'add_service': '1'})
+    jane.post('/cart/service/1', data={'add': '0'})
+    assert 'Mount it for me? +KSh 3,000' in jane.get('/cart').data.decode()
+    jane.post('/cart/service/1', data={'add': '1'})
+    jane.post('/cart/add/1', data={'quantity': 1, 'service_offered': '1'})                  # added again, box unticked
+    assert 'Mount it for me? +KSh 3,000' in jane.get('/cart').data.decode()
+
+
+def test_guest_can_buy_installation_too(app, db, shop):
+    _tv(db)
+    c = app.test_client()
+    c.post('/cart/add/1', data={'quantity': 1, 'service_offered': '1', 'add_service': '1'})
+    c.post('/checkout', data={**_delivery_details(shop), 'contact_phone': '0722333444', 'payment_method': 'Cash on Delivery'})
+    assert db().execute('SELECT service_fee FROM orders ORDER BY id DESC LIMIT 1').fetchone()[0] == 3200
+
+
+# ------------------------------------------------------------------ after the job: ratings and the guarantee
+def _done_job(app, db, shop, stk, login, client=None):
+    customer, b_id = _requested(app, db, shop, stk, client=client)
+    admin = login('admin', 'adminpass')
+    admin.post(f'/admin/bookings/{b_id}/action', data={'action': 'assign', 'technician_id': '1'})
+    path = _job_path(admin, b_id)
+    tech = app.test_client()
+    tech.post(path, data={'action': 'arrived'})
+    tech.post(path, data={'action': 'finish', 'pin': booking(db, b_id)['job_pin'], 'paid_by': 'cash'})
+    assert booking(db, b_id)['status'] == 'done'
+    return customer, admin, b_id
+
+
+def test_customer_rates_the_job_once_and_staff_see_it_per_technician(app, db, shop, stk, login):
+    customer, admin, b_id = _done_job(app, db, shop, stk, login)
+    assert 'How did Brian do?' in customer.get(f'/bookings/{b_id}').data.decode()
+    customer.post(f'/bookings/{b_id}/rate', data={'stars': '4', 'note': 'Neat work'})
+    customer.post(f'/bookings/{b_id}/rate', data={'stars': '1'})                              # only once
+    b = booking(db, b_id)
+    assert b['rating'] == 4 and b['rating_note'] == 'Neat work'
+    assert 'Thanks for rating the job' in customer.get(f'/bookings/{b_id}').data.decode()
+    assert '★ 4.0' in admin.get('/admin/technicians').data.decode()
+    assert '★★★★☆' in admin.get(f'/admin/bookings/{b_id}').data.decode()
+
+
+def test_problem_under_the_guarantee_gets_a_free_revisit(app, db, shop, stk, login):
+    customer, admin, b_id = _done_job(app, db, shop, stk, login)
+    page = customer.get(f'/bookings/{b_id}').data.decode()
+    assert 'Report a problem' in page and 'guarantee until' in page
+    customer.post(f'/bookings/{b_id}/problem', data={'what': 'The TV is tilting forward', 'photos': (fake_png(), 'p.png')},
+                  content_type='multipart/form-data')
+    b = booking(db, b_id)
+    assert b['problem_status'] == 'open' and b['problem_note'] == 'The TV is tilting forward'
+    assert db().execute("SELECT COUNT(*) FROM booking_photos WHERE booking_id = ? AND who = 'problem'", (b_id,)).fetchone()[0] == 1
+    assert b'Problem reported' in admin.get('/admin/bookings').data                          # under Needs you
+    assert 'Problem reported.' in customer.get(f'/bookings/{b_id}').data.decode()
+    day = free_day(app, skip=1)
+    admin.post(f'/admin/bookings/{b_id}/action', data={'action': 'revisit', 'day': day, 'slot': '8-12'})
+    new_id = last_booking(db)
+    new = booking(db, new_id)
+    with app.app_context():
+        assert SV.total_price(SV.load_by_id(new_id)) == 0
+    assert new['revisit_of'] == b_id and new['status'] == 'requested'
+    assert booking(db, b_id)['problem_status'] == 'revisit'
+    assert 'Problem reported' not in admin.get('/admin/bookings').data.decode()
+
+
+def test_problem_closed_without_a_visit_and_guarantee_ends(app, db, shop, stk, login, monkeypatch):
+    customer, admin, b_id = _done_job(app, db, shop, stk, login)
+    customer.post(f'/bookings/{b_id}/problem', data={'what': 'Remote not pairing'})
+    admin.post(f'/admin/bookings/{b_id}/action', data={'action': 'close_problem', 'note': 'Explained on the phone'})
+    assert booking(db, b_id)['problem_status'] == 'closed'
+    _at(monkeypatch, datetime.now() + timedelta(days=31))                                      # 30-day guarantee
+    assert 'Report a problem' not in customer.get(f'/bookings/{b_id}').data.decode()
+    customer.post(f'/bookings/{b_id}/problem', data={'what': 'Still not pairing'})
+    assert booking(db, b_id)['problem_status'] == 'closed'
+
+
+def test_done_sms_asks_for_a_rating(app, db, shop, stk, login):
+    jane = login('jane', 'janepass')
+    with mail.record_messages() as outbox:
+        _done_job(app, db, shop, stk, login, client=jane)
+    assert any('Rate the job or report a problem' in m.body for m in outbox)

@@ -114,6 +114,8 @@ def _read_form(conn, service, zones, guest, r):
     pay = f.get('pay') or 'deposit'
     if not mpesa_enabled():
         pay = 'none'
+    elif not SV.upfront_for(service, r):
+        pay = 'all' if pay == 'all' and service['kind'] == SV.FIXED else 'none'     # nothing due now unless they want to pay it all
     elif pay not in ('deposit', 'all', 'wallet'):
         pay = 'deposit'
     if pay == 'all' and service['kind'] == SV.REPAIR:
@@ -242,11 +244,11 @@ def _book_page(service, zones, addon, saved, wallet_balance, r, pre, form):
                            mpesa_on=mpesa_enabled(), rules=r, avail=avail, chips=chips, day=day,
                            months=SV.calendar_months(avail), closed_text=SV.closed_text(r), values=values,
                            first_day=SV.day_label(SV.first_day(r)), token=session['booking_token'],
-                           upfront=SV.money(service['upfront']), title=f"Book {service['name']}")
+                           upfront=SV.upfront_for(service, r), title=f"Book {service['name']}")
 
 
 def _save_photos(conn, booking_id, who, files):
-    have = conn.execute('SELECT COUNT(*) FROM booking_photos WHERE booking_id = ?', (booking_id,)).fetchone()[0]
+    have = conn.execute('SELECT COUNT(*) FROM booking_photos WHERE booking_id = ? AND who = ?', (booking_id, who)).fetchone()[0]
     saved = 0
     for f in files or []:
         if not f or not f.filename or have + saved >= SV.MAX_PHOTOS:
@@ -331,7 +333,41 @@ def booking_page(booking_id):
         free_until=SV.free_change_label(b, r), free=SV.change_is_free(b, r), new=request.args.get('new') == '1',
         headline=SV.customer_status(b), when=SV.when_label(b), avail=avail,
         chips=SV.first_free_days(avail, 4) if avail else [], months=SV.calendar_months(avail) if avail else [],
-        order=order, rules=r, can_change=b['status'] in (SV.REQUESTED, SV.CONFIRMED), title=f"Booking {b['no']}"))
+        order=order, rules=r, can_change=b['status'] in (SV.REQUESTED, SV.CONFIRMED), title=f"Booking {b['no']}",
+        guarantee_until=SV.guarantee_until(b, r), can_report=SV.can_report_problem(b, r)))
+
+
+@bp.route('/bookings/<int:booking_id>/rate', methods=['POST'])
+@own_booking
+def rate(booking_id):
+    try:
+        with get_db_connection() as conn:
+            A.rate(conn, SV.load(conn, booking_id), request.form.get('stars'), request.form.get('note'))
+            conn.commit()
+    except BookingError as e:
+        flash(str(e), 'warning')
+    else:
+        flash('Thank you for rating the job.', 'success')
+    return redirect(url_for('services.booking_page', booking_id=booking_id))
+
+
+@bp.route('/bookings/<int:booking_id>/problem', methods=['POST'])
+@own_booking
+def report_problem(booking_id):
+    """Report a problem under the guarantee: what's wrong and up to 4 photos. Staff book a free revisit."""
+    try:
+        with get_db_connection() as conn:
+            b = SV.load(conn, booking_id)
+            A.report_problem(conn, b, request.form.get('what'))
+            _save_photos(conn, booking_id, 'problem', request.files.getlist('photos'))
+            conn.commit()
+            b = SV.load(conn, booking_id)
+    except BookingError as e:
+        flash(str(e), 'warning')
+    else:
+        A.problem_messages(b)
+        flash("Thanks, we got it. We'll call you to book a free visit.", 'success')
+    return redirect(url_for('services.booking_page', booking_id=booking_id))
 
 
 @bp.route('/bookings/<int:booking_id>/pay', methods=['GET', 'POST'])
@@ -344,7 +380,8 @@ def pay_page(booking_id):
         return redirect(url_for('services.booking_page', booking_id=booking_id))
     with get_db_connection() as conn:
         wallet_balance = BP.wallet_available(conn, b['user_id']) if not b['is_guest'] else 0
-        last = conn.execute('SELECT status FROM booking_payments WHERE booking_id = ? ORDER BY id DESC LIMIT 1', (booking_id,)).fetchone()
+        last = conn.execute('''SELECT status FROM booking_payments WHERE booking_id = ? AND checkout_request_id IS NOT NULL
+                                ORDER BY id DESC LIMIT 1''', (booking_id,)).fetchone()
         since = BP.seconds_since_last_prompt(conn, booking_id)
     amount = SV.upfront_left(b)
     if request.method == 'POST':
@@ -401,7 +438,8 @@ def _seconds_left(utc_text):
 def pay_status(booking_id):
     with get_db_connection() as conn:
         b = SV.load(conn, booking_id)
-        last = conn.execute('SELECT status FROM booking_payments WHERE booking_id = ? ORDER BY id DESC LIMIT 1', (booking_id,)).fetchone()
+        last = conn.execute('''SELECT status FROM booking_payments WHERE booking_id = ? AND checkout_request_id IS NOT NULL
+                                ORDER BY id DESC LIMIT 1''', (booking_id,)).fetchone()
     resp = jsonify({'status': b['status'], 'held': b['status'] == SV.HELD, 'failed': bool(last and last['status'] in (BP.FAILED, BP.CANCELLED)),
                     'hold_left': _seconds_left(b['hold_until'])})
     resp.headers['Cache-Control'] = 'no-store'

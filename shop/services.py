@@ -70,7 +70,8 @@ SESSION_KEY = 'service_bookings'          # bookings this browser may open (gues
 # Booking rules, kept in the settings table (Admin > Services > Booking rules)
 RULE_DEFAULTS = {
     'svc_slots': '8-12, 12-16, 16-19',     # time windows (hours, 24 h clock)
-    'svc_ahead_days': '28',                # book up to 4 weeks ahead
+    'svc_ahead_days': '14',                # book up to 2 weeks ahead
+    'svc_fixed_upfront': 'none',           # fixed-price jobs: 'none' = pay after the job, 'deposit' = the service's deposit
     'svc_earliest_days': '1',              # from tomorrow
     'svc_cutoff_hour': '18',               # free move/cancel until 6 pm the day before
     'svc_closed_weekdays': '6',            # Monday 0 ... Sunday 6
@@ -88,6 +89,17 @@ class BookingError(Exception):
 
 def money(x):
     return round(float(x or 0), 2)
+
+
+def jobs_today(conn):
+    """For the dashboard: None when services aren't in use, else today's visits, done, and what needs staff."""
+    if not conn.execute('SELECT 1 FROM services WHERE is_active = 1 UNION SELECT 1 FROM service_bookings').fetchone():
+        return None
+    day = today().isoformat()
+    marks = ','.join('?' * len(VISIT))
+    visits = conn.execute(f'SELECT COUNT(*) FROM service_bookings WHERE day = ? AND status IN ({marks})', (day, *VISIT)).fetchone()[0]
+    done = conn.execute("SELECT COUNT(*) FROM service_bookings WHERE day = ? AND status = 'done'", (day,)).fetchone()[0]
+    return {'visits': visits or 0, 'done': done or 0, 'needs': needs_you_count(conn)}
 
 
 def booking_no(booking):
@@ -215,7 +227,8 @@ def rules(settings=None):
     weekdays = {int(x) for x in re.findall(r'\d', s['svc_closed_weekdays']) if int(x) < 7}
     return {
         'slots': parse_slots(s['svc_slots']) or parse_slots(RULE_DEFAULTS['svc_slots']),
-        'ahead_days': _int(s['svc_ahead_days'], 28, 1, 120),
+        'ahead_days': _int(s['svc_ahead_days'], 14, 1, 120),
+        'fixed_deposit': s['svc_fixed_upfront'] == 'deposit',
         'earliest_days': _int(s['svc_earliest_days'], 1, 0, 14),
         'cutoff_hour': _int(s['svc_cutoff_hour'], 18, 0, 23),
         'cutoff_label': _hour(_int(s['svc_cutoff_hour'], 18, 0, 23)),
@@ -442,6 +455,15 @@ def balance(b):
     return money(max(0, total - (b['amount_paid'] or 0)))
 
 
+def upfront_for(service, r=None):
+    """What a new booking asks for up front: a repair's call-out fee; for fixed-price jobs the deposit only
+    when the shop's rule says so (by default nothing, the customer pays after the job)."""
+    r = r or rules()
+    if service['kind'] == REPAIR or r['fixed_deposit']:
+        return money(service['upfront'])
+    return 0.0
+
+
 def upfront_left(b):
     return money(max(0, (b['upfront_due'] or 0) - (b['amount_paid'] or 0)))
 
@@ -471,7 +493,7 @@ def payment_label(b):
     if b['payment_status'] == REFUNDED:
         return 'Refunded'
     if b['payment_status'] == PAID:
-        return 'Paid'
+        return 'Paid with the order' if b['upfront_method'] == 'order' else 'Paid'
     if b['payment_status'] == UPFRONT_PAID:
         return 'Call-out paid' if b['kind'] == REPAIR else 'Deposit paid'
     if b['upfront_method'] == 'none':
@@ -490,6 +512,12 @@ BOOKING_SELECT = '''SELECT b.*, s.name AS service_name, s.kind, s.slug AS servic
                     FROM service_bookings b JOIN services s ON s.id = b.service_id
                     JOIN users u ON u.id = b.user_id
                     LEFT JOIN technicians t ON t.id = b.technician_id'''
+
+
+def load_by_id(booking_id):
+    from shop.db import get_db_connection
+    with get_db_connection() as conn:
+        return load(conn, booking_id)
 
 
 def load(conn, booking_id):
@@ -552,8 +580,28 @@ def staff_status(b):
     return customer_status(b)
 
 
+def guarantee_until(b, r=None):
+    """The last Nairobi day a problem can be reported for a done job, or None (not done / no guarantee)."""
+    r = r or rules()
+    done = to_local_date(b.get('done_at')) if b.get('status') == DONE else None
+    return done + timedelta(days=r['guarantee_days']) if done and r['guarantee_days'] else None
+
+
+def can_report_problem(b, r=None):
+    until = guarantee_until(b, r)
+    return bool(until and today() <= until and b.get('problem_status') not in ('open', 'revisit'))
+
+
+def to_local_date(value):
+    from shop.helpers import to_local
+    local = to_local(value)
+    return local.date() if local else None
+
+
 def next_step(b):
     """The staff "Next step" for a booking, or None when it's on track (not waiting on staff)."""
+    if b.get('problem_status') == 'open':
+        return 'Problem reported'
     if b['status'] == REQUESTED:
         return 'Confirm and assign'
     if b.get('staff_call') and b['status'] not in CLOSED:
@@ -648,6 +696,20 @@ def booking_from_customer_token(token):
         return int(token_serializer().loads(token, salt='booking-link', max_age=CUSTOMER_LINK_DAYS * 86400)['b'])
     except (BadSignature, SignatureExpired, KeyError, TypeError, ValueError):
         return None
+
+
+def with_links(job):
+    """Run a background job so its messages can build links (cron has no request; see shop/reminders.py)."""
+    from functools import wraps
+    from flask import has_request_context
+
+    @wraps(job)
+    def run(*args, **kwargs):
+        if has_request_context():
+            return job(*args, **kwargs)
+        with current_app.test_request_context('/', base_url=current_app.config.get('PUBLIC_URL') or 'http://localhost'):
+            return job(*args, **kwargs)
+    return run
 
 
 def customer_url(booking_id):
@@ -779,6 +841,14 @@ def short_name(name):
 # ---------------------------------------------------------------- admin badge
 def needs_you_count(conn):
     rows = conn.execute(f'''SELECT b.*, s.kind FROM service_bookings b JOIN services s ON s.id = b.service_id
-                            WHERE b.status IN ({','.join('?' * len(OPEN))}) OR b.cash_to_confirm > 0 OR b.refund_due > 0''',
+                            WHERE b.status IN ({','.join('?' * len(OPEN))}) OR b.cash_to_confirm > 0 OR b.refund_due > 0
+                               OR b.problem_status = 'open' ''',
                         OPEN).fetchall()
     return sum(1 for r in rows if next_step(dict(r)))
+
+
+def technician_ratings(conn):
+    """{technician_id: (average stars, how many ratings)}."""
+    rows = conn.execute('SELECT technician_id, AVG(rating), COUNT(*) FROM service_bookings '
+                        'WHERE rating IS NOT NULL AND technician_id IS NOT NULL GROUP BY technician_id').fetchall()
+    return {r[0]: (round(float(r[1]), 1), r[2]) for r in rows}

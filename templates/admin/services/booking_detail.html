@@ -88,6 +88,39 @@
     </div>
 
     <div class="col-lg-5 svc-side">
+        {% if b.problem_status == 'open' %}
+        <div class="card border-danger" id="problem">
+            {% call card_head('Problem reported', 'fa-exclamation-triangle') %}<span class="text-muted">under the guarantee</span>{% endcall %}
+            <div class="card-body">
+                <p class="mb-2">"{{ b.problem_note }}"</p>
+                {% set problem_pics = photos|selectattr('who', 'equalto', 'problem')|list %}
+                {% if problem_pics %}<div class="svc-photos mb-2">{% for p in problem_pics %}<a href="{{ url_for('services.booking_photo', booking_id=b.id, photo_id=p.id) }}" target="_blank"><img src="{{ url_for('services.booking_photo', booking_id=b.id, photo_id=p.id) }}" alt="Problem photo {{ loop.index }}"></a>{% endfor %}</div>{% endif %}
+                <form method="POST" action="{{ post }}" class="mb-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="revisit">
+                    <div class="form-row">
+                        <div class="col-7"><label class="small" for="rv-day">Day</label><select class="form-control form-control-sm" id="rv-day" name="day">{% for k, a in avail.items() if not a.full %}<option value="{{ k }}">{{ a.label }}</option>{% endfor %}</select></div>
+                        <div class="col-5"><label class="small" for="rv-slot">Time</label><select class="form-control form-control-sm" id="rv-slot" name="slot">{% for s, label in slot_choices %}<option value="{{ s }}">{{ label }}</option>{% endfor %}</select></div>
+                    </div>
+                    <button class="btn btn-primary btn-sm mt-2">Book a free revisit</button>
+                </form>
+                <details><summary class="btn btn-outline-secondary btn-sm">Close without a visit</summary>
+                    <form method="POST" action="{{ post }}" class="mt-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="close_problem">
+                        <input class="form-control form-control-sm mb-1" name="note" maxlength="200" placeholder="How it was sorted (e.g. explained the remote)" aria-label="How it was sorted">
+                        <button class="btn btn-outline-secondary btn-sm">Close it</button></form></details>
+            </div>
+        </div>
+        {% endif %}
+        {% if revisit_of or revisit or b.rating %}
+        <div class="card">
+            {% call card_head('After the job', 'fa-star') %}{% endcall %}
+            <div class="card-body small">
+                {% if b.rating %}<p class="mb-1"><strong>{{ '★' * b.rating }}{{ '☆' * (5 - b.rating) }}</strong> from the customer{% if b.rating_note %}: "{{ b.rating_note }}"{% endif %}</p>{% endif %}
+                {% if revisit %}<p class="mb-1">Free revisit: <a href="{{ url_for('admin.admin_booking', booking_id=revisit.id) }}">S-{{ 1000 + revisit.id }}</a></p>{% endif %}
+                {% if revisit_of %}<p class="mb-1">This is a free revisit for <a href="{{ url_for('admin.admin_booking', booking_id=revisit_of) }}">S-{{ 1000 + revisit_of }}</a> (guarantee).</p>{% endif %}
+                {% if guarantee_until %}<p class="mb-0 text-muted">Guarantee until {{ guarantee_until.strftime('%a %d %b') }}.</p>{% endif %}
+            </div>
+        </div>
+        {% endif %}
         <div class="card">
             {% call card_head('When', 'fa-calendar-alt') %}{% endcall %}
             <div class="card-body">
@@ -216,15 +249,17 @@
                     <summary class="btn btn-outline-danger btn-sm">Cancel booking</summary>
                     <form method="POST" action="{{ post }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="cancel">
                         <input class="form-control form-control-sm mb-1" name="reason" maxlength="200" placeholder="Why (the customer sees this)" aria-label="Why">
+                        <div class="custom-control custom-radio"><input type="radio" class="custom-control-input" id="by-shop" name="by" value="shop" checked><label class="custom-control-label small" for="by-shop">The shop can't come: give everything back and text a link to pick a new time</label></div>
+                        <div class="custom-control custom-radio mb-1"><input type="radio" class="custom-control-input" id="by-customer" name="by" value="customer"><label class="custom-control-label small" for="by-customer">The customer asked</label></div>
                         {% if b.amount_paid - b.refunded_amount - b.refund_due > 0 %}
-                        <div class="custom-control custom-checkbox mb-2">
+                        <div class="custom-control custom-checkbox mb-2 ml-4">
                             <input type="checkbox" class="custom-control-input" id="refund" name="refund" value="1" {{ 'checked' if refund_free or b.status == 'requested' }}>
                             <label class="custom-control-label small" for="refund">Give back {{ (b.amount_paid - b.refunded_amount - b.refund_due)|money }} {{ 'to their wallet' if has_account else '(owed by M-Pesa: guest)' }}</label>
                         </div>
                         {% endif %}
                         <button class="btn btn-danger btn-sm">Cancel the booking</button></form>
                 </details>
-                <p class="small text-muted mb-0">Cancel before {{ rules.cutoff_label }} the day before: the call-out or deposit goes back to the customer's wallet. Later, or after the technician has come: the call-out is kept. Sending money back by M-Pesa is for the owner only.</p>
+                <p class="small text-muted mb-0">When the customer asks: before {{ rules.cutoff_label }} the day before, the call-out or deposit goes back to the customer's wallet. Later, or after the technician has come: the call-out is kept. Sending money back by M-Pesa is for the owner only.</p>
             </div>
         </div>
         {% endif %}

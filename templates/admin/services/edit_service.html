@@ -19,7 +19,7 @@
                         <option value="repair" {{ 'selected' if s.kind == 'repair' }}>Repair: call-out fee, then a quote</option>
                     </select></div>
                 <div class="form-group"><label for="description">What we do (shown on the services page)</label><textarea class="form-control" id="description" name="description" rows="2" maxlength="300">{{ s.description or '' }}</textarea></div>
-                <div class="form-group"><label for="match_words">Show "Get it installed" / "Request a repair" on delivered items named</label><input class="form-control" id="match_words" name="match_words" maxlength="200" value="{{ s.match_words or '' }}" placeholder="TV, television"><small class="form-text text-muted">Words separated by commas. Empty: no button on orders.</small></div>
+                <div class="form-group"><label for="match_words">Offer it on products named</label><input class="form-control" id="match_words" name="match_words" maxlength="200" value="{{ s.match_words or '' }}" placeholder="TV, television"><small class="form-text text-muted">Words separated by commas. Fixed-price services show "Mount it for me, +KSh..." on those product pages, in the cart and at checkout; all services show "Get it installed" / "Request a repair" on delivered orders. Empty: not offered.</small></div>
                 <div class="form-row">
                     <div class="form-group col-6"><label for="duration_hours">Time per job (hours)</label><input class="form-control" id="duration_hours" name="duration_hours" inputmode="decimal" value="{{ ((s.duration_minutes or 60) / 60)|round(1) }}"></div>
                     <div class="form-group col-6"><label for="jobs_per_slot">Jobs per time slot</label><input class="form-control" id="jobs_per_slot" name="jobs_per_slot" inputmode="numeric" value="{{ s.jobs_per_slot or 3 }}"></div>
@@ -41,8 +41,8 @@
                 </div>
                 {% endfor %}
                 <div class="form-group"><label for="price">One price (no sizes)</label><input class="form-control" id="price" name="price" inputmode="numeric" value="{{ (s.price or 0)|int }}"></div>
-                <div class="form-group"><label for="upfront">Deposit to hold a slot, or the repair call-out fee (KSh)</label><input class="form-control" id="upfront" name="upfront" inputmode="numeric" value="{{ (s.upfront or 0)|int }}">
-                    <small class="form-text text-muted">It counts toward the total. When online M-Pesa is off{% if not mpesa_on %} (it is now){% endif %}, no deposit is taken and bookings wait for a call from the shop.</small></div>
+                <div class="form-group"><label for="upfront">Repair call-out fee, or the deposit to hold a slot (KSh)</label><input class="form-control" id="upfront" name="upfront" inputmode="numeric" value="{{ (s.upfront or 0)|int }}">
+                    <small class="form-text text-muted">It counts toward the total. Fixed-price jobs only take a deposit when the booking rules say so (now: {{ "yes" if rules.fixed_deposit else "no, they pay after the job" }}). When online M-Pesa is off{% if not mpesa_on %} (it is now){% endif %}, no deposit is taken and bookings wait for a call from the shop.</small></div>
                 <div class="form-group mb-0"><label for="addon_product_id">Add-on product (e.g. a wall bracket)</label>
                     <select class="form-control" id="addon_product_id" name="addon_product_id"><option value="">None</option>
                         {% for p in products %}<option value="{{ p.id }}" {{ 'selected' if s.addon_product_id == p.id }}>{{ p.name }} · {{ p.price|money }}</option>{% endfor %}</select></div>
