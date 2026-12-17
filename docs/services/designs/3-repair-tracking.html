@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repair tracking and quote (design mockup)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;font-family:'Inter',system-ui,sans-serif;color:#0b2545}
+a{color:#1677c4}a:hover{color:#105f9e}
+.card{background:#fff;border:1px solid #e1e8f0;border-radius:14px;padding:16px;box-shadow:0 1px 2px rgba(11,37,69,.05),0 4px 14px rgba(11,37,69,.06)}
+.st{display:flex;gap:12px;font-size:14px;line-height:1.35}
+.dot{flex:0 0 24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.q{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px}
+.q td,.q th{padding:8px 0;border-bottom:1px solid #e1e8f0;font-weight:400;text-align:left}
+.q tfoot td,.q tfoot th{border-bottom:0;font-weight:700;font-size:16px;padding-top:10px}
+</style>
+</head>
+<body style="background:#dfe6ee;padding:24px;display:flex;justify-content:center">
+<!-- Design mockup for the planned services feature. Static HTML, not a live page. Prices are placeholders. -->
+<div style="width: 390px; min-height: 1300px; box-sizing: border-box; background: #f4f7fb">
+  <header style="background: #0b2545; height: 60px; padding: 0 16px 0 4px; display: flex; align-items: center; gap: 4px">
+    <a href="#" aria-label="Back to my bookings" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #fff"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+    <span style="color: #fff; font-weight: 600; font-size: 17px">My bookings</span>
+  </header>
+
+  <div style="padding: 20px 16px 32px; display: flex; flex-direction: column; gap: 14px">
+    <div>
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+        <h1 style="margin: 0; font-size: 22px; font-weight: 700">TV repair</h1>
+        <span style="background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 5px 10px">Quote ready</span>
+      </div>
+      <p style="margin: 4px 0 0; font-size: 13px; color: #5b6b82">Booking S-1042 · Today, Tue 15 Dec, 12 to 4 pm</p>
+    </div>
+
+    <section class="card" style="border: 2px solid #f97316">
+      <h2 style="margin: 0 0 4px; font-size: 17px; font-weight: 700">Your repair quote</h2>
+      <p style="margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: #5b6b82">Samsung 55" TV. No picture, sound works. Joseph found a failed backlight strip.</p>
+      <table class="q">
+        <tbody>
+          <tr><th scope="row" style="width: 62%">Labour</th><td style="width: 38%; text-align: right">KSh [PRICE]</td></tr>
+          <tr><th scope="row">Backlight strip (part)</th><td style="text-align: right">KSh [PRICE]</td></tr>
+          <tr><th scope="row" style="color: #15803d">Call-out fee, already paid</th><td style="text-align: right; color: #15803d">− KSh [FEE]</td></tr>
+        </tbody>
+        <tfoot>
+          <tr><th scope="row">To pay after the repair</th><td style="text-align: right">KSh [TOTAL]</td></tr>
+        </tfoot>
+      </table>
+      <p style="margin: 8px 0 14px; font-size: 13px; color: #5b6b82">3 months' warranty on the part, 30 days on the work.</p>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <button style="min-height: 50px; border: 0; border-radius: 12px; background: #f97316; color: #fff; font: 700 16px 'Inter',sans-serif">Accept and repair</button>
+        <button style="min-height: 44px; border: 1px solid #e1e8f0; border-radius: 12px; background: #fff; color: #0b2545; font: 600 14px 'Inter',sans-serif">Decline</button>
+      </div>
+      <p style="margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: #5b6b82">If you decline, Joseph leaves the TV as it is and the call-out fee covers the check.</p>
+    </section>
+
+    <section class="card" style="display: flex; align-items: center; gap: 12px">
+      <div style="width: 44px; height: 44px; border-radius: 50%; background: #e8f3fc; color: #1677c4; font-weight: 700; display: flex; align-items: center; justify-content: center">JK</div>
+      <div style="flex: 1; font-size: 14px; line-height: 1.4"><strong>Joseph K.</strong><br><span style="color: #5b6b82">Your technician, at your home now</span></div>
+      <a href="#" aria-label="Call Joseph" style="width: 44px; height: 44px; border-radius: 12px; border: 1px solid #e1e8f0; display: flex; align-items: center; justify-content: center; color: #1677c4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg></a>
+    </section>
+
+    <section class="card" style="background: #0b2545; border-color: #0b2545; color: #fff">
+      <p style="margin: 0; font-size: 13px; color: #cbd5e1">Your job PIN</p>
+      <p style="margin: 4px 0 6px; font-size: 34px; font-weight: 700; letter-spacing: 0.3em">4821</p>
+      <p style="margin: 0; font-size: 13px; line-height: 1.45; color: #cbd5e1">Give it to Joseph only when the work is done and your TV works.</p>
+    </section>
+
+    <section class="card">
+      <h2 style="margin: 0 0 14px; font-size: 16px; font-weight: 700">Progress</h2>
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div class="st"><span class="dot" style="background: #1d8fd6; color: #fff"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><div><strong>Booked</strong><br><span style="color: #5b6b82; font-size: 13px">Call-out fee paid by M-Pesa · Sat 12 Dec</span></div></div>
+        <div class="st"><span class="dot" style="background: #1d8fd6; color: #fff"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><div><strong>Confirmed</strong><br><span style="color: #5b6b82; font-size: 13px">Joseph K. assigned · Sat 12 Dec</span></div></div>
+        <div class="st"><span class="dot" style="background: #1d8fd6; color: #fff"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><div><strong>Arrived and checked</strong><br><span style="color: #5b6b82; font-size: 13px">Today, 1:40 pm</span></div></div>
+        <div class="st"><span class="dot" style="background: #fff; border: 2px solid #f97316; box-sizing: border-box"><span style="width: 8px; height: 8px; border-radius: 50%; background: #f97316"></span></span><div><strong>Quote sent</strong><br><span style="color: #5b6b82; font-size: 13px">Waiting for you</span></div></div>
+        <div class="st" style="color: #5b6b82"><span class="dot" style="border: 2px solid #e1e8f0; box-sizing: border-box"></span><div>Repaired and paid</div></div>
+      </div>
+    </section>
+
+    <div style="display: flex; justify-content: space-between; font-size: 14px; padding: 0 4px">
+      <a href="#">Change or cancel</a>
+      <a href="#" style="color: #15803d">Help on WhatsApp</a>
+    </div>
+  </div>
+</div>
+</body>
+</html>
