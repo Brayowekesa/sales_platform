@@ -211,13 +211,16 @@
                             {% for i in range(review.rating) %}<i class="fas fa-star" aria-hidden="true"></i>{% endfor %}{% for i in range(5 - review.rating) %}<i class="far fa-star is-empty" aria-hidden="true"></i>{% endfor %}
                         </div>
                         {% if review.comment %}<p class="mb-2">{{ review.comment }}</p>{% endif %}
+                        {% if review.reply %}<div class="review-reply"><strong>Reply from {{ SITE_NAME }}:</strong> {{ review.reply }}</div>{% endif %}
                         <p class="review-meta">{% if review.verified %}<span class="text-success font-weight-bold"><i class="fas fa-check-circle" aria-hidden="true"></i> Verified buyer</span> · {% endif %}{{ review.username }} · {{ review.created_at|localtime('%d %b %Y') or 'N/A' }}</p>
                     </div>
                 {% endfor %}
             {% else %}
                 <p>No reviews yet for this product.{% if can_review %} Be the first to review!{% endif %}</p>
             {% endif %}
-            {% if not can_review %}
+            {% if waiting_delivery %}
+                <p class="small review-wait"><i class="fas fa-truck mr-1" aria-hidden="true"></i> Your order with this product is on its way. You can review it once it has been delivered.</p>
+            {% elif not can_review %}
                 <p class="small text-muted"><i class="fas fa-shield-alt mr-1" aria-hidden="true"></i> Only customers who bought and received this product can review it, so every review is real.</p>
             {% endif %}
         </div>

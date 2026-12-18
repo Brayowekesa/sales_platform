@@ -241,14 +241,17 @@ def product_details(product_id):
 
             can_review = current_user.is_authenticated and bool(received_product(conn, current_user.id, product_id))
             reviews_raw = conn.execute('''
-                SELECT r.rating, r.comment, r.created_at, u.username,
+                SELECT r.rating, r.comment, r.created_at, r.reply, r.replied_at, u.username,
                        EXISTS (SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi.order_id
                                WHERE o.user_id = r.user_id AND oi.product_id = r.product_id AND o.status = 'Delivered') AS verified
                 FROM reviews r
                 JOIN users u ON r.user_id = u.id
-                WHERE r.product_id = ?
+                WHERE r.product_id = ? AND COALESCE(r.status, 'visible') != 'hidden'
                 ORDER BY r.created_at DESC
             ''', (product_id,)).fetchall()
+            # Why a signed-in customer can't review yet: they bought it, but the order isn't delivered
+            waiting_delivery = (current_user.is_authenticated and not can_review
+                                and bought_not_delivered(conn, current_user.id, product_id))
 
             for review_row in reviews_raw:
                 review_dict = dict(review_row) # Convert the row to a mutable dictionary
@@ -296,6 +299,7 @@ def product_details(product_id):
         rating_avg=round(sum(ratings) / len(ratings), 1) if ratings else None,
         my_review=my_review,
         can_review=can_review,
+        waiting_delivery=waiting_delivery,
         photos=photos,
         chart=chart,
         also_like=also,
@@ -317,6 +321,15 @@ def delivery_hint():
     deliveries = [z for z in zones if z['kind'] != 'pickup']
     cheapest = min(deliveries, key=lambda z: float(z['fee'] or 0)) if deliveries else None
     return {'cheapest': cheapest, 'pickup': any(z['kind'] == 'pickup' for z in zones)} if zones else None
+
+
+def bought_not_delivered(conn, user_id, product_id):
+    """True if this customer has an order for the product that is still on its way (so: review after delivery)."""
+    from shop import statuses as S
+    marks = ', '.join('?' for _ in S.ACTIVE)
+    return conn.execute(f'''SELECT 1 FROM order_items oi JOIN orders o ON o.id = oi.order_id
+                            WHERE o.user_id = ? AND oi.product_id = ? AND o.status IN ({marks}) LIMIT 1''',
+                        (user_id, product_id, *S.ACTIVE)).fetchone() is not None
 
 
 def received_product(conn, user_id, product_id):
@@ -350,7 +363,7 @@ def add_review(product_id):
                     INSERT INTO reviews (user_id, product_id, rating, comment)
                     VALUES (?, ?, ?, ?)
                     ON CONFLICT(user_id, product_id) DO UPDATE SET
-                    rating=excluded.rating, comment=excluded.comment, created_at=CURRENT_TIMESTAMP
+                    rating=excluded.rating, comment=excluded.comment, created_at=CURRENT_TIMESTAMP, seen_at=NULL
                 ''', (current_user.id, product_id, rating_int, comment))
                 conn.commit()
             flash('Review submitted successfully!', 'success')

@@ -796,6 +796,10 @@ body.with-navbar{padding-top:62px}
 .page-heading,.checkout-heading,.info-card h1,.error-card h1,.deal-list-head h1{font-size:var(--h1)}
 .section-h2{font-size:var(--h2);font-weight:800;margin:0 0 .9rem}
 .section-h3{font-size:var(--h3);font-weight:700}
+.review-reply{background:var(--brand-soft);border-left:3px solid var(--brand);border-radius:.4rem;padding:.5rem .75rem;margin:0 0 .6rem;font-size:.92rem}
+.review-wait{color:#92400e;background:#fef3c7;border-radius:.4rem;padding:.45rem .7rem}
+.review-admin.is-hidden{opacity:.7;border-style:dashed}
+.review-admin .review-stars{color:#f59e0b}
 .status-badge{display:inline-block;font-size:.78rem;font-weight:700;line-height:1.2;padding:.3em .7em;border-radius:999px;white-space:nowrap}
 .status-badge.is-wait{background:#fef3c7;color:#92400e}
 .status-badge.is-work{background:#ffedd5;color:#9a3412}

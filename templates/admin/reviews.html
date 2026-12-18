@@ -1,0 +1,63 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, empty %}
+
+{% block admin_title %}Reviews{% endblock %}
+
+{% block admin_content %}
+{% call page_head('Reviews', 'Sales', 'What customers say about your products. Only customers whose order was delivered can review. Reply to thank them or to fix a problem; hide a review only if it is abusive, spam or about the wrong product.') %}{% endcall %}
+
+<div class="filter-bar">
+    <nav class="status-tabs" aria-label="Filter reviews">
+        {% for key, label in tabs %}
+        <a href="{{ url_for('admin.admin_reviews', tab=key) }}" class="status-tab {{ 'active' if tab == key }}" {% if tab == key %}aria-current="page"{% endif %}>{{ label }} <span class="count">{{ tab_counts[key] }}</span></a>
+        {% endfor %}
+    </nav>
+</div>
+
+{% if reviews %}
+{% for r in reviews %}
+<div class="card mb-3 review-admin{{ ' is-hidden' if r.status == 'hidden' }}" id="review-{{ r.id }}">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-start">
+            <div class="mb-2">
+                <span class="review-stars" aria-label="{{ r.rating }} out of 5 stars">{% for i in range(r.rating) %}<i class="fas fa-star" aria-hidden="true"></i>{% endfor %}{% for i in range(5 - r.rating) %}<i class="far fa-star is-empty" aria-hidden="true"></i>{% endfor %}</span>
+                {% if r.seen_at is none %}<span class="status-badge is-wait ml-1">New</span>{% endif %}
+                {% if r.status == 'hidden' %}<span class="status-badge is-stop ml-1">Hidden from customers</span>{% endif %}
+                <div class="cell-sub">
+                    <a href="{{ url_for('store.product_details', product_id=r.product_id) }}#reviews" target="_blank">{{ r.product_name }}</a>
+                    · {{ r.username }} · {{ r.created_at|localtime }}
+                </div>
+            </div>
+            <form method="POST" action="{{ url_for('admin.admin_review_visibility', review_id=r.id) }}" class="m-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="tab" value="{{ tab }}">
+                {% if r.status == 'hidden' %}
+                <button type="submit" name="hide" value="0" class="btn btn-outline-secondary btn-sm"><i class="fas fa-eye mr-1" aria-hidden="true"></i> Show again</button>
+                {% else %}
+                <button type="submit" name="hide" value="1" class="btn btn-outline-danger btn-sm" onclick="return confirm('Hide this review from customers? It also stops counting in the star rating. You can show it again later.');"><i class="fas fa-eye-slash mr-1" aria-hidden="true"></i> Hide</button>
+                {% endif %}
+            </form>
+        </div>
+        {% if r.comment %}<p class="mb-2">{{ r.comment }}</p>{% else %}<p class="mb-2 text-muted"><em>Stars only, no comment.</em></p>{% endif %}
+
+        <details class="review-reply-box" {% if not r.reply %}{% if r.rating <= 2 %}open{% endif %}{% endif %}>
+            <summary class="small font-weight-bold">{% if r.reply %}Your reply ({{ r.replied_at|localtime }}) - edit{% else %}Reply{% endif %}</summary>
+            <form method="POST" action="{{ url_for('admin.admin_review_reply', review_id=r.id) }}" class="mt-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="tab" value="{{ tab }}">
+                <label for="reply-{{ r.id }}" class="sr-only">Reply to {{ r.username }}</label>
+                <textarea id="reply-{{ r.id }}" name="reply" class="form-control mb-2" rows="2" maxlength="{{ reply_max }}" placeholder="Thank them, or say how you will fix the problem. Customers see this under the review.">{{ r.reply or '' }}</textarea>
+                <button type="submit" class="btn btn-primary btn-sm">Save reply</button>
+                {% if r.reply %}<small class="text-muted ml-2">Empty the box and save to remove the reply.</small>{% endif %}
+            </form>
+        </details>
+        {% if r.reply %}<p class="small mt-2 mb-0 review-reply"><strong>Your reply:</strong> {{ r.reply }}</p>{% endif %}
+    </div>
+</div>
+{% endfor %}
+{% else %}
+<div class="card"><div class="card-body p-0">
+    {% call empty('fa-star', 'No reviews here', 'When a customer reviews a product they received, it shows up here and the Reviews menu shows a count.') %}{% endcall %}
+</div></div>
+{% endif %}
+{% endblock %}

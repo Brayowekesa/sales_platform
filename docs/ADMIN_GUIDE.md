@@ -274,6 +274,25 @@ When you save a product and the price goes **down**, or the stock goes from 0 to
 customers who have it in their wishlist get an email (and SMS, if switched on). Each person gets at
 most one alert per product per day.
 
+### Customer reviews
+
+Only a customer whose order with the product is **Delivered** can review it, so every review is
+from a real buyer. Until then the product page tells them their order is on its way and they can
+review after delivery. So mark orders **Delivered** when they arrive: that is what lets customers review.
+
+New reviews show as a number next to **Reviews** in the admin menu. Opening the Reviews page marks
+them as seen. There you can:
+
+- **Reply**: customers see your reply under the review. Thank happy customers; for a 1-2 star review,
+  say how you will fix the problem (the reply box opens by itself for these). Empty the box and save
+  to remove a reply.
+- **Hide**: only for abuse, spam or a review about the wrong product. A hidden review disappears from
+  the product page and no longer counts in the star rating. **Show again** brings it back. Don't hide
+  honest bad reviews: reply to them instead.
+
+If a customer edits their review, it shows as new again. Managers can use the Reviews page too;
+packers can't.
+
 ### Sizes and colours
 
 For T-shirts, shoes, jackets and anything else that comes in sizes or colours, use the **Sizes &

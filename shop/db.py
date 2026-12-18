@@ -1083,6 +1083,17 @@ def _migration_37_guarantee_ratings(conn):
     conn.execute('CREATE INDEX IF NOT EXISTS idx_bookings_revisit_of ON service_bookings(revisit_of)')
 
 
+def _migration_38_review_moderation(conn):
+    """Reviews in the admin panel: staff can hide a review (status 'hidden'), reply to it, and see which ones
+    are new (seen_at is empty until staff open the Reviews page)."""
+    t = _TYPES[conn.dialect]
+    for column, kind in (('status', "TEXT DEFAULT 'visible'"), ('reply', 'TEXT'), ('replied_at', t['TS']),
+                         ('seen_at', t['TS'])):
+        conn.execute(f'ALTER TABLE reviews ADD COLUMN {column} {kind}')
+    conn.execute("UPDATE reviews SET status = 'visible' WHERE status IS NULL")
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_reviews_seen ON reviews(seen_at)')
+
+
 ORDER_REF_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'    # no 0/O or 1/I, easy to read out on the phone
 
 
@@ -1133,6 +1144,7 @@ MIGRATIONS = [
     (35, 'services: technicians, bookings, repair quotes', _migration_35_services),
     (36, 'services bought with an order (Mount it for me)', _migration_36_order_services),
     (37, 'service ratings and guarantee problem reports', _migration_37_guarantee_ratings),
+    (38, 'reviews: hide, reply, new-review alerts', _migration_38_review_moderation),
 ]
 
 

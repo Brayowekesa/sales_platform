@@ -260,4 +260,6 @@ def admin_summary(conn):
         o = conn.execute('SELECT id, total_amount, contact_name FROM orders WHERE id = ?', (row['last'],)).fetchone()
         newest = {'id': o['id'], 'text': f"#{o['id']} · {_money(o['total_amount'])} · {o['contact_name'] or ''}".strip(' ·')}
     new_returns = conn.execute("SELECT COUNT(*) FROM return_requests WHERE status = 'requested'").fetchone()[0] or 0
-    return {'to_handle': row['n'] or 0, 'last': row['last'] or 0, 'newest': newest, 'returns': new_returns}
+    new_reviews = conn.execute('SELECT COUNT(*) FROM reviews WHERE seen_at IS NULL').fetchone()[0] or 0
+    return {'to_handle': row['n'] or 0, 'last': row['last'] or 0, 'newest': newest, 'returns': new_returns,
+            'reviews': new_reviews}

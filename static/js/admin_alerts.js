@@ -8,6 +8,7 @@
     var url = btn.getAttribute('data-summary-url');
     var badge = document.getElementById('ordersBadge');
     var returnsBadge = document.getElementById('returnsBadge');
+    var reviewsBadge = document.getElementById('reviewsBadge');
     var baseTitle = document.title;
     var known = null;          // what we saw last time: {last, to_handle}
     var audio = null;
@@ -76,6 +77,7 @@
     function show(data) {
         if (badge) { badge.textContent = data.to_handle; badge.hidden = !data.to_handle; }
         if (returnsBadge) { returnsBadge.textContent = data.returns || 0; returnsBadge.hidden = !data.returns; }
+        if (reviewsBadge) { reviewsBadge.textContent = data.reviews || 0; reviewsBadge.hidden = !data.reviews; }
         document.title = (data.to_handle ? '(' + data.to_handle + ') ' : '') + baseTitle;
         if (known && (data.last > known.last || data.to_handle > known.to_handle)) announce(data);
         known = { last: data.last, to_handle: data.to_handle };

@@ -22,7 +22,7 @@ ROLES = (OWNER, MANAGER, PACKER)
 LABELS = {OWNER: 'Owner', MANAGER: 'Manager', PACKER: 'Packer'}
 HELP = {
     OWNER: 'Everything, including settings, staff, wallets and refunds.',
-    MANAGER: 'Orders, products, promos, deals, returns, service bookings and reports. No refunds, wallets, settings or staff.',
+    MANAGER: 'Orders, products, promos, deals, returns, reviews, service bookings and reports. No refunds, wallets, settings or staff.',
     PACKER: 'Orders list, packing slips and photos, and marking orders as shipped.',
 }
 
@@ -44,6 +44,7 @@ MANAGER_PAGES = PACKER_PAGES | frozenset({
     'admin.admin_promo_codes', 'admin.admin_edit_promo_code', 'admin.admin_toggle_promo_code',
     'admin.admin_deals', 'admin.admin_end_deal', 'admin.admin_extend_deal',
     'admin.admin_returns', 'admin.admin_return',
+    'admin.admin_reviews', 'admin.admin_review_reply', 'admin.admin_review_visibility',
     'admin.admin_bookings', 'admin.admin_booking', 'admin.admin_booking_action', 'admin.admin_add_booking',
     'admin.admin_services', 'admin.admin_edit_service', 'admin.admin_new_service',
 })
