@@ -7,7 +7,7 @@ from shop.pricing import price_chart
 from datetime import datetime
 from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
-from shop import order_services, search as product_search, services
+from shop import order_services, search as product_search
 from shop.analytics import local_today
 from shop.categories import ACTIVE, DRAFT, ON_SALE
 from shop.db import DatabaseError, IntegrityError, get_db_connection
@@ -181,15 +181,13 @@ def index():
     # if search_term: 
     #     pagination_query_params['q'] = search_term
 
-    home_deals, home_services = [], []
+    home_deals = []
     if category_filter == 'All':
         with get_db_connection() as conn:
             for row in open_deals(conn, limit=3):
                 info = deal_info(conn, row)
                 info.update(product_name=row['product_name'], product_image=row['product_image'])
                 home_deals.append(info)
-            if page == 1:
-                home_services = [dict(s, from_price=services.from_price(s)) for s in services.list_services(conn)[:4]]
     recent = []
     if category_filter == 'All' and page == 1 and recent_ids():
         with get_db_connection() as conn:
@@ -197,7 +195,6 @@ def index():
     return render_template(
         'index.html',
         home_deals=home_deals,
-        home_services=home_services,
         recently_viewed=recent,
         products=products,                      # Main paginated product list
         featured_products=featured_products,    # NEW: For the horizontal scroll section

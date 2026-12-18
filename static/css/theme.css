@@ -610,11 +610,13 @@ a:focus-visible,.btn:focus-visible,button:focus-visible,summary:focus-visible{ou
 .why-icon.is-mpesa{background:var(--accent-soft);color:var(--sale)}
 @media(max-width:991px){.why-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:576px){
-  .why-list{gap:.5rem}
-  .why-item{align-items:flex-start;gap:.5rem;padding:.6rem .65rem}
-  .why-icon{width:30px;height:30px;border-radius:8px;font-size:.8rem}
-  .why-item strong{font-size:.86rem}
-  .why-item small{font-size:.76rem}
+  /* phones: one short swipeable row of chips, not four cards */
+  .why-list{display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px .25rem}
+  .why-list::-webkit-scrollbar{display:none}
+  .why-item{flex:0 0 auto;align-items:center;gap:.4rem;padding:.35rem .7rem .35rem .4rem;border-radius:999px;box-shadow:none}
+  .why-icon{width:24px;height:24px;border-radius:50%;font-size:.7rem}
+  .why-item strong{font-size:.8rem;white-space:nowrap}
+  .why-item small{display:none}
 }
 .home-page .section-title-bar{margin:1.5rem 0 .75rem!important}
 .home-page .horizontal-scroll-wrapper{padding-bottom:.5rem}
@@ -759,7 +761,7 @@ a:focus-visible,.btn:focus-visible,button:focus-visible,summary:focus-visible{ou
 .deal-card-price span{font-weight:800;font-size:1.1rem;color:var(--accent-dark)}
 .deal-card-price small{color:var(--muted)}
 .home-deals{margin:0 0 2rem}
-.home-services{margin:0 0 2rem}
+
 .home-deals-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.8rem}
 .home-deals-head h2{font-size:1.3rem;font-weight:800;margin:0}
 .home-deals-head h2 i{color:var(--accent)}

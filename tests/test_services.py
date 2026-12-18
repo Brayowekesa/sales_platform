@@ -563,13 +563,13 @@ def test_managers_edit_services_but_not_technicians_and_packers_see_neither(app,
     assert mary.get('/admin/technicians').status_code in (302, 403)
 
 
-def test_home_page_shows_services_only_when_switched_on(app, db, client=None):
-    assert b'Installs and repairs' not in app.test_client().get('/').data          # starters are hidden
+def test_home_page_leaves_services_to_products_and_orders(app, db):
+    """Services are offered with the goods they belong to (product page, order page), not on the home page."""
     c = db()
     c.execute("UPDATE services SET is_active = 1, price = 1500 WHERE slug = 'tv-setup'")
     c.commit()
     page = app.test_client().get('/').data.decode()
-    assert 'Installs and repairs' in page and 'TV setup' in page and 'From KSh 1,500' in page
+    assert 'Installs and repairs' not in page and 'TV setup' not in page
 
 
 def test_shop_cancels_gives_everything_back_and_a_rebook_link(app, db, shop, stk, login, monkeypatch):
