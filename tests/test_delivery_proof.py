@@ -129,3 +129,31 @@ def test_staff_can_confirm_with_pin_at_pickup(login, db, checkout_details):
     assert b'id="rider-link"' not in admin.get(f'/admin/orders/{oid}').data                              # no rider for pickups
     admin.post(f'/admin/orders/{oid}/confirm-delivery', data={'pin': pin})
     assert db().execute('SELECT status, delivered_with_pin FROM orders WHERE id=?', (oid,)).fetchone() == ('Delivered', 1)
+
+
+def test_customer_can_answer_photos_added_after_shipping(app, login, db, order):
+    """Staff marked the order Shipped, then added the packing photo: the customer's answer must still reach staff
+    (the page showed the buttons but the answer used to be refused, so it never appeared in the admin panel)."""
+    admin = login('admin', 'adminpass')
+    admin.post(f'/admin/orders/update_status/{order}', data={'status': 'Shipped'})
+    admin.post(f'/admin/orders/{order}/proof', data={'proof': [(fake_png(), 'item.png')]}, content_type='multipart/form-data')
+    assert db().execute('SELECT status FROM orders WHERE id=?', (order,)).fetchone()[0] == 'Shipped'
+
+    jane = login('jane', 'janepass')
+    assert b'Looks right' in jane.get(f'/orders/{order}').data
+    page = jane.post(f'/orders/{order}/proof-response', data={'answer': 'problem', 'note': 'Wrong size'},
+                     follow_redirects=True).data.decode()
+    assert 'on its way' in page and 'past the checking step' not in page
+    assert db().execute('SELECT proof_response, proof_response_note FROM orders WHERE id=?', (order,)).fetchone() == ('problem', 'Wrong size')
+    admin_page = login('admin', 'adminpass').get(f'/admin/orders/{order}').data.decode()
+    assert 'Customer reported a problem' in admin_page and 'Wrong size' in admin_page
+
+
+def test_no_packing_answer_after_delivery(app, login, db, order):
+    admin = login('admin', 'adminpass')
+    admin.post(f'/admin/orders/{order}/proof', data={'proof': [(fake_png(), 'item.png')]}, content_type='multipart/form-data')
+    c = db(); c.execute("UPDATE orders SET status='Delivered' WHERE id=?", (order,)); c.commit()
+    jane = login('jane', 'janepass')
+    assert b'Looks right' not in jane.get(f'/orders/{order}').data          # no buttons the server would refuse
+    jane.post(f'/orders/{order}/proof-response', data={'answer': 'ok'})
+    assert db().execute('SELECT proof_response FROM orders WHERE id=?', (order,)).fetchone()[0] is None

@@ -19,6 +19,7 @@ from shop.gifts import GIFT_ORDERS_PER_DAY, gift_message_problem, order_from_gif
 from shop.notifications import notify_order_event, send_sms, sms_enabled, to_international
 from shop import checkout as checkout_service, order_services, payment_records, promos, services as SV
 from shop.checkout import AlreadyOrdered
+from shop import statuses as S
 from shop.payments import WALLET_PAYMENT, CheckoutError, mpesa_enabled, payment_methods, confirm_delivery_with_pin, lipa_na_mpesa_stk_push, mpesa_callback_signature, order_progress, record_order_status, release_order_stock
 from shop.security import client_ip, log_activity, rate_limited, record_rate_event, utc_minutes_ago
 
@@ -638,7 +639,8 @@ def order_details(order_id):
         gift_link = public_url('orders.gift_tracking', token=gift_token(order_id))
     order_dict['order_date_formatted'] = localtime_filter(order_dict.get('order_date')) or 'N/A'
     return render_template('order_details_user.html', order=order_dict, order_items=order_items,
-                           history=history, proofs=proofs, just_placed=request.args.get('placed') == '1',
+                           history=history, proofs=proofs, proof_answerable=order_dict['status'] in S.PROOF_ANSWERABLE,
+                           just_placed=request.args.get('placed') == '1',
                            gift_link=gift_link, sms_on=sms_enabled(), open_deal=open_deal,
                            progress=order_progress(order_dict), can_cancel=order_dict['status'] in CANCELLABLE or (order_dict['status'] == 'Paid' and order_dict.get('payment_method') == WALLET_PAYMENT),
                            pay_again=checkout_service.can_pay_again(order_dict) and mpesa_enabled(),
@@ -681,7 +683,7 @@ def proof_response(order_id):
         if not order:
             abort(404)
         has_proof = conn.execute('SELECT 1 FROM order_proofs WHERE order_id = ?', (order_id,)).fetchone()
-        if not has_proof or order['status'] not in ('Pending', 'Pending Payment', 'Processing', 'Paid'):
+        if not has_proof or order['status'] not in S.PROOF_ANSWERABLE:
             flash('This order is past the checking step - contact us if something is wrong.', 'info')
             return redirect(url_for('orders.order_details', order_id=order_id))
         conn.execute('UPDATE orders SET proof_response = ?, proof_response_note = ?, proof_response_at = CURRENT_TIMESTAMP WHERE id = ?',
@@ -691,6 +693,8 @@ def proof_response(order_id):
     log_activity('Customer answered packing proof', user_id=g.order_owner, details=f'Order ID: {order_id}, answer: {answer}')
     if answer == 'ok':
         flash("Thanks for checking! We'll send it out.", 'success')
+    elif order['status'] == S.SHIPPED:
+        flash("Thanks for telling us - your parcel is already on its way, so we'll call you right away.", 'info')
     else:
         flash("Thanks for telling us - we'll contact you before sending anything.", 'info')
     return redirect(url_for('orders.order_details', order_id=order_id))

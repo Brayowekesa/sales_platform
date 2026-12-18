@@ -36,6 +36,9 @@ ORDER_NEXT = {
 
 STOCK_RELEASED = (CANCELLED, PAYMENT_FAILED)          # the items are back on sale
 ACTIVE = (PENDING, PENDING_PAYMENT, PROCESSING, PAID, SHIPPED)
+# The customer can answer the packing photos ("Looks right" / "Something's wrong") until the parcel arrives:
+# staff sometimes add photos after marking it Shipped, and a problem is still worth hearing before delivery.
+PROOF_ANSWERABLE = ACTIVE
 
 
 def allowed_next(status):

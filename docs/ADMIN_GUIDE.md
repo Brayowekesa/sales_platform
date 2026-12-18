@@ -130,6 +130,10 @@ The badge on your Packing proof box shows their answer:
 
 The shop does not stop you from shipping after a problem report - it is up to you to check.
 
+Best: add the photos **before** you mark the order Shipped, and wait for the answer. If you add them
+after, the customer can still answer until the order is Delivered. A problem reported while the
+parcel is with the rider means: call the rider and the customer at once.
+
 ---
 
 ## 3. Sending to a rider (delivery PIN)

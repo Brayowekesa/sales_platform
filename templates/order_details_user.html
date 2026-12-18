@@ -221,7 +221,7 @@
             <p class="proof-answer is-ok"><i class="fas fa-check-circle"></i> You confirmed this looks right. Thank you!</p>
         {% elif order.proof_response == 'problem' %}
             <p class="proof-answer is-problem"><i class="fas fa-exclamation-circle"></i> You reported: "{{ order.proof_response_note }}". We'll contact you before sending.</p>
-        {% elif order.status not in ['Delivered', 'Cancelled', 'Refunded', 'Payment Failed'] %}
+        {% elif proof_answerable %}
         <div class="proof-actions">
             <form method="POST" action="{{ url_for('orders.proof_response', order_id=order.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
