@@ -1,0 +1,61 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head %}
+
+{% block admin_title %}M-Pesa test{% endblock %}
+
+{% block admin_content %}
+{{ page_head('M-Pesa test', 'Shop settings', 'Checks your Daraja settings and sends a KSh 1 prompt to your own phone, showing exactly what Safaricom answers at each step.') }}
+
+{% macro lines(items) %}
+<ul class="launch-list">
+    {% for item in items %}{% set level, title, detail = item[0], item[1], item[2] %}{% set hint = item[3] if item|length > 3 else '' %}
+    <li class="launch-item is-{{ level }}">
+        <span class="launch-icon" aria-hidden="true"><i class="fas {{ {'ok': 'fa-check', 'warn': 'fa-exclamation', 'fail': 'fa-times'}[level] }}"></i></span>
+        <span class="sr-only">{{ {'ok': 'OK:', 'warn': 'Waiting:', 'fail': 'Problem:'}[level] }}</span>
+        <div>
+            <strong>{{ title }}</strong>
+            {% if detail %}<p>{{ detail }}</p>{% endif %}
+            {% if hint %}<p><em>What to do:</em> {{ hint }}</p>{% endif %}
+        </div>
+    </li>
+    {% endfor %}
+</ul>
+{% endmacro %}
+
+{% if steps %}
+<div class="card">
+    {{ card_head('Test result', 'fa-mobile-alt') }}
+    {{ lines(steps) }}
+</div>
+{% endif %}
+
+<div class="card">
+    {{ card_head('Send a test prompt', 'fa-paper-plane') }}
+    <div class="card-body">
+        <form method="post" class="form-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="phone" class="mr-2">Your Safaricom number</label>
+            <input type="tel" id="phone" name="phone" class="form-control mr-2 mb-2" value="{{ phone }}" placeholder="07XXXXXXXX" required autocomplete="tel">
+            <button type="submit" class="btn btn-cart mb-2"><i class="fas fa-paper-plane mr-1" aria-hidden="true"></i> Send KSh 1 test</button>
+        </form>
+        <p class="text-muted small mb-0">In sandbox mode no money moves. In production mode KSh 1 really is paid to your own till.</p>
+    </div>
+</div>
+
+<div class="card">
+    {{ card_head('Last report from Safaricom (callback)', 'fa-check-circle') }}
+    <div class="card-body">
+        {% if last_callback %}
+        <p class="mb-0"><i class="fas fa-check text-success" aria-hidden="true"></i> Received {{ last_callback.timestamp|localtime }}: {{ last_callback.details }}</p>
+        <p class="text-muted small mb-0">This proves Safaricom can reach your shop's callback address.</p>
+        {% else %}
+        <p class="mb-0">None yet. After you answer (or cancel) a test prompt, refresh this page - a report here means Safaricom can reach your shop.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card">
+    {{ card_head('Settings', 'fa-cog') }}
+    {{ lines(settings) }}
+</div>
+{% endblock %}
