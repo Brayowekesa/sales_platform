@@ -106,3 +106,38 @@ def test_whatsapp_float_steps_aside_on_phones_where_the_page_has_its_own_button(
     assert 'class="wa-float"' in home                                    # home: the float everywhere
     product = app.test_client().get('/product/4').get_data(as_text=True)   # sold out: the float covered the note
     assert 'class="wa-float wa-float-wide-only"' in product
+
+
+# ---------------------------------------------------------------- staff side
+def place_order(login, db, details, product=3):
+    jane = login('jane', 'janepass')
+    jane.post(f'/cart/add/{product}', data={'quantity': 1})
+    jane.post('/checkout', data={**details, 'payment_method': 'Cash on Delivery'})
+    return db().execute('SELECT MAX(id) FROM orders').fetchone()[0]
+
+
+def delivery_details(db):
+    return {'contact_name': 'Jane', 'contact_phone': '0712345678', 'delivery_zone': zone(db, 'Nairobi CBD'),
+            'shipping_address': 'Moi Avenue, Nairobi'}
+
+
+def test_order_page_has_one_big_next_step_and_folds_the_rest(login, db):
+    oid = place_order(login, db, delivery_details(db))
+    admin = login('admin', 'adminpass')
+    page = admin.get(f'/admin/orders/{oid}').get_data(as_text=True)
+    main = page.split('id="main-step-form"')[1].split('</form>')[0]
+    assert 'name="status" value="Shipped"' in main and 'Send with rider' in main
+    other = page.split('<summary>Other changes</summary>')[1].split('</details>')[0]
+    assert '<option value="Cancelled">' in other and '<option value="Shipped">' not in other
+    assert '<details class="other-changes mt-3" >' in page                       # folded while a big button shows
+    admin.post(f'/admin/orders/update_status/{oid}', data={'status': 'Shipped'})
+    assert db().execute('SELECT status FROM orders WHERE id=?', (oid,)).fetchone()[0] == 'Shipped'
+    page = admin.get(f'/admin/orders/{oid}').get_data(as_text=True)
+    assert 'id="main-step-form"' not in page                                     # now the PIN box is the next step
+    assert 'Confirm delivered' in page and 'Other changes' in page
+
+
+def test_pickup_order_says_ready_for_pickup(login, db, checkout_details):
+    oid = place_order(login, db, checkout_details)
+    page = login('admin', 'adminpass').get(f'/admin/orders/{oid}').get_data(as_text=True)
+    assert 'Ready for pickup' in page.split('id="main-step-form"')[1].split('</form>')[0]

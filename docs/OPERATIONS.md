@@ -566,7 +566,7 @@ Do these once on a new server, as your sudo user:
 ### SMS are not sending
 
 1. Both `AT_USERNAME` and `AT_API_KEY` must be set. On the admin order page the text under
-   **Update Status** says "notified by email **and SMS**" only when SMS is on.
+   The order page's **Next step** box says "by email **and SMS**" only when SMS is on.
 2. With `AT_USERNAME=sandbox`, messages only go to the Africa's Talking **simulator**, never to real
    phones. Use your live app username and live API key.
 3. A live account needs airtime (credit) on Africa's Talking.

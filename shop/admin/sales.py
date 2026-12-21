@@ -191,12 +191,17 @@ def admin_order_details(order_id):
 
     rider_link = public_url('orders.rider_delivery', token=rider_token(order_id)) \
         if order.get('status') == 'Shipped' and order.get('delivery_method') != 'pickup' else None
+    next_statuses = [st for st in S.allowed_next(order.get('status')) if roles.can_move_order(current_user, order.get('status'), st)]
+    # One big button for the everyday next step; the rarer changes (cancel, refund...) fold under "Other changes"
+    main_step = S.main_step(order.get('status'), order.get('delivery_method') == 'pickup', bool(order.get('delivery_pin')))
+    if main_step and main_step[0] not in next_statuses:
+        main_step = None
     return render_template('admin/order_details.html', order=order, order_items=order_items, history=history,
+                           main_step=main_step, other_statuses=[st for st in next_statuses if not main_step or st != main_step[0]],
                            bought_services=bought_services,
                            open_deal=deals_open[0] if deals_open else None,
                            proofs=proofs, rider_link=rider_link, max_proof_files=MAX_PROOF_FILES,
-                           sms_enabled=sms_enabled(), next_statuses=[st for st in S.allowed_next(order.get('status'))
-                                          if roles.can_move_order(current_user, order.get('status'), st)],
+                           sms_enabled=sms_enabled(), next_statuses=next_statuses,
                            can_refund=roles.can_refund(current_user),
                            status_is_final=not S.allowed_next(order.get('status')),
                            payment_label=S.PAYMENT_LABELS.get(order.get('payment_status') or S.UNPAID, order.get('payment_status')),

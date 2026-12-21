@@ -504,3 +504,8 @@ body.admin-rail #admin-sidebar .nav-group-label{padding:.4rem 0;border-top:1px s
 .svc-dayview li{display:grid;grid-template-columns:110px 1fr;gap:.75rem;padding:.6rem 0;border-bottom:1px solid var(--line,#e1e8f0)}
 .svc-dayview li:last-child{border-bottom:0}
 @media print{#admin-sidebar,.admin-topbar,.svc-side,.svc-no-print,.admin-main-footer{display:none!important}}
+
+/* Order page: "Other changes" folds the rarer status moves under the big next-step button */
+.other-changes>summary{cursor:pointer;font-weight:600;color:var(--brand,#1677c4);padding:.35rem 0}
+.other-changes[open]>summary{margin-bottom:.5rem}
+.main-step-btn{font-weight:700}

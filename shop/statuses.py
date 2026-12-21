@@ -38,6 +38,18 @@ STOCK_RELEASED = (CANCELLED, PAYMENT_FAILED)          # the items are back on sa
 ACTIVE = (PENDING, PENDING_PAYMENT, PROCESSING, PAID, SHIPPED)
 
 
+def main_step(status, pickup=False, has_pin=False):
+    """The usual next status for an order and the words for its big button on the admin order page,
+    or None when there is no everyday next step (waiting for payment, a PIN to type, a final status).
+    Every other allowed change stays under "Other changes"."""
+    if status in (PROCESSING, PAID):
+        return (SHIPPED, 'Ready for pickup' if pickup else 'Send with rider',
+                'The customer is told it is ready to collect.' if pickup else 'The customer is told it is on the way.')
+    if status == SHIPPED and not has_pin:
+        return (DELIVERED, 'Collected' if pickup else 'Mark delivered', 'The customer gets a thank-you message.')
+    return None
+
+
 def allowed_next(status):
     return ORDER_NEXT.get(status, ())
 
