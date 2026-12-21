@@ -82,7 +82,8 @@
         {% include 'includes/_footer.html' %}
         {% if SHOP.whatsapp_link %}
         {% set wa_message %}{% block wa_text %}Hi {{ SITE_NAME }}, I have a question.{% endblock %}{% endset %}
-        <a class="wa-float" href="{{ SHOP.whatsapp_link }}?text={{ wa_message|trim|urlencode }}" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp">
+        {# Pages with their own WhatsApp button set wa_float_phone_off: on phones the float covered their content #}
+        <a class="wa-float{{ ' wa-float-wide-only' if wa_float_phone_off }}" href="{{ SHOP.whatsapp_link }}?text={{ wa_message|trim|urlencode }}" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp">
             <i class="fab fa-whatsapp"></i><span>Chat</span>
         </a>
         {% endif %}

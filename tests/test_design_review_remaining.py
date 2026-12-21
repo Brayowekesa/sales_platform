@@ -91,3 +91,18 @@ def test_phone_menu_links_straight_to_orders_wallet_and_invites(login):
     menu = page.split('id="navbarNav"')[1].split('id="userDropdown"')[0]
     for text in ('My orders', 'My wallet', 'Invite friends'):
         assert text in menu
+
+
+def set_settings(db, **values):
+    c = db()
+    for k, v in values.items():
+        c.execute('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', (k, v))
+    c.commit()
+
+
+def test_whatsapp_float_steps_aside_on_phones_where_the_page_has_its_own_button(app, db):
+    set_settings(db, whatsapp='0712345678')
+    home = app.test_client().get('/').get_data(as_text=True)
+    assert 'class="wa-float"' in home                                    # home: the float everywhere
+    product = app.test_client().get('/product/4').get_data(as_text=True)   # sold out: the float covered the note
+    assert 'class="wa-float wa-float-wide-only"' in product

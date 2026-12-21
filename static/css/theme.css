@@ -497,6 +497,7 @@ body:has(.wa-float) .site-footer-pro .footer-bottom{padding-bottom:calc(1rem + 6
 .btn-whatsapp{background:#25d366;border-color:#25d366;color:#fff;font-weight:700}
 .btn-whatsapp:hover{background:#1ebe5a;color:#fff}
 @media print{.wa-float{display:none}}
+@media(max-width:991.98px){.wa-float.wa-float-wide-only{display:none}}
 .location-row{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-top:.6rem}
 
 /* ===== Tuma kwa Mama (gift orders) ===== */
