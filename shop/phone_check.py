@@ -16,6 +16,7 @@ from shop.security import clear_rate_events, rate_limited, record_rate_event
 SESSION_KEY = 'phone_check'
 CODE_SECONDS = 10 * 60
 MAX_WRONG = 5                 # wrong codes per account per 15 minutes
+MAX_TEXTS_PER_NUMBER = 6      # code texts to one number per day, from any account (nobody can fill a stranger's phone)
 MAX_TEXTS_PER_DAY = 4         # code texts per account per day
 
 
@@ -46,7 +47,10 @@ def send_code(conn, user_id, phone):
         raise PhoneCheckError('That number is already confirmed on another account.')
     if rate_limited('phone_code_sms', str(user_id), MAX_TEXTS_PER_DAY, 24 * 60):
         raise PhoneCheckError('We have sent several codes today. Please try again tomorrow.')
+    if rate_limited('phone_code_number', number, MAX_TEXTS_PER_NUMBER, 24 * 60):
+        raise PhoneCheckError('We have sent several codes to that number today. Please try again tomorrow.')
     record_rate_event('phone_code_sms', str(user_id))
+    record_rate_event('phone_code_number', number)
     code = f'{secrets.randbelow(1_000_000):06d}'
     expires = int(time.time()) + CODE_SECONDS
     session[SESSION_KEY] = {'uid': user_id, 'phone': number, 'exp': expires, 'mac': _mac(user_id, number, code, expires)}

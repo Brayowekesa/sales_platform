@@ -1,6 +1,6 @@
 """The logged-in user."""
-from flask import current_app, request
-from flask_login import UserMixin, login_user, user_logged_in
+from flask import current_app, request, session
+from flask_login import UserMixin, login_user, logout_user, user_logged_in
 from werkzeug.security import check_password_hash
 from shop.db import get_db_connection
 from shop.extensions import login_manager
@@ -65,7 +65,7 @@ def load_user_from_session(token):
 @user_logged_in.connect
 def _bring_guest_orders(app, user):
     """Guest orders the person asked to keep ("Create an account" / "Log in" on the order page) join the account."""
-    from flask import flash, session
+    from flask import flash
     from shop import guest_orders
     ids = session.pop(guest_orders.CLAIM_KEY, None)
     if not ids:
@@ -104,6 +104,14 @@ def _bring_guest_cart(app, user):
 def end_other_sessions(conn, user_id):
     """Log the user out everywhere (call inside the transaction that changes their password/2FA)."""
     conn.execute('UPDATE users SET session_version = COALESCE(session_version, 0) + 1 WHERE id = ?', (user_id,))
+
+
+def forget_this_person():
+    """Log out on this device and forget everything this visitor did here: guest orders and bookings opened by their
+    link, a typed promo code, recently viewed products... The next person on a shared phone or cyber cafe computer
+    starts clean. (Cleared before logout_user(), which leaves a note in the session to drop the "remember me" cookie.)"""
+    session.clear()
+    logout_user()
 
 
 def stay_logged_in(user_id):
