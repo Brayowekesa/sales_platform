@@ -142,6 +142,19 @@
 .svc-collect strong{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums}
 .svc-collect.is-paid{background:#ecfdf3}
 .svc-contact{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem}
+.svc-shop{margin-top:1.25rem;text-align:center;color:var(--muted)}
+.svc-shop .rider-contact{margin:.5rem 0 0}
+.svc-shop .btn:only-child{grid-column:1/-1}
+.svc-early{background:var(--accent-soft);border-radius:10px;padding:.6rem .8rem;font-weight:600}
+.svc-trouble summary{min-height:32px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:600;list-style:none}
+.svc-trouble summary::-webkit-details-marker{display:none}
+.svc-trouble[open] summary i{transform:rotate(180deg)}
+.svc-trouble legend{font-size:.95rem;font-weight:600}
+#result,#finish{scroll-margin-top:78px}
+.svc-page:has(.svc-shop) .svc-collect strong{white-space:nowrap}
+.svc-contact .btn{padding-left:.3rem;padding-right:.3rem;white-space:nowrap;font-size:.92rem}
+/* the page has its own "WhatsApp the shop" button, and the floating one would cover the job's buttons */
+body:has(.svc-shop) .wa-float{display:none}
 .svc-done-step{display:flex;align-items:center;gap:.5rem;background:#ecfdf3;color:#14532d;border-radius:10px;padding:.6rem .8rem;font-weight:600;margin-bottom:.5rem}
 .svc-pin-boxes{display:flex;gap:.5rem}
 .svc-pin-boxes input{text-align:center;font-size:1.4rem;font-weight:700;height:56px}

@@ -11,11 +11,14 @@ from shop import booking_actions as A, booking_payments as BP, roles, services a
 from shop.admin import bp
 from shop.db import DatabaseError, IntegrityError, get_db_connection
 from shop.forms import KENYAN_PHONE_RE
+from shop.notifications import sms_enabled
 from shop.payments import mpesa_enabled
 from shop.security import admin_required, log_activity
 from shop.services import BookingError
 
 TABS = [('needs', 'Needs you'), ('today', 'Today'), ('upcoming', 'Upcoming'), ('done', 'Done'), ('all', 'All')]
+
+SEND_LINK = " SMS isn't set up, so send the technician the job link with the WhatsApp button."
 
 
 def _staff_name():
@@ -130,7 +133,7 @@ def admin_booking(booking_id):
                            avail=avail, order=order, has_account=has_account, rules=r, when=SV.when_label(b),
                            status_label=SV.staff_status(b), next_step=SV.next_step(b), total=SV.total_price(b), left=SV.balance(b),
                            refund_free=A.refund_is_free(b, r), can_refund=roles.can_refund(current_user), job_link=job_link,
-                           tech_wa=tech_wa, mpesa_on=mpesa_enabled(), money_label=SV.payment_label(b),
+                           tech_wa=tech_wa, trouble=b['staff_call'] if A.trouble_note(b) else None, sms_on=sms_enabled(), mpesa_on=mpesa_enabled(), money_label=SV.payment_label(b),
                            wa=SV.whatsapp_number(b['contact_phone']), can_finish=A.can_finish(b), today=SV.today().isoformat(),
                            day_text=SV.day_label(b['day'], long=True), slot_text=SV.slot_label(b['slot']),
                            revisit=revisit, revisit_of=revisit_of, guarantee_until=SV.guarantee_until(b, r),
@@ -155,16 +158,17 @@ def admin_booking_action(booking_id):
             if action == 'assign':
                 old_phone = A.assign(conn, b, request.form.get('technician_id', type=int), staff)
                 after = lambda nb: A.assign_messages(nb, old_phone, first_time)        # noqa: E731
-                done = 'Confirmed and the job link sent.' if first_time else 'Technician changed. The old job link no longer works.'
+                done = ('Confirmed and the job link sent.' if first_time else 'Technician changed. The old job link no longer works.') if sms_enabled() else \
+                       (('Confirmed.' if first_time else 'Technician changed. The old job link no longer works.') + SEND_LINK)
             elif action == 'resend_link':
                 if not b['technician_id']:
                     raise BookingError('Assign a technician first.')
                 after = lambda nb: SV.tell_technician(nb, f"Job {nb['no']}: {nb['service_name']}, {SV.when_label(nb, False)}. {SV.job_url(nb)}")  # noqa: E731
-                done = 'Job link sent again.'
+                done = 'Job link sent again.' if sms_enabled() else SEND_LINK.strip()
             elif action == 'move':
                 kind = A.move(conn, b, (request.form.get('day') or '')[:10], (request.form.get('slot') or '')[:5], staff, staff=True)
                 after = lambda nb: A.moved_messages(nb, kind)                          # noqa: E731
-                done = 'Moved. The customer and technician get an SMS.'
+                done = 'Moved. The customer and technician get an SMS.' if sms_enabled() else 'Moved. SMS is not set up: tell the customer and the technician.'
             elif action == 'record_cash':
                 A.record_cash(conn, b, request.form.get('amount', type=float), staff)
                 done = 'Cash recorded.'
@@ -228,6 +232,9 @@ def admin_booking_action(booking_id):
                 after = lambda nb: SV.tell_customer(nb, f"Free visit for {nb['no']} booked: {SV.when_label(SV.load_by_id(new_id), False)}. "  # noqa: E731
                                                         f"We'll confirm your technician. {SV.customer_url(new_id)}")
                 done = 'Free revisit booked. Confirm and assign it like any booking.'
+            elif action == 'trouble_sorted':
+                A.trouble_sorted(conn, b, staff)
+                done = 'Marked as sorted.'
             elif action == 'close_problem':
                 A.close_problem(conn, b, request.form.get('note'), staff)
                 done = 'Problem closed.'

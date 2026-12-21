@@ -150,7 +150,7 @@
                     <label class="svc-label" for="mpesa_phone">M-Pesa number for the prompt</label>
                     <input class="form-control" id="mpesa_phone" name="mpesa_phone" inputmode="tel" maxlength="16" value="{{ values.mpesa_phone or values.contact_phone or '' }}" placeholder="0712 345 678">
                 </div>
-                <p class="svc-note">We confirm the time and your technician by SMS.</p>
+                <p class="svc-note">We confirm the time and your technician before the day.</p>
             {% else %}
                 <div class="svc-choice" style="cursor:default"><input type="radio" checked disabled aria-hidden="true">
                     <span><strong>Pay after the job</strong><small>Cash or M-Pesa to the technician when the job is done</small></span></div>
