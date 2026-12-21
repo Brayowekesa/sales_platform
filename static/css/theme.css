@@ -177,7 +177,7 @@ select.form-control{padding-right:2rem;text-overflow:ellipsis}
 .wish-btn.is-wished{color:var(--danger);background:#fff1f2;border-color:#fecdd3}
 .wish-btn:focus-visible{outline:none;box-shadow:var(--focus)}
 .product-card-body{padding:.8rem .95rem .3rem;display:flex;flex-direction:column;gap:.2rem;flex:1}
-.product-card-category{font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--sky)}
+.product-card-category{font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--brand)}   /* --sky was too pale for small text */
 .product-card-title{font-size:.93rem;font-weight:600;line-height:1.35;margin:0;min-height:2.7em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .product-card-title a{color:var(--ink);text-decoration:none}
 .product-card-title a:hover{color:var(--brand)}
@@ -245,8 +245,9 @@ select.form-control{padding-right:2rem;text-overflow:ellipsis}
 .promo-nav:hover{background:#fff;transform:scale(1.08)}
 .promo-nav:focus-visible{outline:none;box-shadow:var(--focus)}
 .promo-prev{left:-14px}.promo-next{right:-14px}
-.promo-dots{display:flex;justify-content:center;gap:6px;margin-top:.85rem}
-.promo-dot{width:8px;height:8px;border-radius:999px;border:0;padding:0;background:#c5d3e2;cursor:pointer;transition:width .25s ease,background .25s ease}
+/* Dots look 8px but each is a 26px tap target (the padding is transparent) */
+.promo-dots{display:flex;justify-content:center;gap:0;margin-top:.55rem}
+.promo-dot{box-sizing:content-box;width:8px;height:8px;border-radius:999px;border:0;padding:9px;background:#c5d3e2;background-clip:content-box;cursor:pointer;transition:width .25s ease,background .25s ease}
 .promo-dot.is-active{width:22px;background:var(--navy)}
 .promo-dot:focus-visible{outline:none;box-shadow:var(--focus)}
 .promo-strip.is-static .promo-nav,.promo-strip.is-static .promo-dots{display:none}
@@ -488,14 +489,15 @@ a.contact-card:hover{border-color:var(--sky);box-shadow:var(--shadow);text-decor
 /* A small round button (it used to be a wide "Chat" pill that sat on top of prices, the order tracker
    and product-card hearts). The page ends with room for it, so the last line is never under it. */
 .wa-float{position:fixed;right:14px;bottom:14px;z-index:1040;display:flex;align-items:center;justify-content:center;width:48px;height:48px;
-  background:#25d366;color:#fff;border-radius:50%;box-shadow:0 4px 14px rgba(0,0,0,.2);transition:transform .15s}
+  background:#128c4a;color:#fff;border-radius:50%;box-shadow:0 4px 14px rgba(0,0,0,.2);transition:transform .15s}
 .wa-float i{font-size:1.5rem}
 .wa-float span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .wa-float:hover{color:#fff;text-decoration:none;transform:translateY(-2px)}
 body:has(.wa-float) .site-footer-pro .footer-bottom{padding-bottom:calc(1rem + 62px)}
 @media(max-width:576px){.wa-float{right:10px;bottom:10px;width:46px;height:46px}}
-.btn-whatsapp{background:#25d366;border-color:#25d366;color:#fff;font-weight:700}
-.btn-whatsapp:hover{background:#1ebe5a;color:#fff}
+/* A deeper WhatsApp green: white text on the bright #25d366 was hard to read (contrast 2:1, now 5.4:1) */
+.btn-whatsapp{background:#0f7a40;border-color:#0f7a40;color:#fff;font-weight:700}
+.btn-whatsapp:hover,.btn-whatsapp:focus{background:#0c6635;border-color:#0c6635;color:#fff}
 @media print{.wa-float{display:none}}
 @media(max-width:991.98px){.wa-float.wa-float-wide-only{display:none}}
 .location-row{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-top:.6rem}
@@ -717,6 +719,8 @@ a:focus-visible,.btn:focus-visible,button:focus-visible,summary:focus-visible{ou
 .shop-nav .navbar-toggler{min-width:44px;min-height:44px;border-color:rgba(255,255,255,.25)}
 .shop-nav .search-pill button{width:40px;height:40px}
 @media(max-width:991px){.shop-nav .navbar-nav .nav-link{padding:.7rem .8rem!important}}
+/* Footer links: taller tap targets on laptops too (they were about 18px tall) */
+.footer-links a,.footer-contact a{display:inline-block;padding:.3rem 0}
 @media(max-width:576px){
   .footer-links li{margin:0}
   .footer-links a,.footer-contact a{display:inline-block;padding:.6rem 0}
@@ -880,7 +884,7 @@ body.with-navbar{padding-top:62px}
 .search-page .product-grid-5-per-line{margin-top:.25rem}
 
 /* ----- Product page ----- */
-.product-category-link{display:inline-block;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--sky);margin-bottom:.25rem}
+.product-category-link{display:inline-block;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--brand);margin-bottom:.25rem}
 .product-title{font-size:1.75rem;line-height:1.25}
 .rating-summary{display:inline-flex;align-items:center;gap:.4rem;font-size:.9rem;color:var(--ink);font-weight:600;margin-bottom:.4rem}
 .rating-stars{color:#f59e0b;font-size:.85rem}

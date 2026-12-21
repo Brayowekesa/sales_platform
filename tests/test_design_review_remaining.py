@@ -230,3 +230,12 @@ def test_status_pill_in_a_heading_is_centred(app):
     import os
     css = open(os.path.join(app.root_path, '..', 'static', 'css', 'admin.css')).read()
     assert '.dash-head-actions .status-badge{display:inline-flex;align-items:center' in css
+
+
+def test_readable_colours_and_bigger_tap_targets(app):
+    import os
+    css = open(os.path.join(app.root_path, '..', 'static', 'css', 'theme.css')).read()
+    assert '.btn-whatsapp{background:#0f7a40' in css and 'background:#25d366' not in css   # white text readable
+    assert '.product-card-category{' in css and 'color:var(--sky)}' not in css.split('.product-card-category{')[1][:200]
+    assert '.promo-dot{box-sizing:content-box;width:8px;height:8px;border-radius:999px;border:0;padding:9px' in css
+    assert '.footer-links a,.footer-contact a{display:inline-block;padding:.3rem 0}' in css
