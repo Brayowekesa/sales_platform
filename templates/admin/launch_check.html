@@ -4,7 +4,7 @@
 {% block admin_title %}Launch check{% endblock %}
 
 {% block admin_content %}
-{{ page_head('Launch check', 'Shop settings', 'Is the shop set up safely for real customers? Fix every red line before you open. The same list is printed on the server by: flask --app app preflight') }}
+{{ page_head('Launch check', 'Shop settings', 'Is the shop set up safely for real customers? Fix every red line before you open. Lines marked "Your developer fixes this" are server settings: copy the details and send them to your developer.') }}
 
 <div class="launch-summary {{ 'is-bad' if fails else ('is-warn' if warns else 'is-ok') }}" role="status">
     {% if fails %}<i class="fas fa-times-circle" aria-hidden="true"></i> {{ fails }} thing{{ 's' if fails != 1 }} to fix before going live{% if warns %}, {{ warns }} to look at{% endif %}.
@@ -21,10 +21,21 @@
             <span class="sr-only">{{ {'ok': 'Ready:', 'warn': 'Worth checking:', 'fail': 'Must fix:'}[c.level] }}</span>
             <div>
                 <strong>{{ c.title }}</strong>
-                {% if c.fix and c.level != 'ok' %}<p>{{ c.fix }}</p>{% endif %}
+                {% if c.level != 'ok' %}
+                {% if c.fix %}<p>{{ c.fix }}</p>{% endif %}
+                {% if c.link %}<a href="{{ url_for(c.link[1]) }}" class="btn btn-outline-primary btn-sm">{{ c.link[0] }}</a>{% endif %}
+                {% if c.dev %}
+                <span class="tag tag-muted ml-0">Your developer fixes this</span>
+                <details class="dev-details"><summary>Details for your developer</summary>
+                    <p class="dev-text" id="dev-{{ loop.index }}">{{ c.title }}: {{ c.dev }}</p>
+                    <button type="button" class="btn btn-outline-secondary btn-sm js-copy-text" data-copy="#dev-{{ loop.index }}">Copy to send</button>
+                </details>
+                {% endif %}
+                {% endif %}
             </div>
         </li>
         {% endfor %}
     </ul>
 </div>
+<p class="small text-muted mt-3">The same list is printed on the server by: <code>flask --app app preflight</code></p>
 {% endblock %}

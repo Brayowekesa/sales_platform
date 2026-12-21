@@ -115,8 +115,10 @@ def preflight_command():
              'fail': click.style(' FIX  ', fg='red', bold=True)}
     for x in checks:
         click.echo(f"{marks[x['level']]} {x['title']}")
-        if x['fix'] and x['level'] != 'ok':
-            click.echo(f"       -> {x['fix']}")
+        if x['level'] != 'ok':
+            for line in (x['fix'], x.get('dev')):
+                if line:
+                    click.echo(f"       -> {line}")
     fails, warns = summary(checks)
     click.echo(f'\n{fails} to fix, {warns} warning(s).')
     if fails:

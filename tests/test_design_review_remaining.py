@@ -159,3 +159,43 @@ def test_items_summary_words():
     assert items_summary([]) == ''
     assert items_summary([{'quantity': 1, 'name': 'Kettle', 'variant_label': None}]) == 'Kettle'
     assert items_summary([{'quantity': 1, 'name': 'T-shirt', 'variant_label': 'M'}]) == 'T-shirt (M)'
+
+
+def test_launch_check_speaks_plainly_and_says_who_fixes_what(login):
+    page = login('admin', 'adminpass').get('/admin/launch-check').get_data(as_text=True)
+    item = page.split("The shop&#39;s login security key is missing or weak", 1)[1].split('</li>')[0]
+    assert 'Your developer fixes this' in item and 'Details for your developer' in item
+    assert 'FLASK_SECRET_KEY' in item.split('<details')[1]                      # the technical part is folded away
+    assert 'Copy to send' in item
+    item = page.split('Shop contact details missing')[1].split('</li>')[0]
+    assert 'Open Shop settings' in item and 'Your developer fixes this' not in item
+
+
+def test_cli_still_prints_the_technical_details(app):
+    out = app.test_cli_runner().invoke(args=['preflight']).output
+    assert 'FLASK_SECRET_KEY' in out and 'login security key' in out
+
+
+def test_backup_warning_only_for_the_owner_in_plain_words(app, login, db):
+    from werkzeug.security import generate_password_hash
+    from shop import backups
+    with app.app_context():
+        backups.record(False, 'Backup failed while saving the database.')
+    page = login('admin', 'adminpass').get('/admin/dashboard').get_data(as_text=True)
+    banner = page.split('class="setup-alert backup-alert')[1].split('</details>')[0]
+    assert 'Backup problem</strong>' not in banner and 'the last backup failed' in banner
+    assert 'Your developer fixes this' in banner and 'backup.log' in banner.split('<details')[1]
+    c = db()
+    c.execute("INSERT INTO users (username, email, password_hash, is_admin, confirmed, role) "
+              "VALUES ('mary', 'm@example.com', ?, 1, 1, 'manager')", (generate_password_hash('marypass12345'),))
+    c.commit()
+    page = login('mary', 'marypass12345').get('/admin/dashboard').get_data(as_text=True)
+    assert 'backup-alert' not in page
+
+
+def test_settings_page_keeps_server_words_for_the_developer(app, login):
+    app.config['MPESA_ENABLED'] = False
+    page = login('admin', 'adminpass').get('/admin/settings').get_data(as_text=True)
+    before = page.split('Details for your developer')[0]
+    assert 'MPESA_CONSUMER_KEY' not in before and '.env' not in before
+    assert 'MPESA_CONSUMER_KEY' in page

@@ -105,6 +105,16 @@
     <script src="{{ url_for('static', filename='vendor/bootstrap-4.6.2/js/bootstrap.bundle.min.js') }}"></script>
     <script src="{{ url_for('static', filename='js/main.js') }}"></script> 
     {% if current_user.is_authenticated and current_user.is_admin %}<script src="{{ url_for('static', filename='js/admin_alerts.js') }}"></script>{% endif %}
+    <script>
+    // "Copy to send": copies a block of text (e.g. details for the developer) to paste into WhatsApp or email
+    document.querySelectorAll('.js-copy-text').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var text = (document.querySelector(btn.dataset.copy) || {}).textContent || '';
+            var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy to send'; }, 1500); };
+            if (navigator.clipboard) navigator.clipboard.writeText(text.trim()).then(done, function () {});
+        });
+    });
+    </script>
     {% block admin_scripts_extra %}{% endblock %}
 <script>
 // Installed app: the window already starts with the shop name, so don't repeat it at the end

@@ -527,3 +527,8 @@ body.admin-rail #admin-sidebar .nav-group-label{padding:.4rem 0;border-top:1px s
   #dataTableOrders tr.row-link td[data-label="Payment"]{grid-column:3;text-align:right!important}
   #dataTableOrders tr.row-link td.col-actions{display:none}
 }
+
+/* Launch check and backup banner: the technical part folded away for the developer */
+.dev-details{margin-top:.35rem;font-size:.85rem}
+.dev-details>summary{cursor:pointer;color:var(--muted)}
+.dev-text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.78rem;background:var(--soft,#f4f6f9);padding:.5rem .6rem;border-radius:8px;margin:.4rem 0;word-break:break-word}
