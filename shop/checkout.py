@@ -168,7 +168,7 @@ def place_order(conn, user_id, q, d, payment_method, token=None, guest=False):
         record_order_status(conn, order_id, S.PAID, f'Paid from your wallet (KSh {q.wallet_used:,.0f})')
     else:
         conn.execute('UPDATE orders SET status = ? WHERE id = ?', (S.PROCESSING, order_id))
-        record_order_status(conn, order_id, S.PROCESSING, 'Order received - pay when it arrives')
+        record_order_status(conn, order_id, S.PROCESSING, f'Order received - {pay_when(conn, order_id)}')
 
     conn.execute('UPDATE users SET phone = ? WHERE id = ?', (d['contact_phone'], user_id))
     if not guest:
@@ -203,6 +203,11 @@ def start_mpesa(order_id, phone, push=lipa_na_mpesa_stk_push):
 
 def has_deal_items(conn, order_id):
     return bool(conn.execute('SELECT 1 FROM order_items WHERE order_id = ? AND deal_id IS NOT NULL', (order_id,)).fetchone())
+
+
+def pay_when(conn, order_id):
+    pickup = conn.execute('SELECT delivery_method FROM orders WHERE id = ?', (order_id,)).fetchone()['delivery_method'] == 'pickup'
+    return 'pay when you collect it' if pickup else 'pay when it arrives'
 
 
 def can_pay_again(order):
@@ -240,4 +245,4 @@ def reopen_for_payment(conn, order_id, payment_method):
     else:
         raise CheckoutError('This order is no longer waiting for payment.')
     if payment_method == COD:
-        record_order_status(conn, order_id, S.PROCESSING, 'Switched to cash on delivery - pay when it arrives')
+        record_order_status(conn, order_id, S.PROCESSING, f'Switched to cash - {pay_when(conn, order_id)}')

@@ -6,7 +6,7 @@
   <tr><td style="background:#0b2545;padding:18px 24px;color:#ffffff;font-size:20px;font-weight:bold;">{{ SITE_NAME }}</td></tr>
   <tr><td style="padding:24px;">
     <h1 style="margin:0 0 8px;font-size:22px;color:#0b2545;">{{ headline }}</h1>
-    <p style="margin:0 0 4px;font-size:15px;line-height:1.5;">Hi {{ order.contact_name or order.username }},</p>
+    <p style="margin:0 0 4px;font-size:15px;line-height:1.5;">Hi {{ buyer }},</p>
     <p style="margin:0 0 16px;font-size:15px;line-height:1.5;">{{ message }}</p>
     {% if note %}<p style="margin:0 0 16px;padding:12px 14px;background:#e8f3fc;border-radius:8px;font-size:14px;"><strong>Note from us:</strong> {{ note }}</p>{% endif %}
     <p style="margin:0 0 6px;font-size:13px;color:#5b6b82;">Order {{ order_no(order) }}</p>
@@ -22,7 +22,7 @@
     </table>
     <p style="margin:16px 0 0;font-size:14px;line-height:1.5;"><strong>Payment:</strong> {{ order.payment_method }}<br>
       {% if order.delivery_method == 'pickup' %}<strong>Pickup:</strong> {{ order.delivery_zone }}{% else %}<strong>Deliver to:</strong> {{ order.shipping_address }}{% endif %}<br>
-      <strong>Phone:</strong> {{ order.contact_phone }}</p>
+      {% if order.is_gift %}<strong>For:</strong> {{ order.contact_name }}, {{ order.contact_phone }}{% else %}<strong>Phone:</strong> {{ order.contact_phone }}{% endif %}</p>
     <p style="margin:24px 0 0;"><a href="{{ order_url }}" style="display:inline-block;background:#f97316;color:#0b2545;font-weight:bold;text-decoration:none;padding:12px 22px;border-radius:8px;">View your order</a></p>
   </td></tr>
   <tr><td style="padding:16px 24px;background:#f8fafc;font-size:12px;color:#5b6b82;line-height:1.5;">

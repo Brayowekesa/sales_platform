@@ -92,6 +92,8 @@
         <div><span>Payment method</span><strong>{{ order.payment_method or '-' }}</strong></div>
         {% if order.mpesa_receipt %}<div><span>M-Pesa code</span><strong>{{ order.mpesa_receipt }}</strong></div>{% endif %}
         <div><span>Payment</span><strong>{% if order.is_paid %}Paid{% elif order.status == 'Refunded' %}Refunded{% elif order.status in ['Cancelled', 'Payment Failed'] %}{{ status_word(order.status) }}{% elif cod %}Due {{ 'at pickup' if pickup else 'on delivery' }}{% else %}Not paid yet{% endif %}</strong></div>
+        {% if order.refunded_amount %}<div><span>Sent back to you</span><strong>{{ order.refunded_amount|money }}</strong></div>{% endif %}
+        {% if order.refund_due and order.status in ['Cancelled', 'Refunded'] %}<div><span>We still owe you</span><strong>{{ order.refund_due|money }}</strong></div>{% endif %}
         {% if order.deal_refund_due %}<div><span>Refund due to you</span><strong>{{ order.deal_refund_due|money }}</strong></div>{% endif %}
     </section>
 

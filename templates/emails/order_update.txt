@@ -1,6 +1,6 @@
 {{ headline }}
 
-Hi {{ order.contact_name or order.username }},
+Hi {{ buyer }},
 
 {{ message }}
 {% if note %}
@@ -16,7 +16,7 @@ Total: {{ order.total_amount|money }}
 
 Payment: {{ order.payment_method }}
 {% if order.delivery_method == 'pickup' %}Pickup: {{ order.delivery_zone }}{% else %}Deliver to: {{ order.shipping_address }}{% endif %}
-Phone: {{ order.contact_phone }}
+{% if order.is_gift %}For: {{ order.contact_name }}, {{ order.contact_phone }}{% else %}Phone: {{ order.contact_phone }}{% endif %}
 
 View your order: {{ order_url }}
 
