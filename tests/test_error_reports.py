@@ -20,7 +20,8 @@ def test_crash_is_reported_without_customer_data(app):
 
     app.config['WTF_CSRF_ENABLED'] = False
     # before_send sees the finished report; returning None keeps it from being sent
-    error_reports.start(app, before_send=lambda event, hint: events.append(event))
+    error_reports.start(app, before_send=lambda event, hint: events.append(event),
+                        auto_session_tracking=False, send_client_reports=False)      # and nothing else goes out
     try:
         r = app.test_client().post('/crash?token=QUERYVALUE', data={'phone': '0712000111', 'name': 'Akinyi'},
                                    headers={'Cookie': 'cart=COOKIEVALUE', 'X-Note': 'HEADERVALUE'},
