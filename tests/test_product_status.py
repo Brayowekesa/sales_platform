@@ -35,7 +35,7 @@ def test_draft_is_hidden_from_customers_but_staff_can_preview(app, db, login):
     assert 'Wireless Headphones' not in shopper.get('/').get_data(as_text=True)
     assert 'Wireless Headphones' not in shopper.get('/search?query=headphones').get_data(as_text=True)
     assert '/product/1<' not in shopper.get('/sitemap.xml').get_data(as_text=True)
-    assert shopper.get('/product/1').status_code == 302                  # "Product not found"
+    assert shopper.get('/product/1').status_code == 404                  # the "page not found" page
     page = login('admin', 'adminpass').get('/product/1')
     assert page.status_code == 200 and 'Draft: only staff can see this page' in page.get_data(as_text=True)
     assert 'noindex' in page.headers.get('X-Robots-Tag', '')

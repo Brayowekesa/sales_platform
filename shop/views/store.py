@@ -5,7 +5,7 @@ from shop.reminders import maybe_send_in_background
 from shop.deals import deal_info, open_deal_for_product, open_deals, utc_now_str
 from shop.pricing import price_chart
 from datetime import datetime
-from flask import Blueprint, current_app, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from shop import order_services, search as product_search
 from shop.analytics import local_today
@@ -224,8 +224,7 @@ def product_details(product_id):
             product_raw = conn.execute('SELECT * FROM products WHERE id = ?', (product_id,)).fetchone()
             staff = current_user.is_authenticated and current_user.is_admin
             if not product_raw or (product_raw['status'] == DRAFT and not staff):
-                flash('Product not found.', 'danger')
-                return redirect(url_for('store.index'))
+                abort(404)            # the proper "page not found" page, not the home page with a red bar
             if product_raw['status'] != ACTIVE:
                 g.noindex = True          # archived or a draft preview: keep it off Google
             
