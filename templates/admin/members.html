@@ -8,6 +8,20 @@
     <a href="{{ url_for('admin.admin_add_member') }}" class="btn btn-cart"><i class="fas fa-user-plus mr-1" aria-hidden="true"></i> Add member</a>
 {% endcall %}
 
+<div class="filter-bar">
+    <nav class="status-tabs" aria-label="Filter members">
+        <a href="{{ url_for('admin.admin_members', q=search or None) }}" class="status-tab {{ '' if staff_only else 'active' }}" {% if not staff_only %}aria-current="page"{% endif %}>Everyone</a>
+        <a href="{{ url_for('admin.admin_members', show='staff', q=search or None) }}" class="status-tab {{ 'active' if staff_only }}" {% if staff_only %}aria-current="page"{% endif %}>Staff</a>
+    </nav>
+    <form method="GET" action="{{ url_for('admin.admin_members') }}" class="search-inline" role="search">
+        {% if staff_only %}<input type="hidden" name="show" value="staff">{% endif %}
+        <label for="member-q" class="sr-only">Search members</label>
+        <input type="search" id="member-q" name="q" value="{{ search }}" class="form-control form-control-sm" placeholder="Name, email or phone">
+        <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-search" aria-hidden="true"></i><span class="sr-only">Search</span></button>
+        {% if search %}<a href="{{ url_for('admin.admin_members', show='staff' if staff_only else None) }}" class="btn btn-sm btn-link">Clear</a>{% endif %}
+    </form>
+</div>
+
 <div class="card">
     <div class="card-body p-0">
         {% if members %}

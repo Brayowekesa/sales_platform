@@ -25,10 +25,10 @@
                 <tbody>
                     {% for product in products %}
                     <tr>
-                        <td class="col-name"><a href="{{ url_for('admin.admin_edit_product', product_id=product.id) }}{{ '#variants' if product.variant_label }}" class="cell-title">{{ product.name }}</a>{% if product.variant_label %} <span class="variant-tag">{{ product.variant_label }}</span>{% endif %}<span class="cell-sub">{{ product.category }}</span></td>
+                        <td class="col-name"><a href="{{ url_for('admin.admin_edit_product', product_id=product.id, back=request.full_path) }}{{ '#variants' if product.variant_label }}" class="cell-title">{{ product.name }}</a>{% if product.variant_label %} <span class="variant-tag">{{ product.variant_label }}</span>{% endif %}<span class="cell-sub">{{ product.category }}</span></td>
                         <td class="col-num" data-label="Left">{% if product.stock <= 0 %}<span class="stock-badge is-out">Sold out</span>{% else %}<span class="stock-badge is-low">{{ product.stock }}</span>{% endif %}</td>
                         <td class="col-money" data-label="Price">{{ product.price|money }}</td>
-                        <td class="col-actions"><span class="row-actions"><a href="{{ url_for('admin.admin_edit_product', product_id=product.id) }}" class="btn btn-outline-primary" aria-label="Restock {{ product.name }}"><i class="fas fa-plus mr-1" aria-hidden="true"></i>Restock</a></span></td>
+                        <td class="col-actions"><span class="row-actions"><a href="{{ url_for('admin.admin_edit_product', product_id=product.id, back=request.full_path) }}" class="btn btn-outline-primary" aria-label="Restock {{ product.name }}"><i class="fas fa-plus mr-1" aria-hidden="true"></i>Restock</a></span></td>
                     </tr>
                     {% endfor %}
                 </tbody>

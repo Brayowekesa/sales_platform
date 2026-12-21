@@ -13,6 +13,11 @@ from shop.security import admin_required, log_activity
 from shop.admin import bp
 
 
+def _phone_ok(text):
+    """A number customers can really call: only digits, spaces, dashes, dots, brackets and a leading +, 9 to 15 digits."""
+    return bool(re.fullmatch(r'\+?[\d\s().-]+', text)) and 9 <= len(re.sub(r'\D', '', text)) <= 15
+
+
 @bp.route('/settings', methods=['GET', 'POST'])
 @login_required
 @admin_required
@@ -25,6 +30,8 @@ def admin_settings():
             value = (request.form.get(key) or '').strip()[:300]
             if key in ('map_url', 'facebook', 'instagram', 'tiktok') and value and not re.match(r'^https://', value):
                 errors.append(f'{label} must start with https://')
+            if key in ('phone', 'whatsapp') and value and not _phone_ok(value):
+                errors.append(f'{label}: enter a full phone number, e.g. 0712 345 678.')
             if key == 'returns_days' and value and not value.isdigit():
                 errors.append('Return window must be a number of days.')
             if key == 'email' and value and not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', value):
@@ -105,6 +112,20 @@ def admin_alerts_summary():
     return resp
 
 
+def _zone_ok(form, zone_id=0):
+    """An empty fee must not quietly mean free delivery, and two options with one name confuse customers."""
+    ok = True
+    if form.kind.data == 'delivery' and form.fee.data is None:
+        form.fee.errors = [*form.fee.errors, 'Enter the delivery fee (0 if delivery here is free).']
+        ok = False
+    with get_db_connection() as conn:
+        if conn.execute('SELECT 1 FROM delivery_zones WHERE lower(name) = lower(?) AND id != ?',
+                        (form.name.data.strip(), zone_id)).fetchone():
+            form.name.errors = [*form.name.errors, 'You already have an option with this name. Edit that one instead.']
+            ok = False
+    return ok
+
+
 def _zone_values(form):
     return (form.name.data.strip(), form.kind.data, form.fee.data or 0, form.free_over.data or None,
             (form.eta.data or '').strip() or None, (form.details.data or '').strip() or None,
@@ -116,13 +137,16 @@ def _zone_values(form):
 @admin_required
 def admin_delivery():
     form = DeliveryZoneForm()
-    if form.validate_on_submit():
+    if form.validate_on_submit() and _zone_ok(form):
         with get_db_connection() as conn:
-            conn.execute('INSERT INTO delivery_zones (name, kind, fee, free_over, eta, details, sort_order, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                         _zone_values(form))
+            conn.execute('INSERT INTO delivery_zones (name, kind, fee, free_over, eta, details, sort_order, is_active, services_cover) '
+                         'VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)', _zone_values(form))
+            has_services = conn.execute('SELECT 1 FROM services WHERE is_active = 1 LIMIT 1').fetchone()
             conn.commit()
         log_activity("Admin added delivery option", user_id=current_user.id, details=form.name.data)
         flash('Delivery option added.', 'success')
+        if has_services and form.kind.data == 'delivery':     # goods can go by courier; a technician has to travel there
+            flash('Technicians do not go there yet. To take service bookings in this area, tick it in Services, Areas covered.', 'info')
         return redirect(url_for('admin.admin_delivery'))
     with get_db_connection() as conn:
         zones = conn.execute('SELECT * FROM delivery_zones ORDER BY sort_order, id').fetchall()
@@ -139,7 +163,7 @@ def admin_edit_delivery(zone_id):
         flash('Delivery option not found.', 'danger')
         return redirect(url_for('admin.admin_delivery'))
     form = DeliveryZoneForm(data={**dict(zone), 'is_active': bool(zone['is_active'])}) if request.method == 'GET' else DeliveryZoneForm()
-    if form.validate_on_submit():
+    if form.validate_on_submit() and _zone_ok(form, zone_id):
         with get_db_connection() as conn:
             conn.execute('UPDATE delivery_zones SET name=?, kind=?, fee=?, free_over=?, eta=?, details=?, sort_order=?, is_active=? WHERE id=?',
                          _zone_values(form) + (zone_id,))

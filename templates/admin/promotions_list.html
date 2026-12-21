@@ -44,7 +44,7 @@
                             {% if promo.discount_text %}<span class="cell-sub">{{ promo.discount_text }}</span>{% endif %}
                         </td>
                         <td data-label="Links to">{% if promo.target_url %}<a href="{{ promo.target_url|safe_link }}" target="_blank" rel="noopener">{{ target_label(promo.target_url) }}</a>{% else %}{{ target_label(None) }}{% endif %}</td>
-                        <td>{% if promo.is_active %}<span class="status-badge is-done">On home page</span>{% else %}<span class="status-badge is-none">Hidden</span>{% endif %}</td>
+                        <td><span class="status-badge {{ promo.shown_css }}">{{ promo.shown }}</span></td>
                         <td class="col-num" data-label="Position">{{ promo.display_order }}</td>
                         <td class="col-actions">
                             <span class="row-actions">
