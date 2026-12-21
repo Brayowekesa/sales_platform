@@ -344,7 +344,12 @@ def admin_services():
                         conn.execute('UPDATE delivery_zones SET services_cover = ?, travel_fee = ? WHERE id = ?', (cover, fee, z['id']))
                     done = 'Areas saved.'
                 elif what == 'toggle':
-                    conn.execute('UPDATE services SET is_active = 1 - is_active WHERE id = ?', (request.form.get('service_id', type=int),))
+                    service = SV.get_service(conn, request.form.get('service_id', type=int) or 0, active_only=False)
+                    if not service:
+                        abort(404)
+                    if not service['is_active'] and SV.needs_price(service):
+                        raise BookingError(f"Set a price for {service['name']} first, then show it on the site.")
+                    conn.execute('UPDATE services SET is_active = 1 - is_active WHERE id = ?', (service['id'],))
                     done = 'Saved.'
                 else:
                     abort(400)
@@ -423,6 +428,8 @@ def admin_edit_service(service_id=None):
             price = _money_field(f.get('price'))
             if kind == SV.FIXED and options:
                 price = min(o['price'] for o in options)
+            if kind == SV.FIXED and price <= 0 and f.get('is_active') == '1':
+                raise BookingError('Set a price before showing this service on the site (every size needs one).')
             upfront = _money_field(f.get('upfront'))
             hours = f.get('duration_hours', type=float) or 1
             per_slot = f.get('jobs_per_slot', type=int) or 1

@@ -32,7 +32,7 @@
 
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <div>
-            <h2 class="mb-0">Order {{ order_no(order) }}</h2>
+            <{{ 'h2' if just_placed else 'h1' }} class="order-title mb-0">Order {{ order_no(order) }}</{{ 'h2' if just_placed else 'h1' }}>
             <small class="text-muted">Placed {{ order.order_date_formatted }}</small>
         </div>
         <div class="order-actions">
@@ -250,7 +250,7 @@
                 <ul class="order-items">
                     {% for item in order_items %}
                     <li>
-                        <a href="{{ url_for('store.product_details', product_id=item.product_id) }}" class="thumb"><img src="{{ product_img(item.image, 'thumb') }}" alt=""></a>
+                        <a href="{{ url_for('store.product_details', product_id=item.product_id) }}" class="thumb" tabindex="-1" aria-hidden="true"><img src="{{ product_img(item.image, 'thumb') }}" alt=""></a>
                         <div class="info">
                             <a href="{{ url_for('store.product_details', product_id=item.product_id) }}">{{ item.name }}</a>
                             {% if item.variant_label %}<span class="variant-tag">{{ item.variant_label }}</span>{% endif %}

@@ -299,16 +299,24 @@ def from_price(service):
     return min(o['price'] for o in opts) if opts else money(service['price'])
 
 
+def needs_price(service):
+    """A fixed-price service with no price yet. Customers never see it: they could book the job for KSh 0."""
+    return service['kind'] == FIXED and from_price(service) <= 0
+
+
 def list_services(conn, active_only=True):
     sql = 'SELECT * FROM services' + (' WHERE is_active = 1' if active_only else '') + ' ORDER BY sort_order, id'
-    return [dict(r) for r in conn.execute(sql).fetchall()]
+    items = [dict(r) for r in conn.execute(sql).fetchall()]
+    return [s for s in items if not needs_price(s)] if active_only else items
 
 
 def get_service(conn, slug_or_id, active_only=True):
     col = 'id' if isinstance(slug_or_id, int) else 'slug'
     row = conn.execute(f'SELECT * FROM services WHERE {col} = ?' + (' AND is_active = 1' if active_only else ''),
                        (slug_or_id,)).fetchone()
-    return dict(row) if row else None
+    if not row or (active_only and needs_price(row)):
+        return None
+    return dict(row)
 
 
 def addon_product(conn, service):

@@ -18,7 +18,7 @@
                 <strong>Enter the 6-digit code</strong> the app now shows for {{ SITE_NAME }}:
                 <form method="POST" action="{{ url_for('account.setup') }}" class="mt-2" style="max-width: 320px;" autocomplete="off">
                     {{ form.hidden_tag() }}
-                    <div class="form-group">{{ form.code(class="form-control form-control-lg code-input", inputmode="numeric", autocomplete="one-time-code", placeholder="······") }}</div>
+                    <div class="form-group">{{ form.code(class="form-control form-control-lg code-input", inputmode="numeric", autocomplete="one-time-code", placeholder="······", **{"aria-label": "6-digit code"}) }}</div>
                     <button type="submit" class="btn btn-primary btn-block">Turn on</button>
                 </form>
             </li>
