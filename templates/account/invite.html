@@ -4,7 +4,7 @@
 <div class="container page-shell" style="max-width: 760px;">
     <div class="page-head"><h1 class="page-heading">Invite friends</h1></div>
     {% if not amount %}
-    <div class="info-card"><p class="mb-0 text-muted">Invites are paused right now. You can still use any credit you have at checkout.</p></div>
+    <div class="info-card mb-3"><p class="mb-0 text-muted">Invites are paused right now. You can still use any credit you have at checkout.</p></div>
     {% else %}
     <div class="info-card invite-hero">
         <div class="invite-gift" aria-hidden="true"><i class="fas fa-gift"></i></div>
@@ -30,6 +30,7 @@
         <div><strong>{{ summary.balance|money }}</strong><span>credit to spend</span></div>
     </div>
 
+    {% if amount %}
     <div class="info-card">
         <h2 class="h6 mb-2">How it works</h2>
         <ol class="small text-muted mb-0 pl-3">
@@ -39,6 +40,7 @@
             <li>Credit is used automatically at checkout on orders of {{ min_order|money }} or more, for up to half of the items' cost.</li>
         </ol>
     </div>
+    {% endif %}
 
     {% if summary.history %}
     <div class="info-card">

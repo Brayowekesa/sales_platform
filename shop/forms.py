@@ -9,10 +9,19 @@ from shop.roles import HELP as ROLE_HELP, LABELS as ROLE_LABELS, ROLES
 from shop.helpers import PRODUCT_CATEGORY_CHOICES
 
 
+def _strip(value):
+    """Phone keyboards add a space after a suggested word; it is never part of a username or email."""
+    return value.strip() if value else value
+
+
+def _digits_only(value):
+    return ''.join(value.split()) if value else value       # a code copied as '123 456'
+
+
 class RegistrationForm(FlaskForm):
-    username = StringField('Username', validators=[DataRequired(), Length(min=4, max=25),
+    username = StringField('Username', filters=[_strip], validators=[DataRequired(), Length(min=4, max=25),
         Regexp(r'^[A-Za-z0-9._-]+$', message='Use only letters, numbers, dots, dashes and underscores.')])
-    email = StringField('Email', validators=[DataRequired(), Email()])
+    email = StringField('Email', filters=[_strip], validators=[DataRequired(), Email()])
     password = PasswordField('Password', validators=[DataRequired(), Length(min=8, message="Use at least 8 characters.")])
     confirm_password = PasswordField('Confirm password', validators=[DataRequired(), EqualTo('password', message='The two passwords are different.')])
     submit = SubmitField('Register')
@@ -20,24 +29,24 @@ class RegistrationForm(FlaskForm):
 
 class LoginForm(FlaskForm):
     # Use email or username to login
-    login_identifier = StringField('Username or email', validators=[DataRequired()])
+    login_identifier = StringField('Username or email', filters=[_strip], validators=[DataRequired()])
     password = PasswordField('Password', validators=[DataRequired()])
     remember = BooleanField('Remember Me')
     submit = SubmitField('Login')
 
 
 class LoginCodeRequestForm(FlaskForm):
-    login_identifier = StringField('Username or email', validators=[DataRequired(), Length(max=120)])
+    login_identifier = StringField('Username or email', filters=[_strip], validators=[DataRequired(), Length(max=120)])
     submit = SubmitField('Email me a code')
 
 
 class LoginCodeForm(FlaskForm):
-    code = StringField('Code', validators=[DataRequired(), Length(min=6, max=6)])
+    code = StringField('Code', filters=[_digits_only], validators=[DataRequired(), Length(min=6, max=6)])
     submit = SubmitField('Log in')
 
 
 class RequestResetForm(FlaskForm):
-    email = StringField('Email', validators=[DataRequired(), Email()])
+    email = StringField('Email', filters=[_strip], validators=[DataRequired(), Email()])
     submit = SubmitField('Request Password Reset')
 
 
@@ -47,9 +56,16 @@ class ResetPasswordForm(FlaskForm):
     submit = SubmitField('Reset Password')
 
 
+class ChangePasswordForm(FlaskForm):
+    current_password = PasswordField('Current password', validators=[DataRequired(message='Enter the password you use now.')])
+    password = PasswordField('New password', validators=[DataRequired(message='Choose a new password.'), Length(min=8, message="Use at least 8 characters.")])
+    confirm_password = PasswordField('New password again', validators=[DataRequired(message='Type the new password again.'), EqualTo('password', message='The two passwords are different.')])
+    submit = SubmitField('Change password')
+
+
 class VerifyEmailForm(FlaskForm):
-    email = StringField('Email', validators=[DataRequired(), Email()])
-    verification_code = StringField('Verification Code', validators=[DataRequired(), Length(min=6, max=6)])
+    email = StringField('Email', filters=[_strip], validators=[DataRequired(), Email()])
+    verification_code = StringField('Verification Code', filters=[_digits_only], validators=[DataRequired(), Length(min=6, max=6)])
     submit = SubmitField('Verify Account')
 
 

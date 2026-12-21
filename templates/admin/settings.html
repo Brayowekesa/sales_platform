@@ -119,6 +119,7 @@
         {% call card_head('Invite a friend', 'fa-gift') %}<span class="text-muted">{{ invite_stats.joined }} joined · {{ invite_stats.rewarded }} rewarded · {{ invite_stats.given|money }} given · {{ invite_stats.used|money }} spent</span>{% endcall %}
         <div class="card-body">
             <p class="text-muted small mb-3">Every customer has an invite link under <em>Invite friends</em>. A friend who joins with it gets credit for their first order; the person who invited them gets the same once that order is <strong>delivered</strong> (once per friend, not when the order goes to the inviter's own phone).</p>
+            {% if not alert_channels.sms_ready %}<div class="alert alert-warning small"><i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i> Invites are paused on the live shop until SMS is set up: a friend must confirm their phone number by text message before any credit is given.</div>{% endif %}
             <div class="form-row">
                 <div class="col-md-5">{{ field('referral_reward') }}</div>
                 <div class="col-md-7">{{ field('referral_min_order') }}</div>

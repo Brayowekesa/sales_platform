@@ -119,7 +119,7 @@ def test_invites_switched_off_and_existing_customers(app, login, db):
     _, code = jane_code(login, db)
     login('admin', 'adminpass').post('/admin/settings', data={'referral_reward': '0'})
     r = app.test_client().get(f'/r/{code}', follow_redirects=True)
-    assert b'not valid any more' in r.data
+    assert b'Invites are paused right now' in r.data
     assert b'Invite links are for new customers' in login('jane', 'janepass').get(f'/r/{code}', follow_redirects=True).data
     assert b'not valid any more' in app.test_client().get('/r/NOSUCH', follow_redirects=True).data
 

@@ -96,6 +96,8 @@ def create_app(overrides=None):
     # staff roles: menus show only the pages this staff member can open
     from flask_login import current_user
     from shop import roles
+    from shop.referrals import invite_amount
+    app.jinja_env.globals.update(invites_on=lambda: bool(invite_amount()))
     app.jinja_env.globals.update(staff_can=lambda endpoint: roles.can(current_user, endpoint),
                                  staff_home=lambda: roles.home(current_user),
                                  staff_role=lambda: roles.LABELS.get(roles.role_of(current_user)))

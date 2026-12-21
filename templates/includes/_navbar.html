@@ -84,7 +84,7 @@
                             <a class="dropdown-item" href="{{ url_for('services.my_bookings') }}">My bookings</a>
                             <a class="dropdown-item" href="{{ url_for('account.wallet_page') }}">My wallet</a>
                             <a class="dropdown-item" href="{{ url_for('account.addresses') }}">Saved addresses</a>
-                            <a class="dropdown-item" href="{{ url_for('account.invite') }}">Invite friends <span class="badge badge-warning ml-1">Get credit</span></a>
+                            <a class="dropdown-item" href="{{ url_for('account.invite') }}">Invite friends{% if invites_on() %} <span class="badge badge-warning ml-1">Get credit</span>{% endif %}</a>
                             <a class="dropdown-item" href="{{ url_for('account.security') }}">Account security</a>
                             <div class="dropdown-divider"></div>
                             <form action="{{ url_for('auth.logout') }}" method="POST" id="logoutFormInDropdown" class="m-0">

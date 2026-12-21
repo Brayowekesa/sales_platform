@@ -395,6 +395,7 @@ select.form-control{padding-right:2rem;text-overflow:ellipsis}
 .info-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.75rem 2rem;line-height:1.7}
 .info-card h1{font-size:1.8rem;margin-bottom:.75rem}
 .info-card h2{font-size:1.15rem;margin:1.6rem 0 .6rem}
+.info-card h2:first-child{margin-top:0}
 .info-card .lead{font-size:1.08rem;color:var(--muted)}
 .info-table th{font-size:.75rem}
 .contact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.8rem;margin-top:1rem}
@@ -672,7 +673,7 @@ a:focus-visible,.btn:focus-visible,button:focus-visible,summary:focus-visible{ou
 .order-row-main{flex:1;min-width:0;display:flex;flex-direction:column}
 .order-row-main small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .order-row-side{display:flex;flex-direction:column;align-items:flex-end;gap:.25rem}
-.order-row-total{font-weight:800;color:var(--navy);white-space:nowrap}
+.order-row-total{text-align:right;font-weight:800;color:var(--navy);white-space:nowrap}
 .order-row-paid{display:block;font-size:.72rem;font-weight:600;color:var(--ok);text-align:right}
 .order-row-go{color:#aebfd2}
 .badge-warning{background:#fef3c7;color:#92400e}

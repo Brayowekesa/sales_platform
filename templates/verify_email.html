@@ -34,6 +34,7 @@
                     Didn't get the code? Check your spam folder, or
                     <button type="submit" class="btn btn-link p-0 align-baseline">send a new code</button>
                 </form>
+                {% if session.get('signup_email') %}<p class="auth-switch">Typed the wrong email? <a href="{{ url_for('auth.register', fix=1) }}">Correct it</a></p>{% endif %}
                 <p class="auth-help">Still stuck? <a href="{{ url_for('pages.page_contact') }}">Contact us</a>{% if SHOP.whatsapp_link %} or <a href="{{ SHOP.whatsapp_link }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp us</a>{% endif %}. Already verified? <a href="{{ url_for('auth.login') }}">Log in</a></p>
             </div>
         </div>
