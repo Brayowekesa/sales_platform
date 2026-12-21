@@ -289,6 +289,8 @@ select.form-control{padding-right:2rem;text-overflow:ellipsis}
 .option-card:hover{border-color:#b9dcf5}
 .option-card:has(input:checked){border-color:var(--sky);box-shadow:0 0 0 .2rem rgba(29,143,214,.18)}
 .option-card input{accent-color:var(--brand);width:18px;height:18px;flex:0 0 auto}
+.option-list.is-folded .option-card:not(:has(input:checked)){display:none}
+.zone-change{margin-top:.35rem;font-weight:600}
 .option-icon{width:38px;height:38px;border-radius:10px;background:var(--brand-soft);color:var(--brand);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 .option-icon.is-pickup{background:var(--accent-soft);color:var(--accent-dark)}
 .option-text{flex:1;min-width:0}

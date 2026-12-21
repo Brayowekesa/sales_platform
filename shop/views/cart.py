@@ -103,6 +103,11 @@ def view_cart():
         suggestions = [p for p in also_like(conn, sorted(in_cart), limit=10) if p['id'] not in in_cart][:8] if cart_items \
             else recently_viewed(conn)
         service_offers = order_services.cart_offers(conn, cart_items)
+        # Money in the account that checkout will offer: invite credit (used unless unticked) and the wallet
+        wallet_balance = credit_left = 0
+        if cart_items and current_user.is_authenticated:
+            from shop import referrals, wallet
+            wallet_balance, credit_left = wallet.balance(conn, current_user.id), referrals.balance(conn, current_user.id)
 
     total_price = sum(item['price'] * item['quantity'] for item in cart_items)
     # Savings shown in the cart: only checked discounts (same honest-price rule as the product page)
@@ -117,11 +122,16 @@ def view_cart():
             item['was_price'] = item['normal_price']
             savings += (float(item['normal_price']) - float(item['price'])) * item['quantity']
     item_count = sum(item['quantity'] for item in cart_items)
+    credit_off = 0
+    if credit_left:
+        from shop.referrals import credit_for_checkout
+        credit_off = credit_for_checkout(credit_left, total_price, total_price)[0]
     zones, usual = (active_delivery_zones(), _usual_zone()) if cart_items else ([], None)
     delivery_hint = free_delivery_hint(zones, total_price, usual) if cart_items else None
     delivery_line = delivery_fee_line(zones, total_price, usual) if cart_items else None
     return render_template('cart.html', cart_items=cart_items, total_price=total_price, savings=savings, item_count=item_count,
-                           delivery_hint=delivery_hint, delivery_line=delivery_line,
+                           delivery_hint=delivery_hint, delivery_line=delivery_line, wallet_balance=wallet_balance,
+                           credit_off=credit_off,
                            update_forms=update_forms, has_problem=any(i['problem'] for i in cart_items), title='Your Cart',
                            suggestions=suggestions, guest=not current_user.is_authenticated,
                            service_offers=service_offers, services_total=sum(o['price'] for o in service_offers.values() if o['chosen']))

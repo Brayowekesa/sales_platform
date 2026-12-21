@@ -103,6 +103,10 @@
                     {% else %}Free delivery in {{ delivery_hint.where }}: your items come to over {{ delivery_hint.over|money }}.{% endif %}</span>
                 </p>
                 {% endif %}
+                {# Money in the account, said here so a lower total at checkout isn't a surprise #}
+                {% if credit_off or wallet_balance %}<p class="free-delivery-note is-free" id="cart-money-note"><i class="fas fa-wallet" aria-hidden="true"></i>
+                    <span>{% if credit_off %}Your invite credit takes <strong>{{ credit_off|money }}</strong> off at checkout.{% endif %}
+                    {% if wallet_balance %}You have <strong>{{ wallet_balance|money }}</strong> in your wallet: tick <em>Pay from my wallet</em> at checkout to use it.{% endif %}</span></p>{% endif %}
                 <a href="{{ url_for('orders.checkout') }}" class="btn btn-cart btn-block btn-lg mt-3" id="cart-checkout"><i class="fas fa-lock mr-1" aria-hidden="true"></i> Proceed to checkout</a>
                 {% if guest %}<p class="small text-muted mt-2 mb-0 text-center">No account needed: just your name and phone number. Have an account? <a href="{{ url_for('auth.login', next=url_for('orders.checkout')) }}">Log in</a>. Your cart comes with you.</p>{% endif %}
                 <ul class="summary-perks">

@@ -48,3 +48,25 @@ def test_checkout_says_why_delivery_is_free(login, db):
                                         'promo_code': ''}).get_data(as_text=True)
     assert 'id="summary-delivery">Free: over KSh 3,000<' in page
     assert 'data-free-why="Free pickup"' in page                                 # for the live total on the page
+
+
+def test_cart_says_what_credit_and_wallet_will_do_at_checkout(login, db):
+    c = db()
+    c.execute("INSERT INTO credits (user_id, amount, kind) VALUES (2, 300, 'welcome')")
+    c.execute("INSERT INTO wallet_entries (user_id, amount, kind, note) VALUES (2, 500, 'topup', 'x')")
+    c.commit()
+    jane = login('jane', 'janepass')
+    jane.post('/cart/add/1', data={'quantity': 1})
+    note = jane.get('/cart').get_data(as_text=True).split('id="cart-money-note"')[1].split('</p>')[0]
+    assert 'invite credit takes <strong>KSh 300</strong> off' in note
+    assert '<strong>KSh 500</strong> in your wallet' in note and 'Pay from my wallet' in note
+    guest = login('nobody', 'x')
+    guest.post('/cart/add/1', data={'quantity': 1})
+    assert 'cart-money-note' not in guest.get('/cart').get_data(as_text=True)
+
+
+def test_phone_checkout_can_fold_the_areas_not_picked(login, db):
+    jane = login('jane', 'janepass')
+    jane.post('/cart/add/3', data={'quantity': 1})
+    page = jane.get('/checkout').get_data(as_text=True)
+    assert 'id="zone-list"' in page and 'id="zone-change"' in page and 'Change delivery area' in page

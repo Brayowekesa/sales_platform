@@ -194,7 +194,7 @@
                 {# ---------- 2. Delivery ---------- #}
                 <section class="checkout-step">
                     <h2 class="checkout-step-title"><span class="step-no">2</span> How do you want to get your order?</h2>
-                    <div class="option-list" role="radiogroup" aria-label="Delivery options">
+                    <div class="option-list" id="zone-list" role="radiogroup" aria-label="Delivery options">
                         {% for z in zones %}
                         {% set fee = 0 if (z.free_over and subtotal - (items_off or 0) >= z.free_over) else z.fee %}
                         <label class="option-card" for="zone-{{ z.id }}">
@@ -213,6 +213,8 @@
                         </label>
                         {% endfor %}
                     </div>
+                    {# Phones: once an area is picked the others fold away (the page was about 5 screens long) #}
+                    <button type="button" class="btn btn-link btn-sm px-0 zone-change" id="zone-change" hidden>Change delivery area</button>
                     {{ field_errors(form.delivery_zone) }}
 
                     <div class="form-group mt-3" id="address-group">
@@ -354,6 +356,27 @@
     box.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') { e.preventDefault(); document.querySelector('button[name="apply_promo"]').click(); }
     });
+})();
+
+// Phones: show only the picked delivery area, with "Change delivery area" to see them all again
+(function () {
+    var list = document.getElementById('zone-list'), change = document.getElementById('zone-change');
+    if (!list || !change) return;
+    var phone = window.matchMedia('(max-width: 767.98px)');
+    function fold(on) {
+        var picked = list.querySelector('input[name="delivery_zone"]:checked');
+        on = on && phone.matches && !!picked;
+        list.classList.toggle('is-folded', on);
+        change.hidden = !on;
+    }
+    fold(true);
+    list.addEventListener('change', function () { fold(true); });
+    change.addEventListener('click', function () {
+        fold(false);
+        var picked = list.querySelector('input[name="delivery_zone"]:checked');
+        if (picked) picked.focus();
+    });
+    if (phone.addEventListener) phone.addEventListener('change', function () { fold(true); });
 })();
 
 // Order summary: open on laptops, folded to one line on phones
