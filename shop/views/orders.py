@@ -495,6 +495,15 @@ def mpesa_callback():
             log_activity('M-Pesa callback rejected (IP not allowed)', details=f'IP: {client_ip()}')
             return jsonify({'ResultCode': 1, 'ResultDesc': 'Rejected'}), 403
 
+    # Admin > M-Pesa test prompt: only noted, never touches an order (shop/mpesa_test.py)
+    if request.args.get('test'):
+        from shop.mpesa_test import callback_signature
+        if not hmac.compare_digest(request.args.get('sig', ''), callback_signature()):
+            return jsonify({'ResultCode': 1, 'ResultDesc': 'Rejected'}), 403
+        cb = ((callback_data or {}).get('Body') or {}).get('stkCallback') or {}
+        log_activity('M-Pesa test callback', details=f"ResultCode {cb.get('ResultCode')}: {str(cb.get('ResultDesc') or '')[:150]}")
+        return jsonify({'ResultCode': 0, 'ResultDesc': 'Accepted'})
+
     # A service booking's prompt (deposit, call-out fee or what's left after the job): its own record
     if request.args.get('booking_id'):
         from shop.booking_payments import handle_callback
