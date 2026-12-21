@@ -64,6 +64,21 @@
         if (window.showToast) { window.showToast(added ? added + ' added - now fill in the stock of each.' : 'Those are already in the list.', added ? 'success' : 'info'); }
     });
 
+    // Enter in the quick boxes adds the rows; it would otherwise save the whole product
+    ['quick_sizes', 'quick_colours'].forEach(function (id) {
+        document.getElementById(id).addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); document.getElementById('variant-quick-add').click(); }
+        });
+    });
+
+    // Back to this form after saving: unlock it again (see form.js-once in main.js)
+    window.addEventListener('pageshow', function () {
+        var form = body.closest('form');
+        if (form.dataset.sent !== '1') { return; }
+        form.dataset.sent = '';
+        form.querySelectorAll('button[type=submit], input[type=submit]').forEach(function (b) { b.disabled = false; });
+    });
+
     body.addEventListener('click', function (e) {
         var btn = e.target.closest('.js-drop-row');
         if (btn) { btn.closest('.variant-row').remove(); refresh(); }

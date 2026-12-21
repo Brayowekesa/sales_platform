@@ -103,12 +103,13 @@
 </div>
 
 <div class="import-confirm">
-    <form method="POST" action="{{ url_for('admin.admin_import_products_confirm') }}">
+    {# sent once: a second press while photos are still being downloaded would only say "already imported" #}
+    <form method="POST" action="{{ url_for('admin.admin_import_products_confirm') }}" onsubmit="if (this.dataset.sent) return false; this.dataset.sent = '1';">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="token" value="{{ token }}">
         {% if plan.groups %}
         <p class="mb-2"><strong>Nothing has changed yet.</strong>
-            Import will save {{ c['ready_rows'] }} row{{ '' if c['ready_rows'] == 1 else 's' }}{% if c['error'] %}; the {{ c['error'] }} row{{ '' if c['error'] == 1 else 's' }} with problems will be skipped (fix them and import the file again){% endif %}.</p>
+            Import will save {{ c['ready_rows'] }} row{{ '' if c['ready_rows'] == 1 else 's' }}{% if c['error'] %}; the {{ c['error'] }} row{{ '' if c['error'] == 1 else 's' }} with problems will be skipped (fix them and import the file again){% endif %}. Photos from links can take up to a minute: press Import once and wait.</p>
         <button type="submit" name="action" value="import" class="btn btn-cart"><i class="fas fa-file-import mr-1" aria-hidden="true"></i> Import {{ c['new'] + c['update'] }} product{{ '' if (c['new'] + c['update']) == 1 else 's' }}</button>
         {% else %}
         <p class="mb-2"><strong>There is nothing to import.</strong> {% if c['error'] %}Fix the rows with problems and upload the file again.{% else %}The shop already matches this file.{% endif %}</p>
@@ -142,9 +143,9 @@
 </div>
 {% if result.photo_problems %}
 <div class="card">
-    {% call card_head('Photos not downloaded (' ~ result.photo_problems|length ~ ')', 'fa-image') %}<span class="text-muted">those products were saved without the photo</span>{% endcall %}
+    {% call card_head('Photos not downloaded (' ~ result.photo_problems|length ~ ')', 'fa-image') %}<span class="text-muted">saved without a new photo: fix the link and import the same file again</span>{% endcall %}
     <div class="card-body">
-        <ul class="mb-0">{% for line, why in result.photo_problems %}<li>Row {{ line }}: {{ why }}</li>{% endfor %}</ul>
+        <ul class="mb-0">{% for line, name, why in result.photo_problems %}<li>Row {{ line }}{% if name %}, <strong>{{ name }}</strong>{% endif %}: {{ why }}</li>{% endfor %}</ul>
     </div>
 </div>
 {% endif %}
