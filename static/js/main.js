@@ -24,6 +24,14 @@ $(document).ready(function() {
         setTimeout(function() { $t.removeClass('show'); setTimeout(function() { $t.remove(); }, 300); }, 3200);
     };
 
+    // Escape closes the phone menu and goes back to its button (keyboards and screen readers)
+    $(document).on('keydown', function (e) {
+        var $open = $('.navbar-collapse.show');
+        if (e.key !== 'Escape' || !$open.length || $('.dropdown-menu.show, .modal.show').length) return;
+        $open.collapse('hide');
+        $('.navbar-toggler[data-target="#' + $open.attr('id') + '"]').trigger('focus');
+    });
+
     // 1. AJAX Add to Cart (targets forms with class 'add-to-cart-form-js')
     $('body').on('submit', '.add-to-cart-form-js', function(e) {
         e.preventDefault();
