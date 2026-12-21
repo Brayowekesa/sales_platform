@@ -98,6 +98,26 @@ def buyer_count(conn, deal_id, exclude_user=None):
     return conn.execute(sql, params).fetchone()[0] or 0
 
 
+def bought_already(conn, deal_id, user_id):
+    """How many of this deal the customer has in orders that still stand (the per-person limit is for all their orders)."""
+    marks = ', '.join('?' for _ in NOT_COUNTED)
+    return int(conn.execute(f'''SELECT COALESCE(SUM(oi.quantity), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
+                                WHERE oi.deal_id = ? AND o.user_id = ? AND o.status NOT IN ({marks})''',
+                            (deal_id, user_id, *NOT_COUNTED)).fetchone()[0] or 0)
+
+
+def never_above_normal(info, normal_price):
+    """The product's own price can drop below the deal's while the deal runs: nobody pays more for joining."""
+    normal = float(normal_price)
+    info.update(current_price=min(info['current_price'], normal), join_price=min(info['join_price'], normal),
+                best_price=min(info['best_price'], normal),
+                tiers=[dict(t, price=min(t['price'], normal)) for t in info['tiers']])
+    if info['next_tier'] and info['next_tier']['price'] >= info['current_price']:
+        info['next_tier'] = next(({'buyers': t['buyers'], 'price': t['price'], 'needed': t['buyers'] - info['buyers']}
+                                  for t in info['tiers'] if not t['reached'] and t['price'] < info['current_price']), None)
+    return info
+
+
 def deal_info(conn, deal, user_id=None):
     """Everything the pages need about a deal (a dict)."""
     d = dict(deal)
@@ -117,6 +137,7 @@ def deal_info(conn, deal, user_id=None):
         tiers_list=tiers, buyers=buyers, current_price=current, join_price=join_price, joined=joined,
         next_tier={'buyers': nxt[0], 'price': nxt[1], 'needed': nxt[0] - buyers} if nxt else None,
         progress=min(100, round(100 * buyers / top)) if top > 1 else 100,
+        left_for_me=max(0, d['max_per_buyer'] - bought_already(conn, d['id'], user_id)) if user_id else d['max_per_buyer'],
         is_open=is_open, ends_at_iso=ends.strftime('%Y-%m-%dT%H:%M:%SZ'),
         seconds_left=max(0, int((ends - now).total_seconds())),
         best_price=tiers[-1][1],
@@ -161,8 +182,8 @@ def apply_deal_prices(conn, rows, user_id):
                 item['deal_id'] = None                    # deal over: back to the normal price
             else:
                 item['normal_price'] = item['price']
-                item['price'] = price
-                item['deal'] = info
+                item['price'] = min(price, float(item['price']))
+                item['deal'] = never_above_normal(info, item['normal_price'])
         out.append(item)
     return out
 
@@ -222,7 +243,7 @@ def close_deal(deal_id, who='system'):
                         f"(KSh {saving:,.0f} less)." + (" We'll send the difference back to your M-Pesa." if paid_online else '')
                         + (f" KSh {to_wallet:,.0f} is back in your wallet." if to_wallet > 0 else ''))
             else:
-                note = f"Pamoja deal ended with {buyers} buyers at KSh {final:,.0f} each. Your order will now be sent."
+                note = f"Pamoja deal ended with {buyers} buyers. You pay KSh {it['price']:,.0f} each. Your order will now be sent."
             record_order_status(conn, it['order_id'], 'Deal ended', note)
             changed.append(it['order_id'])
     current_app.logger.info(f'Pamoja deal {deal_id} closed by {who}: {buyers} buyers, KSh {final}')

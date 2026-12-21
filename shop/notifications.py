@@ -162,6 +162,9 @@ def notify_order_event(order_id, event):
         if event == 'deal_closed':
             headline = 'Your Pamoja deal has ended'
             message = (last['note'] if last else 'The deal has ended.') + f" Order total now: KSh {order['total_amount']:,.0f}."
+        elif event == 'deal_extended':
+            headline = 'Your Pamoja deal was extended'
+            message = last['note'] if last else 'The deal runs longer, so more people can join.'
         elif event == 'proof':
             headline = 'Check your item before we send it'
             message = ("We've added photos/video of the exact item we're packing for you. "
