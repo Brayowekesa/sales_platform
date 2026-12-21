@@ -17,7 +17,7 @@ from shop.deals import deal_info
 from shop.views.cart import cart_lines
 from shop.gifts import GIFT_ORDERS_PER_DAY, gift_message_problem, order_from_gift_token, recipient_sms
 from shop.notifications import notify_order_event, send_sms, sms_enabled, to_international
-from shop import checkout as checkout_service, order_services, payment_records, promos, services as SV
+from shop import checkout as checkout_service, order_services, payment_records, promos, services as SV, wallet
 from shop.checkout import AlreadyOrdered
 from shop.payments import WALLET_PAYMENT, CheckoutError, mpesa_enabled, payment_methods, confirm_delivery_with_pin, lipa_na_mpesa_stk_push, mpesa_callback_signature, order_progress, record_order_status, release_order_stock
 from shop.security import client_ip, log_activity, rate_limited, record_rate_event, utc_minutes_ago
@@ -115,6 +115,12 @@ def checkout():
     if earlier:      # a second tap (or a refresh) of a checkout page whose order is already made
         return already_placed(earlier)
     if not cart_items_raw:
+        just_placed = session.pop('just_placed', None)
+        with get_db_connection() as conn:       # the Back button after ordering: their order, not "your cart is empty"
+            mine = just_placed and (viewer_id is None and guest_orders.owner_if_viewable(conn, just_placed) or conn.execute(
+                'SELECT 1 FROM orders WHERE id = ? AND user_id = ? AND order_date > ?', (just_placed, viewer_id, utc_minutes_ago(30))).fetchone())
+        if mine:
+            return already_placed(just_placed)
         flash('Your cart is empty. Add some products before checking out!', 'warning')
         return redirect(url_for('store.index'))
 
@@ -131,7 +137,8 @@ def checkout():
             return redirect(url_for('cart.view_cart'))
         if item['quantity'] > item['stock']:
             what = f"{item['name']} ({item['variant_label']})" if item['variant_label'] else item['name']
-            flash(f"Not enough stock for {what}. Only {item['stock']} available. Please update your cart.", 'danger')
+            flash(f"{what} just sold out. Remove it from your cart to order the rest." if item['stock'] <= 0 else
+                  f"Only {item['stock']} of {what} left. Please lower the quantity in your cart.", 'danger')
             return redirect(url_for('cart.view_cart'))
 
     zones = active_delivery_zones()
@@ -223,7 +230,19 @@ def checkout():
             flash(f"Code {promo['code']} applied: {promos.describe(promo)}.", 'success')
         return show_form()
 
-    if form.validate_on_submit():
+    if request.method == 'POST':
+        # Fields that are hidden for their choices can't hold the order up (e.g. half a number typed before
+        # "Send to someone else" was unticked): there would be nothing on the page to correct
+        unused = ([] if form.is_gift.data else ['recipient_name', 'recipient_phone', 'gift_message']) \
+            + ([] if form.payment_method.data == checkout_service.MPESA else ['phone_number']) \
+            + (['shipping_address', 'landmark', 'location'] if selected_zone and selected_zone['kind'] == 'pickup' else [])
+        for name in unused:
+            form[name].data, form[name].raw_data = '', []
+    # Everything that is missing is pointed out at once, not one thing per try
+    valid = form.validate_on_submit()
+    if request.method == 'POST' and not bad_pick and add_delivery_errors(form, selected_zone):
+        return show_form()
+    if valid:
         dropped_code = None
         if promo_error:
             if request.form.get('promo_shown') == code:
@@ -237,6 +256,12 @@ def checkout():
             # A code typed but not applied: the total they saw never had its discount, so a code that
             # doesn't apply doesn't stop the order. It goes through at that total, and we say so.
             dropped_code = code
+        seen = seen_total(request.form.get('seen_total'))
+        if seen is not None and wallet.money(total_amount - seen) >= 1:
+            # A price or delivery fee went up while the page was open, or credit was used elsewhere: they agree first
+            flash(f'The total is now KSh {total_amount:,.0f}. It was KSh {seen:,.0f} when you opened this page. '
+                  'Nothing is ordered yet: press Place order to go ahead.', 'warning')
+            return show_form()
         if bad_pick:
             flash('That saved address is not on your account. Please choose one of yours or enter the address.', 'danger')
             return show_form()
@@ -253,13 +278,7 @@ def checkout():
         if has_deal and not paid_by_wallet and payment_method != checkout_service.MPESA:
             flash(checkout_service.DEAL_PAY_UPFRONT if mpesa_enabled() else checkout_service.DEAL_PAY_WALLET_ONLY, 'warning')
             return show_form()
-        if not selected_zone:
-            form.delivery_zone.errors.append('Please choose a delivery area or pickup point.')
-            return show_form()
         is_pickup = selected_zone['kind'] == 'pickup'
-        if not is_pickup and len(shipping_address) < 5:
-            form.shipping_address.errors.append('Please enter your delivery address (street, building, town).')
-            return show_form()
         landmark = (form.landmark.data or '').strip() or None
         lat = lng = None
         if form.location.data and not is_pickup:
@@ -288,14 +307,6 @@ def checkout():
         if is_gift:
             receiver_name = (form.recipient_name.data or '').strip()
             receiver_phone = form.recipient_phone.data or ''
-            if not receiver_name:
-                form.recipient_name.errors.append("Please enter the name of the person you're sending to.")
-            if not receiver_phone:
-                form.recipient_phone.errors.append('We need their phone number to deliver and send them updates.')
-            elif to_international(receiver_phone) == to_international(contact_phone):
-                form.recipient_phone.errors.append("That's your own number - enter the recipient's phone.")
-            if form.recipient_name.errors or form.recipient_phone.errors:
-                return show_form()
             sender_name, sender_phone = form.contact_name.data.strip(), contact_phone
             gift_message = (form.gift_message.data or '').strip() or None
             problem = gift_message_problem(gift_message)
@@ -346,13 +357,16 @@ def checkout():
                    'is_gift': is_gift, 'sender_name': sender_name, 'sender_phone': sender_phone, 'gift_message': gift_message,
                    'contact_phone': contact_phone}
         conn = get_db_connection()
+        saved = False
         try:
             with conn:      # one transaction: commits if the order is saved, rolls back on any problem
                 # a guest's order gets its own guest customer row, made in the same transaction
                 owner_id = guest_orders.create_guest(conn, contact_phone) if guest else current_user.id
                 order_id = checkout_service.place_order(conn, owner_id, q, details, payment_method, token, guest=guest)
 
+            saved = True
             session.pop('promo_code', None)
+            session['just_placed'] = order_id
             session.pop('checkout_token', None)       # the next checkout gets a fresh one
             order_services.clear()
             if guest:
@@ -402,6 +416,10 @@ def checkout():
         except Exception as e:
             # conn.rollback() is handled by 'with conn:'
             current_app.logger.exception(f"Checkout failed: {e}")
+            if saved:       # only something after it went wrong (an address, a message): never ask them to order again
+                flash('Your order is placed.' + (' If no M-Pesa prompt comes, you can send it again below.'
+                                                 if payment_method == checkout_service.MPESA else ''), 'success')
+                return redirect(url_for('orders.order_details', order_id=order_id))
             flash('Sorry, something went wrong while placing your order. Please try again.', 'danger')
             log_activity("Order placement failed", user_id=viewer_id, details=str(e))
             return show_form()
@@ -410,6 +428,32 @@ def checkout():
 
     # GET request or form validation failed
     return show_form()
+
+
+def add_delivery_errors(form, zone):
+    """What the form's own checks can't know: the address (not for pickup) and the person a gift goes to.
+    Adds the errors to the fields; True when there are any."""
+    before = sum(len(f.errors) for f in form)
+    if not zone and not form.delivery_zone.errors:
+        form.delivery_zone.errors.append('Please choose a delivery area or pickup point.')
+    if zone and zone['kind'] != 'pickup' and len((form.shipping_address.data or '').strip()) < 5 and not form.shipping_address.errors:
+        form.shipping_address.errors.append('Please enter your delivery address (street, building, town).')
+    if form.is_gift.data:
+        phone = form.recipient_phone.data or ''
+        if not (form.recipient_name.data or '').strip():
+            form.recipient_name.errors.append("Please enter the name of the person you're sending to.")
+        if form.recipient_phone.errors:
+            pass
+        elif not phone:
+            form.recipient_phone.errors.append('We need their phone number to deliver and send them updates.')
+        elif to_international(phone) == to_international(form.contact_phone.data or ''):
+            form.recipient_phone.errors.append("That's your own number - enter the recipient's phone.")
+    return sum(len(f.errors) for f in form) > before
+
+
+def seen_total(text):
+    """The total the page showed when they pressed Place order, or None (no JavaScript, or not a number)."""
+    return float(text) if re.fullmatch(r'\d{1,9}(\.\d{1,4})?', text or '') else None
 
 
 def already_placed_by_other_tap(token):

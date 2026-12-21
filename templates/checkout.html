@@ -10,7 +10,10 @@
 <div class="container checkout-page my-4 my-md-5">
     <h1 class="checkout-heading">Checkout</h1>
 
-    <form method="POST" action="{{ url_for('orders.checkout') }}" id="checkout-form" novalidate>
+    <form method="POST" action="{{ url_for('orders.checkout') }}" id="checkout-form" novalidate data-fresh="{{ 1 if request.method == 'GET' else 0 }}">
+        <input type="hidden" name="seen_total" value="">{# the total on the screen when they press Place order (static/js/checkout.js) #}
+        {# Enter in a field presses the form's first button: this one, not "Remove" next to a code or an installation #}
+        <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Place order</button>
         {{ form.hidden_tag() }}
         <input type="hidden" name="checkout_token" value="{{ checkout_token }}">
         <div class="row">
@@ -36,7 +39,7 @@
                         <li class="summary-service">
                             <span class="summary-thumb"><i class="fas fa-tools" aria-hidden="true"></i></span>
                             <span class="summary-name">{{ s.service_name }}{% if s.option_label %} ({{ s.option_label }}){% endif %} <small class="text-muted">for {{ s.item }}, the day after delivery</small>
-                                <button type="submit" class="btn btn-link btn-sm p-0 align-baseline" formaction="{{ url_for('cart.toggle_service', product_id=s.product_id, back='checkout') }}" formnovalidate>Remove</button></span>
+                                <button type="submit" class="btn btn-link btn-sm p-0 align-baseline" name="change_service" value="1" formaction="{{ url_for('cart.toggle_service', product_id=s.product_id, back='checkout') }}" formnovalidate>Remove</button></span>
                             <span class="summary-price">{{ s.price|money }}</span>
                         </li>
                         {% endfor %}
@@ -51,7 +54,7 @@
                         {% if promo %}<div class="summary-discount"><dt>Code {{ promo.code }}</dt><dd id="summary-discount">{% if free_delivery %}Free delivery{% else %}- {{ items_off|money }}{% endif %}</dd></div>{% endif %}
                         {% if credit_possible %}<div class="summary-discount" id="credit-row"{% if not use_credit %} hidden{% endif %}><dt>Credit</dt><dd>- {{ credit_possible|money }}</dd></div>{% endif %}
                         {% if wallet_available > 0 %}<div class="summary-discount" id="wallet-row"{% if not use_wallet %} hidden{% endif %}><dt>From your wallet</dt><dd id="summary-wallet">- {{ wallet_used|money }}</dd></div>{% endif %}
-                        <div class="summary-total"><dt>{{ 'To pay' if wallet_available > 0 else 'Total' }}</dt><dd id="summary-total">{{ total_amount|money }}</dd></div>
+                        <div class="summary-total"><dt>{{ 'To pay' if wallet_available > 0 else 'Total' }}</dt><dd id="summary-total" data-value="{{ total_amount }}">{{ total_amount|money }}</dd></div>
                     </dl>
                     {% if phone_gift %}
                     <div class="credit-box"><p class="mb-0 small"><i class="fas fa-gift mr-1" aria-hidden="true"></i> Your friend sent you {{ phone_gift|money }} credit. <a href="{{ url_for('account.phone', next=url_for('orders.checkout')) }}">Confirm your phone number</a> to use it on this order.</p></div>
@@ -281,6 +284,7 @@
                     {% endif %}
                 </section>
 
+                <div class="alert alert-warning" id="offline-note" role="alert" tabindex="-1" hidden>You are offline, so the order was not sent. What you typed is kept: press Place order again when you have a network.</div>
                 <button type="submit" class="btn btn-cart btn-lg btn-block place-order-btn js-place-order">
                     <i class="fas fa-check-circle mr-1" aria-hidden="true"></i> Place order · <span id="button-total" class="js-total">{{ total_amount|money }}</span>
                 </button>
@@ -335,6 +339,7 @@
         if (mpesaBox && allPaid) mpesaBox.style.display = 'none';
         document.getElementById('summary-delivery').textContent = z ? (fee === 0 ? 'Free' : fmt(fee)) : 'Choose below';
         document.getElementById('summary-total').textContent = fmt(total);
+        document.getElementById('summary-total').dataset.value = total;
         document.querySelectorAll('.js-total').forEach(function (el) { el.textContent = fmt(total); });
         addressGroup.style.display = (z && z.dataset.kind === 'pickup') ? 'none' : '';
     }
@@ -413,5 +418,6 @@
 })();
 
 </script>
+<script src="{{ url_for('static', filename='js/checkout.js') }}"></script>
 <script src="{{ url_for('static', filename='js/location_pin.js') }}" defer></script>
 {% endblock %}
