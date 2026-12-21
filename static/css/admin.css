@@ -7,7 +7,10 @@ body.admin{display:block;background:var(--bg)}
 #admin-sidebar.hover-active{margin-left:0;box-shadow:var(--shadow-lg)}
 #sidebar-hover-zone{position:fixed;left:0;top:0;width:18px;height:100vh;z-index:1040;display:none}
 #admin-sidebar.hidden-by-click ~ #sidebar-hover-zone{display:block}
-.sidebar-header{padding:1.1rem 1rem;text-align:center;border-bottom:1px solid rgba(255,255,255,.08)}
+.sidebar-header{padding:1.1rem 1rem;text-align:center;border-bottom:1px solid rgba(255,255,255,.08);position:relative}
+.sidebar-close{display:none;position:absolute;right:.5rem;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:#cbd5e1;font-size:1.25rem}
+.sidebar-close:hover,.sidebar-close:focus{background:rgba(255,255,255,.08);color:#fff}
+@media(max-width:991px){.sidebar-close{display:block}}
 .sidebar-header img{max-height:44px;width:auto}
 #admin-sidebar ul.components{flex:1;overflow-y:auto;padding:.9rem .7rem;margin:0}
 #admin-sidebar ul li a{display:flex;align-items:center;padding:.6rem .85rem;margin-bottom:2px;border-radius:10px;color:#cbd5e1;font-weight:500;font-size:.95rem;text-decoration:none}
@@ -532,3 +535,7 @@ body.admin-rail #admin-sidebar .nav-group-label{padding:.4rem 0;border-top:1px s
 .dev-details{margin-top:.35rem;font-size:.85rem}
 .dev-details>summary{cursor:pointer;color:var(--muted)}
 .dev-text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.78rem;background:var(--soft,#f4f6f9);padding:.5rem .6rem;border-radius:8px;margin:.4rem 0;word-break:break-word}
+
+/* Status pill next to buttons in a page heading: text centred in the pill (it was stretched to the
+   buttons' height with the text stuck at the top) */
+.dash-head-actions .status-badge{display:inline-flex;align-items:center;align-self:center}

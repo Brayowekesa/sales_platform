@@ -217,3 +217,16 @@ def test_new_code_and_delivery_forms_are_as_wide_as_their_lists(login):
     admin = login('admin', 'adminpass')
     assert 'id="code-form" style=' not in admin.get('/admin/promo-codes').get_data(as_text=True)
     assert 'id="zone-form" style=' not in admin.get('/admin/delivery').get_data(as_text=True)
+
+
+def test_admin_phone_menu_has_a_close_button_and_the_sound_button_a_label(login):
+    page = login('admin', 'adminpass').get('/admin/dashboard').get_data(as_text=True)
+    assert 'id="sidebarClose"' in page and 'aria-label="Close the menu"' in page
+    sound = page.split('id="orderSound"')[1].split('</button>')[0]
+    assert '<span class="d-md-none">Sound</span>' in sound
+
+
+def test_status_pill_in_a_heading_is_centred(app):
+    import os
+    css = open(os.path.join(app.root_path, '..', 'static', 'css', 'admin.css')).read()
+    assert '.dash-head-actions .status-badge{display:inline-flex;align-items:center' in css

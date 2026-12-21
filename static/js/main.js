@@ -107,6 +107,7 @@ $(document).ready(function() {
         function isSmallScreen() { return window.matchMedia('(max-width: 991px)').matches; }
         function closeMobileSidebar() { $adminSidebar.removeClass('mobile-open'); $backdrop.removeClass('show'); }
         $backdrop.on('click', closeMobileSidebar);
+        $('#sidebarClose').on('click', closeMobileSidebar);
         $(window).on('resize', function () { if (!isSmallScreen()) closeMobileSidebar(); });
 
         $sidebarCollapseButton.on('click', function () {
