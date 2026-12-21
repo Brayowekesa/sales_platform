@@ -139,7 +139,7 @@ def fetch_for_import(parsed, upload_folder):
                     done[value] = download(value, upload_folder)
                 except PhotoLinkError as e:
                     done[value] = e
-                except Exception as e:                       # never let one photo stop the import
+                except Exception as e:   # noqa: BLE001 - never let one photo stop the import
                     current_app.logger.warning(f'Photo link {value[:80]} failed: {e}')
                     done[value] = PhotoLinkError("the picture couldn't be downloaded")
         got = done[value]

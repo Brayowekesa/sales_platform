@@ -57,13 +57,8 @@ def create_app(overrides=None):
         app.config['SECRET_KEY'] = _local_secret_key(app)
 
     if app.config.get('SENTRY_DSN') and not app.testing:
-        try:
-            import sentry_sdk
-            from sentry_sdk.integrations.flask import FlaskIntegration
-            sentry_sdk.init(dsn=app.config['SENTRY_DSN'], integrations=[FlaskIntegration()],
-                            send_default_pii=False, traces_sample_rate=0.0)
-        except ImportError:
-            app.logger.warning('SENTRY_DSN is set but sentry-sdk is not installed.')
+        from shop.error_reports import start
+        start(app)
 
     os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
     os.makedirs(app.config['PROMOTIONS_UPLOAD_FOLDER'], exist_ok=True)
