@@ -13,18 +13,18 @@
     <div class="card-body p-0">
         {% if services %}
         <div class="table-responsive">
-            <table class="table admin-table table-hover mb-0">
+            <table class="table admin-table table-hover stack-table mb-0">
                 <thead><tr><th>Service</th><th>Price</th><th>Upfront</th><th>Time per job</th><th>Jobs per slot</th><th>On the site</th><th class="col-actions"><span class="sr-only">Edit</span></th></tr></thead>
                 <tbody>
                 {% for s in services %}
                 <tr>
                     <td><strong>{{ s.name }}</strong><span class="cell-sub">{{ 'Repairs · Quote after check' if s.kind == 'repair' else 'Install and set up · Fixed price' }}</span></td>
-                    <td>{% if s.kind == 'repair' %}Quote{% elif s.options_list %}By size<span class="cell-sub">{{ s.options_list|length }} sizes, from {{ s.from_price|money }}</span>{% else %}{{ s.price|money }}{% endif %}{% if s.addon %}<span class="cell-sub">+ {{ s.addon.name }}</span>{% endif %}</td>
-                    <td>{{ 'Call-out' if s.kind == 'repair' else 'Deposit' }} {{ s.upfront|money }}</td>
-                    <td>{{ (s.duration_minutes / 60)|round(1)|string|replace('.0', '') }} h</td>
-                    <td>{{ s.jobs_per_slot }}</td>
+                    <td data-label="Price">{% if s.kind == 'repair' %}Quote{% elif s.from_price <= 0 %}<a href="{{ url_for('admin.admin_edit_service', service_id=s.id) }}" class="text-danger font-weight-bold">Set a price</a>{% elif s.options_list %}By size<span class="cell-sub">{{ s.options_list|length }} sizes, from {{ s.from_price|money }}</span>{% else %}{{ s.price|money }}{% endif %}{% if s.addon %}<span class="cell-sub">+ {{ s.addon.name }}</span>{% endif %}</td>
+                    <td data-label="Upfront">{{ 'Call-out' if s.kind == 'repair' else 'Deposit' }} {{ s.upfront|money }}</td>
+                    <td data-label="Time per job">{{ (s.duration_minutes / 60)|round(1)|string|replace('.0', '') }} h</td>
+                    <td data-label="Jobs per slot">{{ s.jobs_per_slot }}</td>
                     <td><form method="POST" class="m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="what" value="toggle"><input type="hidden" name="service_id" value="{{ s.id }}">
-                        <button class="btn btn-sm {{ 'btn-outline-success' if s.is_active else 'btn-outline-secondary' }}" title="{{ 'Hide from the shop' if s.is_active else 'Show on the shop' }}">{{ 'Showing' if s.is_active else 'Hidden' }}</button></form></td>
+                        <button class="btn btn-sm {{ 'btn-outline-success' if s.is_active else 'btn-outline-secondary' }}" title="{{ 'Hide from the shop' if s.is_active else 'Show on the shop' }}">{{ 'Showing' if s.is_active else 'Hidden' }}</button></form>{% if s.is_active and s.kind != 'repair' and s.from_price <= 0 %}<span class="cell-sub">Customers can't see it until it has a price</span>{% endif %}</td>
                     <td class="col-actions"><a href="{{ url_for('admin.admin_edit_service', service_id=s.id) }}" class="btn btn-outline-primary btn-sm">Edit</a></td>
                 </tr>
                 {% endfor %}
@@ -72,7 +72,7 @@
             <div class="card-body">
                 <form method="POST">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="what" value="areas">
-                    <table class="table table-sm mb-2">
+                    <div class="table-responsive position-relative"><table class="table table-sm mb-2">
                         <thead><tr><th>Area</th><th>Technicians go</th><th>Travel fee (KSh)</th></tr></thead>
                         <tbody>
                         {% for z in zones %}
@@ -81,7 +81,7 @@
                             <td><input class="form-control form-control-sm" name="travel_{{ z.id }}" inputmode="numeric" value="{{ (z.travel_fee or 0)|int }}" aria-label="Travel fee for {{ z.name }}" style="max-width:110px"></td></tr>
                         {% else %}<tr><td colspan="3" class="text-muted">No delivery areas yet. Add them under Delivery.</td></tr>{% endfor %}
                         </tbody>
-                    </table>
+                    </table></div>
                     <button class="btn btn-primary btn-sm">Save the areas</button>
                     <p class="small text-muted mt-2 mb-0">Customers in an area without a tick see "We don't cover it yet" and a WhatsApp button.</p>
                 </form>

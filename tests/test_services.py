@@ -572,6 +572,33 @@ def test_home_page_leaves_services_to_products_and_orders(app, db):
     assert 'Installs and repairs' not in page and 'TV setup' not in page
 
 
+def test_fixed_service_without_a_price_is_never_offered(app, db, login):
+    """Showing with no price would let customers book the job for KSh 0."""
+    c = db()
+    c.execute("UPDATE services SET is_active = 1, price = 0, options = NULL WHERE slug = 'tv-setup'")
+    c.commit()
+    shopper, admin = app.test_client(), login('admin', 'adminpass')
+    assert 'TV setup and tuning' not in shopper.get('/services').data.decode()
+    assert shopper.get('/services/tv-setup/book').status_code == 404
+    page = admin.get('/admin/services').data.decode()
+    assert 'Set a price' in page and 'see it until it has a price' in page
+    sid = c.execute("SELECT id FROM services WHERE slug = 'tv-setup'").fetchone()[0]
+
+    def active():
+        return db().execute('SELECT is_active FROM services WHERE id = ?', (sid,)).fetchone()[0]
+
+    def toggle():
+        return admin.post('/admin/services', data={'what': 'toggle', 'service_id': sid}, follow_redirects=True).data.decode()
+    toggle()
+    assert active() == 0                                    # hiding always works
+    assert 'Set a price for' in toggle() and active() == 0  # showing needs a price
+    form = {'name': 'TV setup and tuning', 'kind': 'fixed', 'price': '0', 'is_active': '1'}
+    assert 'Set a price before' in admin.post(f'/admin/services/{sid}', data=form, follow_redirects=True).data.decode()
+    assert active() == 0
+    admin.post(f'/admin/services/{sid}', data={**form, 'price': '1500'})
+    assert active() == 1 and 'TV setup and tuning' in shopper.get('/services').data.decode()
+
+
 def test_shop_cancels_gives_everything_back_and_a_rebook_link(app, db, shop, stk, login, monkeypatch):
     jane = login('jane', 'janepass')
     _, b_id = _requested(app, db, shop, stk, client=jane)

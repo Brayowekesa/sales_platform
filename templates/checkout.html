@@ -231,7 +231,7 @@
                                 {{ form.save_address(class="custom-control-input", id="save_address") }}
                                 <label class="custom-control-label" for="save_address">Save this address as</label>
                             </div>
-                            {{ form.save_label(class="form-control form-control-sm save-label-input" + (" is-invalid" if form.save_label.errors else ""), id="save_label", maxlength="30", list="address-labels", placeholder="Home", autocomplete="off") }}
+                            {{ form.save_label(class="form-control form-control-sm save-label-input" + (" is-invalid" if form.save_label.errors else ""), id="save_label", maxlength="30", list="address-labels", placeholder="Home", autocomplete="off", **{"aria-label": "Name for this address"}) }}
                             <datalist id="address-labels">
                                 {% for l in label_suggestions + gift_label_suggestions %}<option value="{{ l }}">{% endfor %}
                             </datalist>

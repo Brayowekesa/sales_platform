@@ -396,6 +396,7 @@ tr.is-clickable{cursor:pointer}
 @media(max-width:575.98px){
   .search-inline{width:100%}
   .search-inline .form-control{min-width:0;flex:1 1 100%}
+  .search-inline input[type=search].form-control{flex-basis:calc(100% - 3.5rem)}   /* the search button fits beside it */
   .search-inline select.form-control{flex:1 1 calc(50% - .2rem)}
 }
 

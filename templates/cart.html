@@ -92,8 +92,8 @@
                 {% if delivery_hint %}
                 <p class="free-delivery-note{{ ' is-free' if not delivery_hint.left }}" id="free-delivery-note">
                     <i class="fas {{ 'fa-check-circle' if not delivery_hint.left else 'fa-truck' }}" aria-hidden="true"></i>
-                    {% if delivery_hint.left %}Add <strong>{{ delivery_hint.left|money }}</strong> more for free delivery in {{ delivery_hint.where }}.
-                    {% else %}Free delivery in {{ delivery_hint.where }}: your items come to over {{ delivery_hint.over|money }}.{% endif %}
+                    <span>{% if delivery_hint.left %}Add <strong>{{ delivery_hint.left|money }}</strong> more for free delivery in {{ delivery_hint.where }}.
+                    {% else %}Free delivery in {{ delivery_hint.where }}: your items come to over {{ delivery_hint.over|money }}.{% endif %}</span>
                 </p>
                 {% endif %}
                 <a href="{{ url_for('orders.checkout') }}" class="btn btn-cart btn-block btn-lg mt-3" id="cart-checkout"><i class="fas fa-lock mr-1" aria-hidden="true"></i> Proceed to checkout</a>
