@@ -5,13 +5,14 @@
 """
 from shop import statuses as S
 from shop.payments import CheckoutError
-from shop.wallet import REFERENCE_RE, clean_reference, money
+from shop.wallet import REFERENCE_RE, clean_reference, money, typed_money
 
 
 class RefundError(Exception):
     """A refund problem with a message that is safe to show staff."""
 
 
+GUEST_NO_WALLET = 'This customer ordered without an account, so they have no wallet. Send the money by M-Pesa.'
 REFUND_METHODS = {'mpesa': 'M-Pesa', 'cash': 'cash', 'wallet': 'wallet'}
 
 
@@ -75,7 +76,7 @@ def on_refunded(conn, order_id):
         conn.execute(f"UPDATE orders SET payment_status = '{S.PAY_REFUNDED}', refund_due = 0 WHERE id = ?", (order_id,))
 
 
-def record_refund(conn, order_id, amount, method, reference, staff_id):
+def record_refund(conn, order_id, amount, method, reference, staff_id, seen_due=None):
     """Staff sent (part of) the refund due. Returns what is still due."""
     from shop import wallet
     from shop.payments import record_order_status
@@ -86,8 +87,14 @@ def record_refund(conn, order_id, amount, method, reference, staff_id):
     if o['payment_status'] not in (S.REFUND_DUE, S.PARTLY_REFUNDED) or due <= 0:
         raise RefundError('No refund is due on this order.')
     try:
-        amount = money(amount)
-    except (TypeError, ValueError):
+        changed = seen_due not in (None, '') and abs(typed_money(seen_due) - due) > 0.004
+    except ValueError:
+        changed = False
+    if changed:                      # a double press, or a second member of staff
+        raise RefundError(f'A refund was just recorded on this order: KSh {due:,.0f} is still due. Check it before you send more.')
+    try:
+        amount = typed_money(amount)
+    except ValueError:
         raise RefundError('Enter the amount in shillings.')
     if amount <= 0:
         raise RefundError('Enter an amount above 0.')
@@ -97,10 +104,14 @@ def record_refund(conn, order_id, amount, method, reference, staff_id):
         raise RefundError('Choose how the money was sent back.')
     reference = clean_reference(reference)
     if method == 'wallet':
+        if conn.execute('SELECT is_guest FROM users WHERE id = ?', (o['user_id'],)).fetchone()[0]:
+            raise RefundError(GUEST_NO_WALLET)
         reference = None
         wallet._add(conn, o['user_id'], amount, 'refund', f'Refund for order #{order_id}', order_id=order_id, staff_id=staff_id)
     elif not REFERENCE_RE.match(reference):
         raise RefundError('Enter the M-Pesa code of the money you sent back (or CASH-... for cash).')
+    elif conn.execute('SELECT 1 FROM refunds WHERE order_id = ? AND reference = ?', (order_id, reference)).fetchone():
+        raise RefundError(f'{reference} is already recorded as a refund on this order.')
     left = money(due - amount)
     closed = o['status'] in (S.CANCELLED, S.PAYMENT_FAILED, S.REFUNDED)
     # An open order that was paid twice keeps its first payment: once the extra is back it is simply paid

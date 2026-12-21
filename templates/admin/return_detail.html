@@ -83,20 +83,20 @@
                     <textarea id="note-received" name="note" class="form-control" rows="2" maxlength="1000"></textarea>
                     <button type="submit" class="btn btn-primary btn-sm mt-2">Mark received</button>
                 </form>
-                <form id="form-refunded" method="POST" action="{{ post }}" class="return-form" hidden>
+                <form id="form-refunded" method="POST" action="{{ post }}" class="return-form js-once" hidden>
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="refunded">
                     <div class="form-row">
                         <div class="col-6"><label for="refund_amount" class="form-label">Amount refunded (KSh)</label>
-                            <input type="number" id="refund_amount" name="refund_amount" class="form-control" min="1" max="{{ r.refund_cap|round(0, 'floor')|int }}" step="1" value="{{ r.refund_cap|round(0, 'floor')|int }}" required>
+                            <input type="number" id="refund_amount" name="refund_amount" class="form-control" min="1" max="{{ '%.2f'|format(r.refund_cap)|replace('.00', '') }}" step="0.01" value="{{ '%.2f'|format(r.refund_cap)|replace('.00', '') }}" required>
                             <small class="form-text text-muted">At most {{ r.refund_cap|money }}.</small></div>
-                        <div class="col-6"><label for="refund_ref" class="form-label">M-Pesa code <span class="text-muted">(optional)</span></label>
+                        <div class="col-6"><label for="refund_ref" class="form-label">M-Pesa code (or CASH-...)</label>
                             <input type="text" id="refund_ref" name="refund_ref" class="form-control text-uppercase" maxlength="30" placeholder="e.g. SLK4H7X2PQ"></div>
                     </div>
-                    <div class="mt-2">
+                    <div class="mt-2"{% if r.is_guest %} hidden{% endif %}>
                         <div class="custom-control custom-radio custom-control-inline"><input type="radio" id="refund_to_mpesa" name="refund_to" value="mpesa" class="custom-control-input" checked><label class="custom-control-label" for="refund_to_mpesa">I sent it to their M-Pesa</label></div>
                         <div class="custom-control custom-radio custom-control-inline"><input type="radio" id="refund_to_wallet" name="refund_to" value="wallet" class="custom-control-input"><label class="custom-control-label" for="refund_to_wallet">Put it in their wallet</label></div>
                     </div>
-                    <small class="form-text text-muted">M-Pesa: send the money first (M-Pesa reversal or B2C/send money), then record it here. Wallet: it's added to their wallet straight away, to spend or ask back later. Order total was {{ r.order_total|money }}.</small>
+                    <small class="form-text text-muted">M-Pesa: send the money first (M-Pesa reversal or B2C/send money), then record it here. {% if r.is_guest %}They ordered without an account, so they have no wallet.{% else %}Wallet: no code needed, it's added to their wallet straight away, to spend or ask back later.{% endif %} Order total was {{ r.order_total|money }}.</small>
                     <label for="note-refunded" class="form-label mt-2">Note <span class="text-muted">(optional)</span></label>
                     <textarea id="note-refunded" name="note" class="form-control" rows="2" maxlength="1000"></textarea>
                     <button type="submit" class="btn btn-success btn-sm mt-2">Record the refund</button>

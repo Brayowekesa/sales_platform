@@ -247,16 +247,19 @@ def refund(conn, b, amount, staff_id=None, why='cancelled'):
 
 def record_mpesa_refund(conn, b, amount, reference, staff_name):
     """The owner sent money owed on a booking back by M-Pesa (a guest's cancelled deposit, or a late payment)."""
-    from shop.wallet import REFERENCE_RE, clean_reference
+    from shop.wallet import REFERENCE_RE, clean_reference, typed_money
     try:
-        amount = money(amount)
-    except (TypeError, ValueError):
+        amount = typed_money(amount)
+    except ValueError:
         amount = 0
     if amount <= 0 or amount > money(b['refund_due']) + 0.01:
         raise SV.BookingError(f"Enter an amount up to the KSh {money(b['refund_due']):,.0f} owed.")
     reference = clean_reference(reference)
     if not REFERENCE_RE.match(reference):
         raise SV.BookingError('Enter the M-Pesa code of the money you sent back.')
+    if conn.execute('SELECT 1 FROM booking_payments WHERE booking_id = ? AND result_desc = ?',
+                    (b['id'], f'Sent back by M-Pesa ({reference})')).fetchone():
+        raise SV.BookingError(f'{reference} is already recorded as a refund on this booking.')
     conn.execute('UPDATE service_bookings SET refund_due = ?, refunded_amount = refunded_amount + ? WHERE id = ?',
                  (money(b['refund_due'] - amount), amount, b['id']))
     record(conn, b['id'], 'refund', amount, REFUNDED, f'Sent back by M-Pesa ({reference})')

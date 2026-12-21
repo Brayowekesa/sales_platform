@@ -15,7 +15,7 @@ def refund(login, db, checkout_details, amount):
     rid = db().execute('SELECT MAX(id) FROM return_requests').fetchone()[0]
     admin = login('admin', 'adminpass')
     admin.post(f'/admin/returns/{rid}', data={'status': 'approved', 'note': 'ok'})
-    admin.post(f'/admin/returns/{rid}', data={'status': 'refunded', 'refund_amount': str(amount)})
+    admin.post(f'/admin/returns/{rid}', data={'status': 'refunded', 'refund_amount': str(amount), 'refund_ref': 'CASH-0412'})
     return admin, oid
 
 
