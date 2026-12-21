@@ -2,6 +2,17 @@
 {# Page for riders (no account). Shows only what's needed to deliver, and takes the customer's PIN. #}
 {% block title %}{{ title }} - {{ SITE_NAME }}{% endblock %}
 {% block meta_description %}Delivery confirmation{% endblock %}
+{% macro shop_contact(text) %}
+{% if SHOP.phone or SHOP.whatsapp_link %}
+<div class="rider-shop">
+    <span>Need help? Contact the shop.</span>
+    <div class="rider-contact">
+        {% if SHOP.phone %}<a class="btn btn-outline-primary" href="tel:{{ SHOP.phone }}"><i class="fas fa-phone-alt mr-1" aria-hidden="true"></i> Call the shop</a>{% endif %}
+        {% if SHOP.whatsapp_link %}<a class="btn btn-outline-primary" href="{{ SHOP.whatsapp_link }}?text={{ text|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> WhatsApp the shop</a>{% endif %}
+    </div>
+</div>
+{% endif %}
+{% endmacro %}
 {% block content %}
 <div class="rider-page">
     <div class="rider-brand"><img src="{{ url_for('static', filename='images/logo_dark.png') }}" alt="{{ SITE_NAME }}"></div>
@@ -11,54 +22,75 @@
             <h1>This delivery link has expired</h1>
             <p class="text-muted mb-0">Ask the shop to send you a new link.</p>
         </div>
+        {{ shop_contact('Hi, my delivery link has expired. Please send me a new one.') }}
     {% else %}
         <div class="rider-card">
             <span class="rider-kicker">Delivery</span>
-            <h1>Order #{{ order.id }}</h1>
+            <h1>{{ order_no(order) }}</h1>
             {% if order.status == 'Delivered' or (result and result[0]) %}
                 <div class="rider-done"><i class="fas fa-check-circle"></i>
-                    <div><strong>Delivered</strong><p class="mb-0">{{ result[1] if result else 'This order is already marked delivered.' }}</p></div>
+                    <div><strong>Delivered</strong><p class="mb-0">{{ result[1] if result and result[0] else 'This order is already marked delivered.' }}</p></div>
                 </div>
             {% elif order.status != 'Shipped' %}
                 <p class="text-muted">This order isn't out for delivery right now. Check with the shop.</p>
             {% else %}
-                {% if order.payment_method == 'Cash on Delivery' %}
+                {% if report %}
+                <div class="rider-note{{ ' is-problem' if not report[0] }}" id="report" role="status">{{ report[1] }}</div>
+                {% endif %}
+                {% if collect %}
                 <div class="rider-collect">
                     <span class="rider-collect-label">Collect from the {{ 'receiver' if order.is_gift else 'customer' }}</span>
-                    <strong class="rider-collect-amount">{{ order.total_amount|money }}</strong>
-                    <span>Cash or M-Pesa, before you hand over the parcel</span>
+                    <strong class="rider-collect-amount">{{ collect|money }}</strong>
+                    <span>{{ 'Cash or M-Pesa' if till else 'Take the money' }} before you hand over the parcel</span>
+                    {% if till %}<span>M-Pesa: Lipa na M-Pesa, Buy Goods, till <strong>{{ till }}</strong></span>{% endif %}
                 </div>
                 {% else %}
                 <div class="rider-collect is-paid">
                     <span class="rider-collect-label"><i class="fas fa-check-circle" aria-hidden="true"></i> Already paid</span>
-                    <span>Paid with {{ order.payment_method or 'M-Pesa' }}. Don't collect any money.</span>
+                    <span>Don't collect any money.</span>
                 </div>
                 {% endif %}
                 <dl class="rider-facts">
                     <dt>{{ 'Receiver' if order.is_gift else 'Customer' }}</dt><dd>{{ order.contact_name }}{% if order.is_gift %} <span class="rider-gift"><i class="fas fa-gift"></i> Gift from {{ order.sender_name }}</span>{% endif %}</dd>
                     <dt>Phone</dt><dd>{{ order.contact_phone }}</dd>
                     <dt>Area</dt><dd>{{ order.delivery_zone }}</dd>
-                    {% if order.delivery_method != 'pickup' %}<dt>Address</dt><dd class="pre-line">{{ order.shipping_address }}</dd>{% endif %}
+                    {% if order.delivery_method != 'pickup' and order.shipping_address %}<dt>Address</dt><dd class="pre-line">{{ order.shipping_address }}</dd>{% endif %}
                     {% if order.delivery_landmark %}<dt>Landmark</dt><dd>{{ order.delivery_landmark }}</dd>{% endif %}
                     <dt>Items</dt><dd>{% for i in items %}{{ i.quantity }} × {{ i.name }}{% if i.variant_label %} <strong class="rider-variant">({{ i.variant_label }})</strong>{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>
                 </dl>
                 {% set wa = order.contact_phone|replace('+', '')|replace(' ', '') %}{% set wa = ('254' ~ wa[1:]) if wa.startswith('0') else wa %}
                 <div class="rider-contact">
                     <a class="btn btn-primary" href="tel:{{ order.contact_phone }}"><i class="fas fa-phone-alt mr-1" aria-hidden="true"></i> Call {{ order.contact_name.split(' ')[0] if order.contact_name else 'customer' }}</a>
-                    <a class="btn btn-whatsapp" href="https://wa.me/{{ wa }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> WhatsApp</a>
+                    <a class="btn btn-whatsapp" href="https://wa.me/{{ wa }}?text={{ ('Hi ' ~ (order.contact_name or '').split(' ')[0] ~ ', I am bringing your parcel from ' ~ SITE_NAME ~ ' (' ~ order_no(order) ~ ').')|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> WhatsApp</a>
                 </div>
                 {% if order.delivery_lat is not none and order.delivery_lng is not none %}
-                <a class="btn btn-primary btn-block mb-3" href="https://www.google.com/maps/search/?api=1&query={{ order.delivery_lat }},{{ order.delivery_lng }}" target="_blank" rel="noopener"><i class="fas fa-map-marked-alt mr-1"></i> Open in Google Maps</a>
+                <a class="btn btn-primary btn-block mb-3" href="https://www.google.com/maps/search/?api=1&query={{ order.delivery_lat }},{{ order.delivery_lng }}" target="_blank" rel="noopener"><i class="fas fa-map-marked-alt mr-1" aria-hidden="true"></i> Open in Google Maps</a>
+                {% elif order.delivery_method != 'pickup' and order.shipping_address %}
+                <a class="btn btn-outline-primary btn-block mb-3" href="https://www.google.com/maps/search/?api=1&query={{ (order.shipping_address ~ ' ' ~ (order.delivery_zone or ''))|replace('\n', ' ')|urlencode }}" target="_blank" rel="noopener"><i class="fas fa-map-marked-alt mr-1" aria-hidden="true"></i> Find it on Google Maps</a>
                 {% endif %}
-                <form method="POST" action="{{ url_for('orders.rider_delivery', token=token) }}" class="rider-pin-form" autocomplete="off">
+                <form method="POST" action="{{ url_for('orders.rider_delivery', token=token) }}#deliver" class="rider-pin-form" id="deliver" autocomplete="off">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <label for="pin">When you hand over the parcel, ask the customer for their <strong>4-digit PIN</strong>:</label>
-                    <input type="text" id="pin" name="pin" class="form-control form-control-lg code-input" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required placeholder="····">
-                    {% if result and not result[0] %}<div class="text-danger font-weight-bold mt-2">{{ result[1] }}</div>{% endif %}
+                    <input type="text" id="pin" name="pin" class="form-control form-control-lg code-input" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required placeholder="····"{% if result and not result[0] %} aria-describedby="pin-error" autofocus{% endif %}>
+                    {% if result and not result[0] %}<div class="text-danger font-weight-bold mt-2" id="pin-error" role="alert">{{ result[1] }}</div>{% endif %}
                     <button class="btn btn-cart btn-lg btn-block mt-3"><i class="fas fa-check mr-1"></i> Confirm delivered</button>
                 </form>
+                <details class="rider-problem"{% if report and not report[0] %} open{% endif %}>
+                    <summary>Can't deliver this parcel? <i class="fas fa-chevron-down" aria-hidden="true"></i></summary>
+                    <form method="POST" action="{{ url_for('orders.rider_delivery', token=token) }}#report">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <fieldset>
+                            <legend>What happened?</legend>
+                            {% for key, reason in reasons.items() %}
+                            <label class="rider-reason"><input type="radio" name="reason" value="{{ key }}" required> {{ reason[0] }}</label>
+                            {% endfor %}
+                        </fieldset>
+                        <button class="btn btn-primary btn-block mt-2">Tell the shop</button>
+                    </form>
+                </details>
             {% endif %}
         </div>
+        {{ shop_contact('Hi, I have a question about delivery ' ~ order_no(order) ~ '.') }}
     {% endif %}
 </div>
 {% endblock %}

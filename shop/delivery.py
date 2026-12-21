@@ -102,3 +102,51 @@ def order_from_rider_token(token):
     except (BadSignature, SignatureExpired, KeyError, TypeError, ValueError):
         return None
     return order_id if hmac.compare_digest(str(data.get('p', '')), _pin_tag(order_id)) else None
+
+
+# --- The rider could not deliver ---
+# key: (what the rider picks, what the customer reads in the order's updates)
+FAIL_REASONS = {
+    'no_answer': ('Nobody answers the phone', 'The rider could not reach anyone by phone. We will call to plan another delivery.'),
+    'later': ('They want another time', 'Another delivery time was asked for. We will call to agree on it.'),
+    'address': ("I can't find the address", 'The rider could not find the address. We will call for directions.'),
+    'no_money': ("They can't pay now", 'The payment was not ready. We will call to plan another delivery.'),
+    'refused': ("They don't want the parcel", 'The parcel was not accepted. We will call about it.'),
+}
+MAX_FAIL_REPORTS_PER_DAY = 6
+
+
+def report_failed_delivery(order_id, reason):
+    """The rider says why the parcel wasn't handed over: shown in the order's updates, and staff get an alert.
+    The order stays Shipped, so the same link and PIN still work if the customer calls back. Returns (ok, message)."""
+    from shop import alerts, statuses as S
+    from shop.db import get_db_connection
+    from shop.payments import record_order_status
+    from shop.security import log_activity, rate_limited, record_rate_event
+    if reason not in FAIL_REASONS:
+        return False, 'Choose what happened.'
+    label, note = FAIL_REASONS[reason]
+    key = f'order:{order_id}'
+    if rate_limited('delivery_fail', f'{key}:{reason}', 1, 10) or rate_limited('delivery_fail', key, MAX_FAIL_REPORTS_PER_DAY, 24 * 60):
+        return True, 'This is already saved for the shop. Call them if you need an answer now.'       # tapped twice
+    with get_db_connection() as conn:
+        order = conn.execute('SELECT status FROM orders WHERE id = ?', (order_id,)).fetchone()
+        if not order or order['status'] != S.SHIPPED:
+            return False, "This order isn't out for delivery right now. Check with the shop."
+        record_order_status(conn, order_id, S.DELIVERY_ATTEMPTED, note)
+        conn.commit()
+    record_rate_event('delivery_fail', f'{key}:{reason}')
+    record_rate_event('delivery_fail', key)
+    log_activity('Rider could not deliver', details=f'Order ID: {order_id}, {label}')
+    sent = alerts.delivery_problem(order_id, label)
+    if not sent or not any(sent.values()):          # no alert phone or email set up (or SMS held back at night)
+        return True, 'Saved for the shop. Please also call or WhatsApp them now, so they see it. Keep the parcel until they answer.'
+    return True, 'Thank you, the shop has been told and will call the customer. Keep the parcel until the shop calls you.'
+
+
+def failed_deliveries(conn):
+    """Orders still out for delivery whose latest update is a failed attempt: staff need to call the customer."""
+    from shop import statuses as S
+    return conn.execute('''SELECT o.id, o.contact_name, h.note, h.created_at FROM orders o
+                           JOIN order_status_history h ON h.id = (SELECT MAX(id) FROM order_status_history WHERE order_id = o.id)
+                           WHERE o.status = ? AND h.status = ? ORDER BY h.id''', (S.SHIPPED, S.DELIVERY_ATTEMPTED)).fetchall()

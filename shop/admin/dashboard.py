@@ -8,6 +8,7 @@ from shop import categories as shop_categories, revenue, roles, security
 from shop.db import DatabaseError, get_db_connection
 from shop.helpers import SHOP_TZ
 from shop.security import admin_required
+from shop.delivery import failed_deliveries
 from shop.variants import variant_label
 
 from shop.admin import bp
@@ -122,6 +123,7 @@ def admin_dashboard():
         jobs = SV.jobs_today(conn)
         if jobs is not None:
             jobs['money'] = revenue.service_received(conn, since)
+        not_delivered = failed_deliveries(conn)
 
 
         # Recent Orders (Last 5)
@@ -227,7 +229,7 @@ def admin_dashboard():
     return render_template(
         'admin/dashboard.html',
         setup_missing=setup_missing,
-        backup=backup_status(),
+        backup=backup_status(), not_delivered=not_delivered,
         title='Admin Dashboard',
         total_sales=total_sales,
         total_users=total_users,

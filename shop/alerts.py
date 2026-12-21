@@ -238,15 +238,24 @@ def order_event(order_id, event):
 def payment_problem(order_id, what):
     """Money that needs a person: an underpayment, or a payment after the order was closed.
     Sent whatever the alert choices are (only quiet hours hold back the SMS). Never raises."""
+    return _needs_a_person(order_id, 'Payment needs checking', what)
+
+
+def delivery_problem(order_id, what):
+    """The rider could not hand over a parcel. Sent whatever the alert choices are: a rider is waiting. Never raises."""
+    return _needs_a_person(order_id, 'Not delivered', f'the rider could not deliver ("{what}"). Call the customer')
+
+
+def _needs_a_person(order_id, subject, what):
     try:
         settings = get_shop_settings()
         if not (phones(settings) or settings.get('alert_email')):
             return None
         link = public_url('admin.admin_order_details', order_id=order_id)
-        return deliver(f'Payment needs checking: order #{order_id} - {SITE_NAME}',
+        return deliver(f'{subject}: order #{order_id} - {SITE_NAME}',
                        f'{SITE_NAME}: order #{order_id}: {what}. Check it: {link}', settings)
     except Exception as e:
-        current_app.logger.exception(f'Payment alert for #{order_id} failed: {e}')
+        current_app.logger.exception(f'Alert "{subject}" for #{order_id} failed: {e}')
     return None
 
 
