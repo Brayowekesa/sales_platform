@@ -25,6 +25,7 @@ SORT_ORDERS = {
     'price_low': 'price ASC, id DESC',
     'price_high': 'price DESC, id DESC',
 }
+SEARCH_PER_PAGE = 20      # full rows on phones (2), tablets (4) and computers (5)
 
 
 
@@ -373,42 +374,43 @@ def add_review(product_id):
 
 @bp.route('/search')  # public: visitors can browse without an account
 def search():
-    query = request.args.get('query', '').strip()
-    page = max(1, min(request.args.get('page', 1, type=int), 10000))   # a huge or negative page can't break the query
-    per_page = 10 # Number of search results per page
-
+    # one line, no control characters (PostgreSQL refuses a NUL byte), not endless
+    query = ' '.join(re.sub(r'[\x00-\x1f\x7f]', ' ', request.args.get('query', '')).split())[:100]
     if not query:
         # No search term yet (e.g. the search icon on phones): show the search box and categories
-        return render_template('search_results.html', query=query, results=[], title='Search', total_results=0, total_pages=0, endpoint='store.search', query_params={'query': query})
+        return render_template('search_results.html', query='', results=[], title='Search', total_results=0)
 
-
-    query = query[:100]
+    page = max(1, min(request.args.get('page', 1, type=int), 10000))   # a huge or negative page can't break the query
+    sort = request.args.get('sort') if request.args.get('sort') in product_search.SORTS else 'best'
     with get_db_connection() as conn:
-        # ranked on PostgreSQL, name matches first on SQLite; on sale only, in stock first (shop/search.py)
-        total_results, results = product_search.find(conn, query, per_page, (page - 1) * per_page)
-        if not total_results and page == 1:
+        found = product_search.find(conn, query, SEARCH_PER_PAGE, page, sort)
+        if page == 1 and sort == 'best' and (found.partial or not found.total):
             product_search.record_miss(conn, query, local_today().isoformat())    # owner sees it under Reports > Visitors
-
-    total_pages = (total_results + per_page - 1) // per_page if total_results > 0 else 0
-    
-    if query: # Only log if there was an actual query
-        log_activity("Search performed", user_id=current_user.id if current_user.is_authenticated else None, details=f"Query: {query}")
-
-    # Prepare query_params for pagination
-    pagination_query_params = {'query': query}
-
+        services = matching_services(conn, query) if found.partial or not found.total else []
+    log_activity("Search performed", user_id=current_user.id if current_user.is_authenticated else None, details=f"Query: {query}")
     return render_template(
         'search_results.html',
         query=query,
-        results=results,
-        current_page=page,
-        total_pages=total_pages,
-        total_results=total_results,
+        results=found.rows,
+        corrected=found.corrected,
+        partial=found.partial,
+        services=services,
+        current_page=found.page,
+        current_sort=sort,
+        total_pages=(found.total + SEARCH_PER_PAGE - 1) // SEARCH_PER_PAGE,
+        total_results=found.total,
         title=f'Search for "{query}"',
-        endpoint='store.search',                       # <-- ADDED for pagination
-        query_params=pagination_query_params,   # <-- ADDED for pagination
+        endpoint='store.search',
+        query_params={'query': query, **({'sort': sort} if sort != 'best' else {})},
         wishlist_ids=wishlist_ids_for_user(),
     )
+
+
+def matching_services(conn, query):
+    """Someone searching "tv repair" wants a technician, not a product: the services with that word in their name."""
+    from shop import services
+    wanted = {w for w in product_search.words_of(query) if len(w) > 3}
+    return [s for s in services.list_services(conn) if wanted & set(product_search.words_of(s['name']))][:3] if wanted else []
 
 
 def wishlist_ids_for_user():

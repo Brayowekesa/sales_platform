@@ -874,6 +874,8 @@ body.with-navbar{padding-top:62px}
 .search-big .btn{flex:none;min-height:48px}
 .search-empty-label{color:var(--muted);font-size:.85rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin:1.25rem 0 .5rem}
 .category-chips.is-wrapping{flex-wrap:wrap;justify-content:center;overflow:visible}
+.search-sort{justify-content:space-between;margin-bottom:.75rem}
+.search-services{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:1rem}
 .search-page .product-grid-5-per-line{margin-top:.25rem}
 
 /* ----- Product page ----- */

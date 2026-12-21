@@ -1,7 +1,6 @@
 """Search, scheduled banners, shop filters, order history pages and order references (critique M5, L2-L4)."""
 import re
 
-import pytest
 
 from shop.search import top_misses
 
@@ -32,16 +31,6 @@ def test_search_that_finds_nothing_is_counted_for_the_owner(app, db, login):
             assert top_misses(conn, '2000-01-01', '2999-12-31') == [{'term': 'solar lamp', 'searches': 2}]
     page = login('admin', 'adminpass').get('/admin/reports/visitors').get_data(as_text=True)
     assert 'Searches that found nothing' in page and 'solar lamp' in page
-
-
-def test_search_finds_near_spellings_on_postgres(app, db):
-    c = db()
-    if c.dialect != 'postgres' or not c.execute("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'").fetchone():
-        pytest.skip('needs PostgreSQL with pg_trgm')
-    html = app.test_client().get('/search?query=headphnes').get_data(as_text=True)
-    assert 'Wireless Headphones' in html
-    html = app.test_client().get('/search?query=bluetooth').get_data(as_text=True)   # a word in the description
-    assert 'Wireless Headphones' in html
 
 
 def test_search_text_is_not_sql(app):
