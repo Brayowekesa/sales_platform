@@ -141,3 +141,21 @@ def test_pickup_order_says_ready_for_pickup(login, db, checkout_details):
     oid = place_order(login, db, checkout_details)
     page = login('admin', 'adminpass').get(f'/admin/orders/{oid}').get_data(as_text=True)
     assert 'Ready for pickup' in page.split('id="main-step-form"')[1].split('</form>')[0]
+
+
+def test_orders_list_shows_what_was_bought_and_the_row_opens_the_order(login, db, checkout_details):
+    jane = login('jane', 'janepass')
+    jane.post('/cart/add/3', data={'quantity': 2})
+    jane.post('/cart/add/5', data={'quantity': 1})
+    jane.post('/cart/add/7', data={'quantity': 1})
+    jane.post('/checkout', data={**checkout_details, 'payment_method': 'Cash on Delivery'})
+    page = login('admin', 'adminpass').get('/admin/orders').get_data(as_text=True)
+    assert 'class="row-link"' in page and 'stretched-link' in page
+    assert '<span class="cell-items">2 x Cotton T-Shirt, Electric Kettle +1 more</span>' in page
+
+
+def test_items_summary_words():
+    from shop.admin.sales import items_summary
+    assert items_summary([]) == ''
+    assert items_summary([{'quantity': 1, 'name': 'Kettle', 'variant_label': None}]) == 'Kettle'
+    assert items_summary([{'quantity': 1, 'name': 'T-shirt', 'variant_label': 'M'}]) == 'T-shirt (M)'

@@ -44,6 +44,14 @@ def order_list_filters(args):
     return (' WHERE ' + ' AND '.join(conditions)) if conditions else '', params, query_params, search
 
 
+def items_summary(rows, show=2):
+    """"2 x Kettle, T-shirt (M) +1 more" for the orders list; '' for an order with no items."""
+    parts = [(f"{r['quantity']} x " if r['quantity'] > 1 else '') + r['name'] + (f" ({r['variant_label']})" if r['variant_label'] else '')
+             for r in rows[:show]]
+    more = len(rows) - show
+    return ', '.join(parts) + (f' +{more} more' if more > 0 else '')
+
+
 @bp.route('/orders')
 @login_required
 @admin_required
@@ -100,7 +108,18 @@ def admin_orders():
                     except ValueError:
                         current_app.logger.warning(f"Could not read order_date {order_dict['order_date']!r} of order {order_dict['id']}")
                 orders.append(order_dict)
-            
+            # What was bought, so staff can pack from the list ("2 x Kettle, T-shirt (M) +1 more")
+            if orders:
+                ids = [o['id'] for o in orders]
+                lines = {}
+                for r in conn.execute(f'''SELECT oi.order_id, oi.quantity, oi.variant_label, p.name FROM order_items oi
+                                          JOIN products p ON p.id = oi.product_id
+                                          WHERE oi.order_id IN ({','.join('?' * len(ids))}) ORDER BY oi.order_id, oi.id''',
+                                      ids).fetchall():
+                    lines.setdefault(r['order_id'], []).append(r)
+                for o in orders:
+                    o['items_summary'] = items_summary(lines.get(o['id'], []))
+
             total_pages = (total_orders_count + per_page - 1) // per_page if total_orders_count > 0 else 0
             
             # Get distinct statuses for the filter dropdown

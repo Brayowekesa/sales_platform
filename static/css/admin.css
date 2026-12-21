@@ -509,3 +509,21 @@ body.admin-rail #admin-sidebar .nav-group-label{padding:.4rem 0;border-top:1px s
 .other-changes>summary{cursor:pointer;font-weight:600;color:var(--brand,#1677c4);padding:.35rem 0}
 .other-changes[open]>summary{margin-bottom:.5rem}
 .main-step-btn{font-weight:700}
+
+/* Orders list: what was bought under the customer, and the whole row/card opens the order */
+.cell-items{display:block;font-size:.82rem;margin-top:.15rem;color:var(--ink)}
+.admin-table tr.row-link{position:relative;cursor:pointer}
+.admin-table tr.row-link .row-actions{position:relative;z-index:2}
+/* Phones: a compact card (about half the old height) - number, status and total on top, date and payment on one line */
+@media(max-width:767.98px){
+  #dataTableOrders tr.row-link{display:grid;grid-template-columns:auto 1fr auto;column-gap:.6rem;row-gap:.1rem;padding:.55rem .8rem}
+  #dataTableOrders tr.row-link td{grid-column:1 / -1}
+  #dataTableOrders tr.row-link td:first-child{grid-column:1;grid-row:1}
+  #dataTableOrders tr.row-link td:nth-child(5){grid-column:2;grid-row:1}
+  #dataTableOrders tr.row-link td.col-money{grid-column:3;grid-row:1;text-align:right!important}
+  #dataTableOrders tr.row-link td.col-money:before,#dataTableOrders tr.row-link td[data-label]:before{content:none}
+  #dataTableOrders tr.row-link td.col-date,#dataTableOrders tr.row-link td[data-label="Payment"]{display:inline;grid-column:auto;font-size:.78rem;color:var(--muted)}
+  #dataTableOrders tr.row-link td.col-date{grid-column:1 / 3}
+  #dataTableOrders tr.row-link td[data-label="Payment"]{grid-column:3;text-align:right!important}
+  #dataTableOrders tr.row-link td.col-actions{display:none}
+}
