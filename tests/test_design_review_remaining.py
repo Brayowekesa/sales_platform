@@ -70,3 +70,24 @@ def test_phone_checkout_can_fold_the_areas_not_picked(login, db):
     jane.post('/cart/add/3', data={'quantity': 1})
     page = jane.get('/checkout').get_data(as_text=True)
     assert 'id="zone-list"' in page and 'id="zone-change"' in page and 'Change delivery area' in page
+
+
+def test_wallet_and_invite_pages_show_all_the_customers_money(login, db):
+    jane = login('jane', 'janepass')
+    assert 'id="wallet-credit"' not in jane.get('/account/wallet').get_data(as_text=True)   # no credit: nothing extra
+    c = db()
+    c.execute("INSERT INTO credits (user_id, amount, kind) VALUES (2, 200, 'welcome')")
+    c.execute("INSERT INTO wallet_entries (user_id, amount, kind, note) VALUES (2, 500, 'topup', 'x')")
+    c.commit()
+    page = jane.get('/account/wallet').get_data(as_text=True)
+    box = page.split('id="wallet-credit"')[1].split('</div>\n    {% endif %}')[0]
+    assert 'Invite credit' in box and 'KSh 200' in box and 'Altogether you have <strong>KSh 700</strong>' in box
+    page = jane.get('/account/invite').get_data(as_text=True)
+    assert 'id="invite-wallet"' in page and 'KSh 700 altogether' in page
+
+
+def test_phone_menu_links_straight_to_orders_wallet_and_invites(login):
+    page = login('jane', 'janepass').get('/').get_data(as_text=True)
+    menu = page.split('id="navbarNav"')[1].split('id="userDropdown"')[0]
+    for text in ('My orders', 'My wallet', 'Invite friends'):
+        assert text in menu

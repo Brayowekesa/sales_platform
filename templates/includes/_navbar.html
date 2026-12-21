@@ -75,6 +75,10 @@
                         <a class="nav-link" href="{{ url_for(staff_home()) }}" title="Admin"><i class="fas fa-user-shield" aria-hidden="true"></i> <span class="nav-label">Admin</span></a>
                     </li>
                     {% endif %}
+                    {# Phones: the pages people look for most, without opening the account menu first #}
+                    <li class="nav-item d-lg-none"><a class="nav-link" href="{{ url_for('orders.order_history') }}"><i class="fas fa-receipt" aria-hidden="true"></i> My orders</a></li>
+                    <li class="nav-item d-lg-none"><a class="nav-link" href="{{ url_for('account.wallet_page') }}"><i class="fas fa-wallet" aria-hidden="true"></i> My wallet</a></li>
+                    <li class="nav-item d-lg-none"><a class="nav-link" href="{{ url_for('account.invite') }}"><i class="fas fa-gift" aria-hidden="true"></i> Invite friends</a></li>
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                            <i class="fas fa-user mr-1" aria-hidden="true"></i> <span class="nav-username">{{ current_user.username }}</span>

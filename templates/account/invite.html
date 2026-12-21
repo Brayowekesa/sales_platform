@@ -29,6 +29,7 @@
         <div><strong>{{ summary.ordered }}</strong><span>got their first order</span></div>
         <div><strong>{{ summary.balance|money }}</strong><span>credit to spend</span></div>
     </div>
+    {% if wallet_balance %}<p class="small text-muted" id="invite-wallet">You also have <strong>{{ wallet_balance|money }}</strong> in your <a href="{{ url_for('account.wallet_page') }}">wallet</a>, so {{ (wallet_balance + summary.balance)|money }} altogether.</p>{% endif %}
 
     <div class="info-card">
         <h2 class="h6 mb-2">How it works</h2>
