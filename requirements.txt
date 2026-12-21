@@ -12,7 +12,7 @@ psycopg[binary,pool]>=3.3.9,<4
 gunicorn>=22,<24; platform_system != "Windows"
 pyotp>=2.12.4,<3
 qrcode>=8.2,<9
-sentry-sdk[flask]>=3.0.2,<4
+sentry-sdk[flask]>=3.1.0,<4
 Pillow>=13,<14
 openpyxl>=3.1.5,<4      # Excel (.xlsx) product import and order/stock downloads
 defusedxml>=0.7.1,<1    # openpyxl uses it automatically to read uploaded .xlsx files safely
