@@ -2,8 +2,10 @@
 import io
 import os
 import socket
+from types import SimpleNamespace
 
 import pytest
+import requests
 from PIL import Image
 
 import shop.photo_links as photo_links
@@ -59,8 +61,10 @@ def web(monkeypatch):
         assert kwargs.get('allow_redirects') is False and kwargs.get('timeout')
         return pages.get(url) or FakeResponse(404)
 
-    monkeypatch.setattr(photo_links.socket, 'getaddrinfo', fake_getaddrinfo)
-    monkeypatch.setattr(photo_links.requests, 'get', fake_get)
+    # Swap the names inside photo_links only: patching the real socket module would also send the
+    # test database's own connection (localhost) to the pretend address.
+    monkeypatch.setattr(photo_links, 'socket', SimpleNamespace(getaddrinfo=fake_getaddrinfo, IPPROTO_TCP=socket.IPPROTO_TCP))
+    monkeypatch.setattr(photo_links, 'requests', SimpleNamespace(get=fake_get, RequestException=requests.RequestException))
     return pages, asked
 
 
