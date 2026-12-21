@@ -15,6 +15,37 @@
 <div class="alert alert-warning"><i class="fas fa-store mr-1" aria-hidden="true"></i> Customers can choose <strong>pickup</strong>, but your shop address isn't set, so they don't know where to collect. <a href="{{ url_for('admin.admin_settings') }}">Add your address and opening hours in Shop settings</a>.</div>
 {% endif %}
 
+{# Editing (or fixing a mistake): the form comes first, so on a phone it isn't far below the list #}
+{% set form_first = editing or form.errors %}
+{% set form_card %}
+<div class="card" id="zone-form">
+    {% call card_head('Edit: ' ~ editing.name if editing else 'Add an option', 'fa-pen' if editing else 'fa-plus') %}{% if editing %}<a href="{{ url_for('admin.admin_delivery') }}">Cancel</a>{% endif %}{% endcall %}
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('admin.admin_edit_delivery', zone_id=editing.id) if editing else url_for('admin.admin_delivery') }}">
+            {{ form.hidden_tag() }}
+            <div class="form-row">
+                <div class="form-group col-md-6">{{ form.name.label(class="form-label") }} {{ form.name(class="form-control", placeholder="e.g. Nairobi suburbs") }}{{ errors(form.name) }}</div>
+                <div class="form-group col-md-3">{{ form.kind.label(class="form-label") }} {{ form.kind(class="form-control") }}</div>
+                <div class="form-group col-md-3">{{ form.eta.label(class="form-label", text="Delivery time") }} {{ form.eta(class="form-control", placeholder="e.g. Same day") }}</div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-md-3">{{ form.fee.label(class="form-label") }} {{ form.fee(class="form-control", step="10") }}{{ errors(form.fee) }}</div>
+                <div class="form-group col-md-4">{{ form.free_over.label(class="form-label", text="Free when the items reach (KSh, after discounts)") }} {{ form.free_over(class="form-control", placeholder="Optional, e.g. 3000") }}{{ errors(form.free_over) }}</div>
+                <div class="form-group col-md-2">{{ form.sort_order.label(class="form-label", text="Position") }} {{ form.sort_order(class="form-control") }}<small class="form-text text-muted">0 = top</small></div>
+                <div class="form-group col-md-3 d-flex align-items-center pt-md-4">
+                    <div class="custom-control custom-switch">{{ form.is_active(class="custom-control-input") }} {{ form.is_active.label(class="custom-control-label") }}</div>
+                </div>
+            </div>
+            <div class="form-group">{{ form.details.label(class="form-label") }} {{ form.details(class="form-control", rows="2") }}<small class="form-text text-muted">Customers read this at checkout.</small></div>
+            <div class="form-actions">
+                {{ form.submit(class=("btn btn-primary" if editing else "btn btn-cart"), value=('Save changes' if editing else 'Add option')) }}
+                {% if editing %}<a href="{{ url_for('admin.admin_delivery') }}" class="btn btn-link">Cancel</a>{% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+{% endset %}
+{% if form_first %}{{ form_card }}{% endif %}
 <div class="card">
     {% call card_head('Current options', 'fa-truck') %}<span class="text-muted">{{ zones|length }} option{{ '' if zones|length == 1 else 's' }}</span>{% endcall %}
     <div class="card-body p-0">
@@ -53,30 +84,5 @@
     </div>
 </div>
 
-<div class="card" id="zone-form" style="max-width:900px">
-    {% call card_head('Edit: ' ~ editing.name if editing else 'Add an option', 'fa-pen' if editing else 'fa-plus') %}{% if editing %}<a href="{{ url_for('admin.admin_delivery') }}">Cancel</a>{% endif %}{% endcall %}
-    <div class="card-body">
-        <form method="POST" action="{{ url_for('admin.admin_edit_delivery', zone_id=editing.id) if editing else url_for('admin.admin_delivery') }}">
-            {{ form.hidden_tag() }}
-            <div class="form-row">
-                <div class="form-group col-md-6">{{ form.name.label(class="form-label") }} {{ form.name(class="form-control", placeholder="e.g. Nairobi suburbs") }}{{ errors(form.name) }}</div>
-                <div class="form-group col-md-3">{{ form.kind.label(class="form-label") }} {{ form.kind(class="form-control") }}</div>
-                <div class="form-group col-md-3">{{ form.eta.label(class="form-label", text="Delivery time") }} {{ form.eta(class="form-control", placeholder="e.g. Same day") }}</div>
-            </div>
-            <div class="form-row">
-                <div class="form-group col-md-3">{{ form.fee.label(class="form-label") }} {{ form.fee(class="form-control", step="10") }}{{ errors(form.fee) }}</div>
-                <div class="form-group col-md-4">{{ form.free_over.label(class="form-label", text="Free when the items reach (KSh, after discounts)") }} {{ form.free_over(class="form-control", placeholder="Optional, e.g. 3000") }}{{ errors(form.free_over) }}</div>
-                <div class="form-group col-md-2">{{ form.sort_order.label(class="form-label", text="Position") }} {{ form.sort_order(class="form-control") }}<small class="form-text text-muted">0 = top</small></div>
-                <div class="form-group col-md-3 d-flex align-items-center pt-md-4">
-                    <div class="custom-control custom-switch">{{ form.is_active(class="custom-control-input") }} {{ form.is_active.label(class="custom-control-label") }}</div>
-                </div>
-            </div>
-            <div class="form-group">{{ form.details.label(class="form-label") }} {{ form.details(class="form-control", rows="2") }}<small class="form-text text-muted">Customers read this at checkout.</small></div>
-            <div class="form-actions">
-                {{ form.submit(class=("btn btn-primary" if editing else "btn btn-cart"), value=('Save changes' if editing else 'Add option')) }}
-                {% if editing %}<a href="{{ url_for('admin.admin_delivery') }}" class="btn btn-link">Cancel</a>{% endif %}
-            </div>
-        </form>
-    </div>
-</div>
+{% if not form_first %}{{ form_card }}{% endif %}
 {% endblock %}

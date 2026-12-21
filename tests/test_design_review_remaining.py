@@ -199,3 +199,21 @@ def test_settings_page_keeps_server_words_for_the_developer(app, login):
     before = page.split('Details for your developer')[0]
     assert 'MPESA_CONSUMER_KEY' not in before and '.env' not in before
     assert 'MPESA_CONSUMER_KEY' in page
+
+
+def test_editing_a_promo_code_puts_the_form_first(login, db):
+    admin = login('admin', 'adminpass')
+    admin.post('/admin/promo-codes', data={'code': 'SAVE100', 'kind': 'amount', 'value': '100', 'per_customer': '1',
+                                           'is_active': 'y'})
+    cid = db().execute("SELECT id FROM promo_codes WHERE code='SAVE100'").fetchone()[0]
+    page = admin.get('/admin/promo-codes').get_data(as_text=True)
+    assert page.index('Your codes') < page.index('id="code-form"')                  # adding: list first
+    page = admin.get(f'/admin/promo-codes/{cid}/edit').get_data(as_text=True)
+    assert page.index('id="code-form"') < page.index('Your codes')                  # editing: form at the top
+    assert 'Edit: SAVE100' in page
+
+
+def test_new_code_and_delivery_forms_are_as_wide_as_their_lists(login):
+    admin = login('admin', 'adminpass')
+    assert 'id="code-form" style=' not in admin.get('/admin/promo-codes').get_data(as_text=True)
+    assert 'id="zone-form" style=' not in admin.get('/admin/delivery').get_data(as_text=True)
