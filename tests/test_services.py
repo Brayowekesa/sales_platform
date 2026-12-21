@@ -776,7 +776,7 @@ def test_problem_closed_without_a_visit_and_guarantee_ends(app, db, shop, stk, l
     customer.post(f'/bookings/{b_id}/problem', data={'what': 'Remote not pairing'})
     admin.post(f'/admin/bookings/{b_id}/action', data={'action': 'close_problem', 'note': 'Explained on the phone'})
     assert booking(db, b_id)['problem_status'] == 'closed'
-    _at(monkeypatch, datetime.now() + timedelta(days=31))                                      # 30-day guarantee
+    _at(monkeypatch, SV.now_local() + timedelta(days=31))                                      # 30-day guarantee, in shop time
     assert 'Report a problem' not in customer.get(f'/bookings/{b_id}').data.decode()
     customer.post(f'/bookings/{b_id}/problem', data={'what': 'Still not pairing'})
     assert booking(db, b_id)['problem_status'] == 'closed'
