@@ -6,6 +6,7 @@
     {% if field.errors %}<div class="invalid-feedback d-block">{% for e in field.errors %}<span>{{ e }}</span>{% endfor %}</div>{% endif %}
 {% endmacro %}
 
+{% macro free_why(z, fee) %}{% if z.kind == 'pickup' %}Free pickup{% elif z.free_over and z.fee and fee == 0 %}Free: over {{ z.free_over|money }}{% else %}Free{% endif %}{% endmacro %}
 {% block content %}
 <div class="container checkout-page my-4 my-md-5">
     <h1 class="checkout-heading">Checkout</h1>
@@ -47,7 +48,8 @@
                         <div><dt>Subtotal</dt><dd>{{ subtotal|money }}</dd></div>
                         {% if service_all %}<div id="services-row"><dt>Installation</dt><dd id="summary-services">{{ service_fee|money if service_lines else 'Not for this option' }}</dd></div>
                         <div class="small text-muted" id="services-note"{% if not service_note %} hidden{% endif %}>{{ service_note or '' }}</div>{% endif %}
-                        <div><dt>Delivery</dt><dd id="summary-delivery">{% if selected_zone %}{{ 'Free' if delivery_fee == 0 or free_delivery else delivery_fee|money }}{% else %}Choose below{% endif %}</dd></div>
+                        {# "Free" always says why: pickup, the free-delivery amount, or the code #}
+                        <div><dt>Delivery</dt><dd id="summary-delivery">{% if not selected_zone %}Choose below{% elif free_delivery %}Free with your code{% elif delivery_fee == 0 %}{{ free_why(selected_zone, 0) }}{% else %}{{ delivery_fee|money }}{% endif %}</dd></div>
                         {% if promo %}<div class="summary-discount"><dt>Code {{ promo.code }}</dt><dd id="summary-discount">{% if free_delivery %}Free delivery{% else %}- {{ items_off|money }}{% endif %}</dd></div>{% endif %}
                         {% if credit_possible %}<div class="summary-discount" id="credit-row"{% if not use_credit %} hidden{% endif %}><dt>Credit</dt><dd>- {{ credit_possible|money }}</dd></div>{% endif %}
                         {% if wallet_available > 0 %}<div class="summary-discount" id="wallet-row"{% if not use_wallet %} hidden{% endif %}><dt>From your wallet</dt><dd id="summary-wallet">- {{ wallet_used|money }}</dd></div>{% endif %}
@@ -197,7 +199,7 @@
                         {% set fee = 0 if (z.free_over and subtotal - (items_off or 0) >= z.free_over) else z.fee %}
                         <label class="option-card" for="zone-{{ z.id }}">
                             <input type="radio" id="zone-{{ z.id }}" name="delivery_zone" value="{{ z.id }}"
-                                   data-kind="{{ z.kind }}" data-fee="{{ fee }}" data-travel="{{ z.travel_fee or 0 }}" data-cover="{{ 1 if z.services_cover else 0 }}" data-name="{{ z.name }}" required
+                                   data-kind="{{ z.kind }}" data-fee="{{ fee }}" data-free-why="{{ free_why(z, fee) }}" data-travel="{{ z.travel_fee or 0 }}" data-cover="{{ 1 if z.services_cover else 0 }}" data-name="{{ z.name }}" required
                                    {% if form.delivery_zone.data == z.id|string %}checked{% endif %}>
                             <span class="option-icon {{ 'is-pickup' if z.kind == 'pickup' }}"><i class="fas {{ 'fa-store' if z.kind == 'pickup' else 'fa-truck' }}"></i></span>
                             <span class="option-text">
@@ -333,7 +335,8 @@
         document.querySelectorAll('input[name="payment_method"]').forEach(function (r) { r.required = !allPaid; });
         var mpesaBox = document.getElementById('mpesa-details');
         if (mpesaBox && allPaid) mpesaBox.style.display = 'none';
-        document.getElementById('summary-delivery').textContent = z ? (fee === 0 ? 'Free' : fmt(fee)) : 'Choose below';
+        document.getElementById('summary-delivery').textContent = !z ? 'Choose below'
+            : (freeDelivery ? 'Free with your code' : (fee === 0 ? (z.dataset.freeWhy || 'Free') : fmt(fee)));
         document.getElementById('summary-total').textContent = fmt(total);
         document.querySelectorAll('.js-total').forEach(function (el) { el.textContent = fmt(total); });
         addressGroup.style.display = (z && z.dataset.kind === 'pickup') ? 'none' : '';

@@ -22,3 +22,29 @@ def test_delivery_page_only_promises_paying_online_when_checkout_offers_it(app):
     page = app.test_client().get('/delivery-info').get_data(as_text=True)
     assert 'when you order' not in page
     assert 'Cash on Delivery' in page and 'cash or M-Pesa' in page
+
+
+def _cart_delivery(page):
+    return page.split('id="cart-delivery">')[1].split('</dd>')[0].strip()
+
+
+def test_cart_shows_the_delivery_fee_like_the_product_page(login, db):
+    jane = login('jane', 'janepass')
+    jane.post('/cart/add/3', data={'quantity': 1})                                # 899
+    assert _cart_delivery(jane.get('/cart').get_data(as_text=True)) == 'From KSh 150, or pick up free'
+    c = db()                                                                     # her usual area: the suburbs
+    c.execute("INSERT INTO saved_addresses (user_id, label, contact_name, contact_phone, address, delivery_zone_id, is_default) "
+              "VALUES (2, 'Home', 'Jane', '0712345678', 'Kilimani', ?, 1)", (zone(db, 'Nairobi suburbs'),))
+    c.commit()
+    assert _cart_delivery(jane.get('/cart').get_data(as_text=True)) == 'KSh 250 to Nairobi suburbs'
+    jane.post('/cart/add/1', data={'quantity': 1})                                # 4,999 more: free there
+    assert _cart_delivery(jane.get('/cart').get_data(as_text=True)) == 'Free in Nairobi suburbs'
+
+
+def test_checkout_says_why_delivery_is_free(login, db):
+    jane = login('jane', 'janepass')
+    jane.post('/cart/add/1', data={'quantity': 1})                                # 4,999: free in Nairobi
+    page = jane.post('/checkout', data={'delivery_zone': zone(db, 'Nairobi CBD'), 'apply_promo': '1',
+                                        'promo_code': ''}).get_data(as_text=True)
+    assert 'id="summary-delivery">Free: over KSh 3,000<' in page
+    assert 'data-free-why="Free pickup"' in page                                 # for the live total on the page

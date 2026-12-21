@@ -8,7 +8,7 @@ from shop.forms import UpdateCartForm
 from shop.recommend import also_like, recently_viewed
 from shop.security import log_activity, same_site_referrer
 from shop.variants import resolve_choice, variant_label
-from shop.helpers import active_delivery_zones, free_delivery_hint
+from shop.helpers import active_delivery_zones, delivery_fee_line, free_delivery_hint
 
 
 bp = Blueprint('cart', __name__)
@@ -117,9 +117,11 @@ def view_cart():
             item['was_price'] = item['normal_price']
             savings += (float(item['normal_price']) - float(item['price'])) * item['quantity']
     item_count = sum(item['quantity'] for item in cart_items)
-    delivery_hint = free_delivery_hint(active_delivery_zones(), total_price, _usual_zone()) if cart_items else None
+    zones, usual = (active_delivery_zones(), _usual_zone()) if cart_items else ([], None)
+    delivery_hint = free_delivery_hint(zones, total_price, usual) if cart_items else None
+    delivery_line = delivery_fee_line(zones, total_price, usual) if cart_items else None
     return render_template('cart.html', cart_items=cart_items, total_price=total_price, savings=savings, item_count=item_count,
-                           delivery_hint=delivery_hint,
+                           delivery_hint=delivery_hint, delivery_line=delivery_line,
                            update_forms=update_forms, has_problem=any(i['problem'] for i in cart_items), title='Your Cart',
                            suggestions=suggestions, guest=not current_user.is_authenticated,
                            service_offers=service_offers, services_total=sum(o['price'] for o in service_offers.values() if o['chosen']))

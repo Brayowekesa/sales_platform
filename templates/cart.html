@@ -86,7 +86,14 @@
                     <div><dt>Subtotal ({{ item_count }} item{{ '' if item_count == 1 else 's' }})</dt><dd>{{ total_price|money }}</dd></div>
                     {% if savings > 0 %}<div class="summary-save"><dt>You save</dt><dd>{{ savings|money }}</dd></div>{% endif %}
                     {% if services_total %}<div><dt>Installation</dt><dd>{{ services_total|money }}</dd></div>{% endif %}
-                    <div><dt>Delivery</dt><dd class="text-muted font-weight-normal">{% if delivery_hint and not delivery_hint.left %}Free in {{ delivery_hint.where }}{% else %}Chosen at checkout{% endif %}</dd></div>
+                    {# Same words as the product page ("from KSh 150") and checkout; the exact area is picked at checkout #}
+                    <div><dt>Delivery</dt><dd class="text-muted font-weight-normal" id="cart-delivery">
+                        {%- if delivery_hint and not delivery_hint.left %}Free in {{ delivery_hint.where }}
+                        {%- elif not delivery_line %}Chosen at checkout
+                        {%- elif delivery_line.pickup_only %}Free pickup
+                        {%- elif delivery_line.exact %}{{ delivery_line.fee|money if delivery_line.fee else 'Free' }} to {{ delivery_line.where }}
+                        {%- else %}From {{ delivery_line.fee|money if delivery_line.fee else 'free' }}{% if delivery_line.pickup %}, or pick up free{% endif %}
+                        {%- endif %}</dd></div>
                     <div class="summary-total"><dt>Total</dt><dd>{{ (total_price + services_total)|money }}</dd></div>
                 </dl>
                 {% if delivery_hint %}
