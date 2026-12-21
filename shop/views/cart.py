@@ -1,5 +1,5 @@
 """Cart and wishlist."""
-from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 from shop import guest_cart, order_services
 from shop.db import IntegrityError, get_db_connection
@@ -12,6 +12,7 @@ from shop.helpers import active_delivery_zones, free_delivery_hint
 
 
 bp = Blueprint('cart', __name__)
+UNDO_KEY = 'cart_undo'          # the item just removed, shown once with an Undo button
 
 
 LINE_SQL = '''p.id, p.id AS product_id, p.name, p.price, p.image, p.stock AS product_stock,
@@ -21,14 +22,14 @@ LINE_SQL = '''p.id, p.id AS product_id, p.name, p.price, p.image, p.stock AS pro
 
 
 def _guest_rows(conn):
-    """The visitor's session cart as rows shaped like the account cart's (line ids count from 1)."""
+    """The visitor's session cart as rows shaped like the account cart's (line ids: guest_cart.line_id)."""
     rows = []
-    for n, it in enumerate(guest_cart.items(), start=1):
+    for it in guest_cart.items():
         row = conn.execute(f'''SELECT {LINE_SQL} FROM products p
                                 LEFT JOIN product_variants v ON v.id = ? AND v.product_id = p.id
                                 WHERE p.id = ?''', (it['v'], it['p'])).fetchone()
         if row:
-            rows.append(dict(row, line_id=n, quantity=it['q'], deal_id=None, variant_id=it['v']))
+            rows.append(dict(row, line_id=guest_cart.line_id(it['p'], it['v']), quantity=it['q'], deal_id=None, variant_id=it['v']))
     return rows
 
 
@@ -44,6 +45,7 @@ def cart_lines(conn, user_id):
     Each line has 'stock' (of that size/colour if it has one) and 'problem':
     None, 'choose' (the product now comes in sizes/colours - pick one), 'gone' (that size/colour was removed)
     or 'unavailable' (the product itself is no longer sold).
+    'limit' is the most this customer can have of it (stock, and the per-person limit of a Pamoja deal).
     """
     if user_id is None:
         rows = _guest_rows(conn)
@@ -71,7 +73,14 @@ def cart_lines(conn, user_id):
             item['problem'], item['stock'] = 'choose', 0
         else:
             item['stock'] = item['product_stock']
+        item['limit'] = min(item['stock'], item['deal']['max_per_buyer']) if item['deal'] else item['stock']
+        if user_id is None:
+            item['limit'] = min(item['limit'], guest_cart.MAX_QTY)
     return items
+
+
+def _name(item):
+    return f"{item['name']} ({item['variant_label']})" if item['variant_label'] else item['name']
 
 
 def _refuse(message, status=400, product_id=None):
@@ -94,22 +103,23 @@ def _usual_zone():
 
 @bp.route('/cart')
 def view_cart():
-    update_forms = {} # To hold a form for each line
     with get_db_connection() as conn:
         cart_items = cart_lines(conn, current_user_id())
-        for item in cart_items:
-            update_forms[item['line_id']] = UpdateCartForm(quantity=item['quantity'])
         in_cart = {i['product_id'] for i in cart_items}
         suggestions = [p for p in also_like(conn, sorted(in_cart), limit=10) if p['id'] not in in_cart][:8] if cart_items \
             else recently_viewed(conn)
         service_offers = order_services.cart_offers(conn, cart_items)
 
-    total_price = sum(item['price'] * item['quantity'] for item in cart_items)
+    # Sold out or no longer sold: shown in the cart, but not part of the totals
+    buyable = [item for item in cart_items if item['stock'] > 0]
+    total_price = sum(item['price'] * item['quantity'] for item in buyable)
     # Savings shown in the cart: only checked discounts (same honest-price rule as the product page)
     from shop.pricing import honest_discount
     savings = 0
     for item in cart_items:
         item['was_price'] = None
+        if item['stock'] <= 0:
+            continue
         if not item.get('deal') and honest_discount(item):
             item['was_price'] = item['original_price']
             savings += (float(item['original_price']) - float(item['price'])) * item['quantity']
@@ -117,10 +127,13 @@ def view_cart():
             item['was_price'] = item['normal_price']
             savings += (float(item['normal_price']) - float(item['price'])) * item['quantity']
     item_count = sum(item['quantity'] for item in cart_items)
-    delivery_hint = free_delivery_hint(active_delivery_zones(), total_price, _usual_zone()) if cart_items else None
+    delivery_hint = free_delivery_hint(active_delivery_zones(), total_price, _usual_zone()) if buyable else None
+    can_buy = {item['product_id'] for item in buyable}
+    service_offers = {pid: offer for pid, offer in service_offers.items() if pid in can_buy}
     return render_template('cart.html', cart_items=cart_items, total_price=total_price, savings=savings, item_count=item_count,
                            delivery_hint=delivery_hint,
-                           update_forms=update_forms, has_problem=any(i['problem'] for i in cart_items), title='Your Cart',
+                           buy_count=sum(item['quantity'] for item in buyable), undo=session.pop(UNDO_KEY, None),
+                           has_problem=any(i['quantity'] > i['limit'] for i in cart_items), title='Your Cart',
                            suggestions=suggestions, guest=not current_user.is_authenticated,
                            service_offers=service_offers, services_total=sum(o['price'] for o in service_offers.values() if o['chosen']))
 
@@ -151,16 +164,16 @@ def add_to_cart(product_id):
     try:
         quantity = int(request.form.get('quantity', 1))
     except (TypeError, ValueError):
-        return jsonify({'success': False, 'message': 'Quantity must be a valid number.'}), 400
+        return _refuse('Quantity must be a valid number.', product_id=product_id)
 
     if quantity <= 0:
-        return jsonify({'success': False, 'message': 'Quantity must be positive.'}), 400
+        return _refuse('Quantity must be positive.', product_id=product_id)
 
     try:
         with get_db_connection() as conn:
             product = conn.execute("SELECT id, name, stock, status FROM products WHERE id = ?", (product_id,)).fetchone()
             if not product:
-                return jsonify({'success': False, 'message': 'Product not found.'}), 404
+                return _refuse('Product not found.', 404)
             if product['status'] != 'active':
                 return _refuse('Sorry, this product is no longer sold.', product_id=product_id)
 
@@ -183,9 +196,19 @@ def add_to_cart(product_id):
             remaining_stock = max(0, stock - current_in_cart_quantity)
 
             if stock <= 0:
-                return jsonify({'success': False, 'message': 'This product is currently out of stock.'}), 400
+                return _refuse('This product is currently out of stock.', product_id=product_id)
             if quantity > remaining_stock:
-                return jsonify({'success': False, 'message': f"Only {remaining_stock} left in stock for {name}."}), 400
+                if not current_in_cart_quantity:
+                    return _refuse(f"Only {stock} left in stock for {name}.", product_id=product_id)
+                if not remaining_stock:
+                    return _refuse(f"The last {name if stock == 1 else f'{stock} of {name}'} {'is' if stock == 1 else 'are'} already in your cart.",
+                                   product_id=product_id)
+                return _refuse(f"You have {current_in_cart_quantity} of {name} in your cart, and we only have {remaining_stock} more.",
+                               product_id=product_id)
+
+            if not current_user.is_authenticated and current_in_cart_quantity + quantity > guest_cart.MAX_QTY:
+                return _refuse(f'You can put at most {guest_cart.MAX_QTY} of one item in your cart. For more, please contact us.',
+                               product_id=product_id)
 
             _remember_service(conn, product_id, product['name'])
             if not current_user.is_authenticated:
@@ -229,29 +252,60 @@ def add_to_cart(product_id):
         return redirect(same_site_referrer() or url_for('store.index'))
 
     except IntegrityError:
-        return jsonify({'success': False, 'message': 'Error adding item. Product may not exist or conflict.'}), 400
+        return _refuse('Sorry, that item could not be added. Please try again.', product_id=product_id)
     except Exception as e:
         log_activity("Add to cart failed", user_id=current_user_id(), details=f"Product ID: {product_id}, Error: {str(e)}")
         current_app.logger.exception(f"Error adding to cart: {e}")
-        return jsonify({'success': False, 'message': 'Sorry, something went wrong. Please try again.'}), 500
+        return _refuse('Sorry, something went wrong. Please try again.', 500, product_id)
+
+
+def _set_line(conn, line_id, quantity):
+    """Save a cart line's quantity (0 removes it), for a customer or a visitor."""
+    if not current_user.is_authenticated:
+        guest_cart.set_quantity(line_id, quantity)
+    elif quantity > 0:
+        conn.execute('UPDATE carts SET quantity = ? WHERE id = ? AND user_id = ?', (quantity, line_id, current_user.id))
+    else:
+        conn.execute('DELETE FROM carts WHERE id = ? AND user_id = ?', (line_id, current_user.id))
+
+
+@bp.route('/cart/fix', methods=['POST'])
+def fix_cart():
+    """One tap when some items sold out: take those out and lower the others to what there is."""
+    removed, lowered = [], []
+    with get_db_connection() as conn:
+        for line in cart_lines(conn, current_user_id()):
+            if line['limit'] <= 0:
+                removed.append(_name(line))
+                _set_line(conn, line['line_id'], 0)
+            elif line['quantity'] > line['limit']:
+                lowered.append(f"{_name(line)} to {line['limit']}")
+                _set_line(conn, line['line_id'], line['limit'])
+    if removed:
+        flash('Removed: ' + ', '.join(removed) + '.', 'info')
+    if lowered:
+        flash('Lowered: ' + ', '.join(lowered) + '.', 'info')
+    return redirect(url_for('cart.view_cart'))
 
 
 @bp.route('/cart/line/<int:line_id>/remove', methods=['POST'])
 def remove_from_cart(line_id):
-    if not current_user.is_authenticated:
-        guest_cart.remove(line_id)
-        flash('Item removed from cart.', 'success')
-        return redirect(url_for('cart.view_cart'))
     try:
         with get_db_connection() as conn:
-            conn.execute('DELETE FROM carts WHERE id = ? AND user_id = ?', (line_id, current_user.id))
-            conn.commit()
-        flash('Item removed from cart.', 'success')
+            line = next((i for i in cart_lines(conn, current_user_id()) if i['line_id'] == line_id), None)
+            _set_line(conn, line_id, 0)
+        if line and line['stock'] > 0 and not line['deal']:
+            session[UNDO_KEY] = {'name': _name(line), 'product_id': line['product_id'], 'variant_id': line['variant_id'],
+                                 'quantity': min(line['quantity'], line['limit'])}
+        elif line:
+            flash(f'{_name(line)} removed from your cart.', 'success')
+        if not current_user.is_authenticated:
+            return redirect(url_for('cart.view_cart'))
         log_activity("Removed from cart", user_id=current_user.id, details=f"Cart line: {line_id}")
     except Exception as e:
         current_app.logger.exception('Request failed')
         flash('Sorry, that item could not be removed. Please try again.', 'danger')
-        log_activity("Remove from cart failed", user_id=current_user.id, details=f"Cart line: {line_id}, Error: {str(e)}")
+        log_activity("Remove from cart failed", user_id=current_user_id(), details=f"Cart line: {line_id}, Error: {str(e)}")
     return redirect(url_for('cart.view_cart'))
 
 
@@ -268,26 +322,24 @@ def update_cart_item(line_id):
             with get_db_connection() as conn:
                 line = next((i for i in cart_lines(conn, current_user_id()) if i['line_id'] == line_id), None)
                 if not line:
-                    flash('Product not found in cart.', 'danger')
+                    flash('That item is no longer in your cart.', 'info')
                     return redirect(url_for('cart.view_cart'))
-                name = f"{line['name']} ({line['variant_label']})" if line['variant_label'] else line['name']
+                if line['problem'] == 'unavailable':
+                    flash(f"{line['name']} is no longer sold. Please remove it.", 'warning')
+                    return redirect(url_for('cart.view_cart'))
                 if line['problem']:
                     flash(f"{line['name']}: please choose a size/colour that is on sale. Cart not updated.", 'warning')
                     return redirect(url_for('cart.view_cart'))
                 if line['stock'] <= 0:
-                    flash(f"{name} is currently out of stock. Cart not updated.", 'warning')
+                    flash(f"{_name(line)} is sold out right now. Please remove it.", 'warning')
                     return redirect(url_for('cart.view_cart'))
-                if line['stock'] < new_quantity:
-                    flash(f"Not enough stock for {name}. Only {line['stock']} available. Cart not updated.", 'warning')
-                    return redirect(url_for('cart.view_cart'))
-
-                if current_user.is_authenticated:
-                    conn.execute('UPDATE carts SET quantity = ? WHERE id = ? AND user_id = ?',
-                                 (new_quantity, line_id, current_user.id))
-                    conn.commit()
-                else:
-                    guest_cart.set_quantity(line_id, new_quantity)
-            flash('Cart updated.', 'success')
+                _set_line(conn, line_id, min(new_quantity, line['limit']))
+            if new_quantity <= line['limit']:
+                flash('Cart updated.', 'success')
+            elif line['limit'] == line['stock']:
+                flash(f"We only have {line['stock']} of {_name(line)}, so your cart has {line['stock']}.", 'warning')
+            else:
+                flash(f"You can have at most {line['limit']} of {_name(line)}, so your cart has {line['limit']}.", 'warning')
         except ValueError:
             flash('Invalid quantity.', 'danger')
         except Exception as e:

@@ -19,9 +19,11 @@ def test_visitor_adds_changes_and_removes_items(app):
     assert g.get('/cart/count').get_json() == {'count': 3}
     page = g.get('/cart').get_data(as_text=True)
     assert 'Cotton T-Shirt' in page and 'Electric Kettle' in page and 'Your cart comes with you' in page
-    g.post('/cart/line/1/update', data={'quantity': 4})
+    shirt = guest_cart.line_id(3, None)
+    g.post(f'/cart/line/{shirt}/update', data={'quantity': 4})
     assert g.get('/cart/count').get_json() == {'count': 5}
-    g.post('/cart/line/1/remove')
+    g.post(f'/cart/line/{shirt}/remove')
+    g.post(f'/cart/line/{shirt}/remove')                                       # a second tap takes nothing else out
     assert g.get('/cart/count').get_json() == {'count': 1}
     g.post('/cart/empty')
     assert g.get('/cart/count').get_json() == {'count': 0}
