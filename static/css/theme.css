@@ -3,8 +3,8 @@
   /* Brand: logo navy + sky blue, orange for buying actions and deals */
   --navy:#0b2545; --navy-2:#13315c;
   --sky:#1d8fd6;                       /* decorative: icons, outlines, highlights */
-  --brand:#1677c4; --brand-dark:#105f9e; --brand-soft:#e8f3fc;   /* buttons & links (readable with white text) */
-  --accent:#f97316; --accent-dark:#ea580c; --accent-soft:#fff3ea; --sale:#c2410c;
+  --brand:#1470b8; --brand-dark:#105f9e; --brand-soft:#e8f3fc;   /* buttons & links (readable with white text) */
+  --accent:#f97316; --accent-dark:#c2410c; --accent-soft:#fff3ea; --sale:#c2410c;
   --ink:#0b2545; --muted:#5b6b82; --line:#e1e8f0; --bg:#f4f7fb; --card:#fff;
   --ok:#15803d; --danger:#dc2626;
   --radius:14px; --shadow:0 1px 2px rgba(11,37,69,.05),0 4px 14px rgba(11,37,69,.06);
@@ -131,6 +131,15 @@ select.form-control{padding-right:2rem;text-overflow:ellipsis}
 .code-input{letter-spacing:.5em;text-align:center;font-weight:700;font-size:1.4rem}
 /* Bring remaining Bootstrap defaults in line with the theme */
 .text-primary{color:var(--brand)!important}
+/* Readable in sunlight and for weak eyes: at least 4.5:1 against the page */
+.text-muted{color:var(--muted)!important}
+.text-success{color:#15803d!important}
+.btn-success{background:#15803d;border-color:#15803d}
+.btn-outline-success{color:#15803d;border-color:#15803d}
+.btn-outline-success:hover,.btn-outline-success:not(:disabled):not(.disabled):active{background:#15803d;border-color:#15803d;color:#fff}
+.btn-outline-primary{color:var(--brand-dark);border-color:var(--brand)}
+.btn-outline-primary:hover{background:var(--brand);border-color:var(--brand);color:#fff}
+code{color:#b3174f}
 .bg-primary,.badge-primary{background-color:var(--brand)!important}
 .alert-info{background:var(--brand-soft);color:var(--navy)}
 .page-link{color:var(--brand);border-color:var(--line)}
@@ -245,10 +254,11 @@ select.form-control{padding-right:2rem;text-overflow:ellipsis}
 .promo-nav:hover{background:#fff;transform:scale(1.08)}
 .promo-nav:focus-visible{outline:none;box-shadow:var(--focus)}
 .promo-prev{left:-14px}.promo-next{right:-14px}
-/* Dots look 8px but each is a 26px tap target (the padding is transparent) */
-.promo-dots{display:flex;justify-content:center;gap:0;margin-top:.55rem}
-.promo-dot{box-sizing:content-box;width:8px;height:8px;border-radius:999px;border:0;padding:9px;background:#c5d3e2;background-clip:content-box;cursor:pointer;transition:width .25s ease,background .25s ease}
-.promo-dot.is-active{width:22px;background:var(--navy)}
+.promo-dots{display:flex;justify-content:center;margin-top:.5rem}
+/* a finger-sized button with a small dot drawn inside it */
+.promo-dot{display:flex;align-items:center;justify-content:center;min-width:24px;height:24px;border-radius:999px;border:0;padding:0;background:none;cursor:pointer}
+.promo-dot::before{content:"";width:8px;height:8px;border-radius:999px;background:#8397ae;transition:width .25s ease,background .25s ease}
+.promo-dot.is-active::before{width:22px;background:var(--navy)}
 .promo-dot:focus-visible{outline:none;box-shadow:var(--focus)}
 .promo-strip.is-static .promo-nav,.promo-strip.is-static .promo-dots{display:none}
 @media(max-width:991px){.promo-prev{left:4px}.promo-next{right:4px}}
@@ -390,7 +400,7 @@ select.form-control{padding-right:2rem;text-overflow:ellipsis}
 .footer-bottom a{color:#c6d4e3}
 .footer-pay{display:flex;gap:.4rem}
 .pay-chip{border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:.15rem .5rem;font-size:.72rem;font-weight:700;letter-spacing:.03em;color:#e5edf5}
-.pay-chip.mpesa{background:#16a34a;border-color:#16a34a;color:#fff}
+.pay-chip.mpesa{background:#15803d;border-color:#15803d;color:#fff}
 @media(max-width:576px){.footer-bottom .container{flex-direction:column;align-items:flex-start}}
 
 /* ===== Information pages ===== */
@@ -734,7 +744,7 @@ a:focus-visible,.btn:focus-visible,button:focus-visible,summary:focus-visible{ou
 }
 
 /* ===== Pamoja deals ===== */
-.deal-kicker{display:inline-block;font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
+.deal-kicker{display:inline-block;font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--accent-dark)}
 .deal-chip{display:inline-block;font-size:.72rem;font-weight:700;color:var(--accent-dark);background:var(--accent-soft);border-radius:999px;padding:.05rem .5rem;margin-left:.25rem}
 .deal-title{font-size:1.6rem;font-weight:800;margin:.2rem 0 .3rem}
 .deal-photo{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:1rem;display:flex;align-items:center;justify-content:center;max-height:420px}
@@ -839,7 +849,7 @@ body.with-navbar{padding-top:62px}
 .top-section-flex-wrapper{gap:1.25rem}
 .section-title-row{display:flex!important;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
 .section-title-row h2{margin:0}
-.section-link{font-weight:600;font-size:.92rem;white-space:nowrap}
+.section-link{display:inline-block;padding:.2rem 0;font-weight:600;font-size:.92rem;white-space:nowrap}
 .section-sub{color:var(--muted);margin:-.5rem 0 .9rem;font-size:.92rem}
 .home-deals{margin-bottom:1rem}
 .scroll-btns{gap:.4rem}
@@ -891,7 +901,7 @@ body.with-navbar{padding-top:62px}
 .search-page .product-grid-5-per-line{margin-top:.25rem}
 
 /* ----- Product page ----- */
-.product-category-link{display:inline-block;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--brand);margin-bottom:.25rem}
+.product-category-link{display:inline-block;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--brand);margin-bottom:.25rem;padding:.2rem 0}
 .product-title{font-size:1.75rem;line-height:1.25}
 .rating-summary{display:inline-flex;align-items:center;gap:.4rem;font-size:.9rem;color:var(--ink);font-weight:600;margin-bottom:.4rem}
 .rating-stars{color:#f59e0b;font-size:.85rem}
