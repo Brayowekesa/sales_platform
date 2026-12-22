@@ -81,11 +81,14 @@ def new_delivery_pin():
 
 
 def _pin_tag(order_id):
-    """Short fingerprint of the order's current PIN: a new PIN (order sent again) retires old rider links."""
+    """Short fingerprint of the order's current PIN and rider: a new PIN (order sent again) or another rider retires
+    the old links."""
     from shop.db import get_db_connection
     with get_db_connection() as conn:
-        row = conn.execute('SELECT delivery_pin FROM orders WHERE id = ?', (order_id,)).fetchone()
+        row = conn.execute('SELECT delivery_pin, rider_id FROM orders WHERE id = ?', (order_id,)).fetchone()
     pin = (row['delivery_pin'] if row else None) or ''
+    if row and row['rider_id']:
+        pin += f":{row['rider_id']}"
     return hmac.new(current_app.config['SECRET_KEY'].encode(), f'rider:{order_id}:{pin}'.encode(), hashlib.sha256).hexdigest()[:12]
 
 

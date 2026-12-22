@@ -60,7 +60,7 @@ CSP = "; ".join([
 ])
 
 
-PERSONAL_PAGES = ('/orders', '/checkout', '/bookings', '/gift/', '/deliver/', '/job/', '/track', '/returns/')
+PERSONAL_PAGES = ('/orders', '/checkout', '/bookings', '/gift/', '/deliver/', '/job/', '/my-jobs/', '/track', '/returns/')
 
 
 def set_security_headers(response):

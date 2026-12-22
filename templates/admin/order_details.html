@@ -123,6 +123,9 @@
                 <div class="card-header"><h2 class="dash-card-title"><i class="fas fa-key" aria-hidden="true"></i>Delivery confirmation</h2></div>
                 <div class="card-body">
                     {% if order.status == 'Delivered' %}
+                        {% if rider %}<p class="mb-2">Delivered by <strong>{{ rider.name }}</strong>.{% if order.rider_cash or order.rider_paid_by == 'shop' %}
+                            {{ ((order.rider_cash|money) ~ ' cash is still with them.') if order.rider_cash else ('They say the customer paid the shop directly (' ~ (order.rider_collect|money) ~ ').') }}
+                            {% if staff_can('admin.admin_team_person') %}<a href="{{ url_for('admin.admin_team_person', kind='rider', person_id=rider.id) }}">{{ 'Record it' if order.rider_cash else 'Check it' }}</a>{% endif %}{% endif %}</p>{% endif %}
                         {% if order.delivered_with_pin %}
                         <p class="text-success font-weight-bold mb-0"><i class="fas fa-check-circle"></i> Delivered and confirmed with the customer's PIN.</p>
                         {% else %}
@@ -137,14 +140,28 @@
                         <p class="small text-muted">The customer has a 4-digit PIN ({{ 'SMS, email' if sms_enabled else 'email' }} and their order page). The order becomes <em>Delivered</em> when the PIN is entered.</p>
                         {% if (order.pin_attempts or 0) >= 10 %}<div class="alert alert-danger py-2 small mb-2"><i class="fas fa-lock"></i> The PIN is locked after 10 wrong tries. Call the customer; mark it Delivered with a reason below once you're sure they have it.</div>
                         {% elif order.pin_attempts %}<p class="small text-warning mb-2"><i class="fas fa-exclamation-triangle"></i> {{ order.pin_attempts }} wrong PIN tries so far (locks at 10).</p>{% endif %}
+                        {% if rider_link and (riders or rider) %}
+                        <form method="POST" action="{{ url_for('admin.admin_order_rider', order_id=order.id) }}" class="mb-3">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <label class="form-label" for="rider-id">Rider</label>
+                            <div class="input-group input-group-sm">
+                                <select class="form-control" id="rider-id" name="rider_id">
+                                    <option value="">Someone else (not on the list)</option>
+                                    {% for r in riders %}<option value="{{ r.id }}" {{ 'selected' if rider and rider.id == r.id }}>{{ r.name }}</option>{% endfor %}
+                                </select>
+                                <div class="input-group-append"><button class="btn btn-outline-primary">{{ 'Change' if rider else 'Save' }}</button></div>
+                            </div>
+                            {% if to_collect %}<small class="form-text text-muted">{{ rider.name ~ ' collects ' ~ (to_collect|money) ~ '. It shows as cash to hand in after delivery.' if rider else 'Pick a rider and the shop keeps track of the ' ~ (to_collect|money) ~ ' they collect.' }}</small>{% endif %}
+                        </form>
+                        {% endif %}
                         {% if rider_link %}
-                        <label class="form-label" for="rider-link">Rider link - send it to whoever delivers</label>
+                        <label class="form-label" for="rider-link">{{ 'Link for ' ~ rider.name if rider else 'Rider link - send it to whoever delivers' }}</label>
                         <div class="input-group input-group-sm mb-2">
                             <input type="text" class="form-control" id="rider-link" value="{{ rider_link }}" readonly>
                             <div class="input-group-append">
                                 <button class="btn btn-outline-secondary" type="button" id="copy-rider-link">Copy</button>
                                 <a class="btn btn-whatsapp" target="_blank" rel="noopener"
-                                   href="https://wa.me/?text={{ ('Delivery for order ' ~ order_no(order) ~ ' - ' ~ (order.contact_name or '') ~ ', ' ~ (order.delivery_zone or '') ~ '. Open to see the address, and enter the customer\'s PIN when you hand over the parcel: ' ~ rider_link)|urlencode }}"><i class="fab fa-whatsapp"></i> WhatsApp</a>
+                                   href="https://wa.me/{{ rider_wa }}?text={{ ('Delivery for order ' ~ order_no(order) ~ ' - ' ~ (order.contact_name or '') ~ ', ' ~ (order.delivery_zone or '') ~ '. Open to see the address, and enter the customer\'s PIN when you hand over the parcel: ' ~ rider_link)|urlencode }}"><i class="fab fa-whatsapp"></i> WhatsApp</a>
                             </div>
                         </div>
                         <small class="text-muted d-block mb-3">The link works for {{ config.RIDER_LINK_DAYS }} days and shows only the delivery details.</small>
@@ -173,6 +190,15 @@
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="status" value="{{ main_step[0] }}">
                         <p class="small text-muted mb-2">Now: <strong>{{ order.status }}</strong>. Next: <strong>{{ main_step[0] }}</strong>.</p>
+                        {% if main_step[0] == 'Shipped' and order.delivery_method != 'pickup' and riders %}
+                        <div class="form-group">
+                            <label for="main-rider" class="form-label">Rider</label>
+                            <select name="rider_id" id="main-rider" class="form-control">
+                                <option value="">Someone else (not on the list)</option>
+                                {% for r in riders %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        {% endif %}
                         <div class="form-group">
                             <label for="main-note" class="form-label">Note for the customer <span class="text-muted font-weight-normal">(optional)</span></label>
                             <input type="text" name="note" id="main-note" class="form-control" maxlength="200" placeholder="e.g. Rider: John, 0712 345 678">

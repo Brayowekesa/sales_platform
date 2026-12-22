@@ -1,0 +1,114 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head, empty %}
+{% block admin_title %}{{ p.name }}{% endblock %}
+{% macro job_link(row) -%}
+<a href="{{ url_for('admin.admin_order_details', order_id=row.id) if p.kind == 'rider' else url_for('admin.admin_booking', booking_id=row.id) }}">{{ row.no }}</a>
+{%- endmacro %}
+{% macro post(endpoint, attrs='') %}<form method="POST" action="{{ url_for(endpoint, kind=p.kind, person_id=p.id) }}"{{ attrs|safe }}><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{{ caller() }}</form>{% endmacro %}
+{% block admin_content %}
+{% call page_head(p.name, label, p.phone ~ ('' if p.is_active else ' · Not active')) %}
+    <a href="{{ url_for('admin.admin_team') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> Riders and cash</a>
+{% endcall %}
+<div class="row">
+    <div class="col-lg-5">
+        <div class="card" id="cash">
+            {% call card_head('Cash to hand in', 'fa-hand-holding-usd') %}{% endcall %}
+            <div class="card-body">
+                <p class="h3 mb-1" id="held">{{ held|money }}</p>
+                {% if held %}
+                {% call post('admin.admin_team_cash', attrs=' class="js-once mt-3"') %}
+                    <input type="hidden" name="seen" value="{{ held }}">
+                    <div class="form-row">
+                        <div class="form-group col-5"><label for="amount" class="form-label">Received (KSh)</label>
+                            <input type="number" id="amount" name="amount" class="form-control" min="0.01" max="{{ held }}" step="0.01" value="{{ '%.2f'|format(held)|replace('.00', '') }}" required></div>
+                        <div class="form-group col-7"><label for="note" class="form-label">Note <span class="text-muted font-weight-normal">(optional)</span></label>
+                            <input type="text" id="note" name="note" class="form-control" maxlength="200"></div>
+                    </div>
+                    <button class="btn btn-success btn-block">Cash received</button>
+                    <small class="form-text text-muted">Count it first. If they bring less, change the amount: the rest stays on their name.</small>
+                {% endcall %}
+                {% else %}<p class="text-muted small mb-0">Nothing to hand in now.</p>{% endif %}
+            </div>
+        </div>
+        <div class="card">
+            {% call card_head('Their private page', 'fa-link') %}{% endcall %}
+            <div class="card-body">
+                {% if link and staff_can('admin.admin_team_link') %}
+                <p class="small text-muted">{{ p.name.split(' ')[0] }} sees their jobs and the cash to hand in. No login needed, so send it only to them.</p>
+                <label class="form-label" for="team-link">Link</label>
+                <input type="text" class="form-control form-control-sm mb-2" id="team-link" value="{{ link }}" readonly>
+                <a class="btn btn-whatsapp btn-block mb-2" href="{{ wa }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> Send on WhatsApp</a>
+                {% call post('admin.admin_team_link', attrs=' data-confirm="Make a new link? The old one stops working at once."') %}
+                    <button class="btn btn-outline-secondary btn-sm">Make a new link</button>
+                    <small class="form-text text-muted">Use this if they lose their phone. A link works for {{ link_days }} days.</small>
+                {% endcall %}
+                {% elif link %}<p class="text-muted small mb-0">Only the owner can send this link.</p>
+                {% else %}<p class="text-muted small mb-0">Not active: their link does not work.</p>{% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        {% if claims %}
+        <div class="card border-warning" id="claims">
+            {% call card_head('Check: paid straight to the shop?', 'fa-search') %}{% endcall %}
+            <div class="card-body">
+                <p class="small text-muted">{{ p.name.split(' ')[0] }} says these customers paid the shop, not them. Look for the money in the shop's M-Pesa.</p>
+                <ul class="team-lines">
+                {% for x in claims %}
+                    <li><span>{{ job_link(x) }}<span class="cell-sub">{{ x.name }}{% if x.at %} · {{ x.at|localtime('%d %b %H:%M') }}{% endif %}</span></span>
+                        <strong>{{ x.amount|money }}</strong>
+                        {% if staff_can('admin.admin_team_fix') %}
+                        {% call post('admin.admin_team_fix', attrs=' class="team-answer"') %}<input type="hidden" name="job_id" value="{{ x.id }}">
+                            <button name="answer" value="arrived" class="btn btn-outline-success btn-sm">It arrived</button>
+                            <button name="answer" value="cash" class="btn btn-outline-secondary btn-sm">Not there: they owe it</button>{% endcall %}
+                        {% endif %}</li>
+                {% endfor %}
+                </ul>
+            </div>
+        </div>
+        {% endif %}
+        {% if cash %}
+        <div class="card">
+            {% call card_head('Where the cash came from', 'fa-coins') %}{% endcall %}
+            <div class="card-body">
+                <ul class="team-lines">
+                {% for x in cash %}
+                    <li><span>{{ job_link(x) }}<span class="cell-sub">{{ x.name }}{% if x.at %} · {{ x.at|localtime('%d %b %H:%M') }}{% endif %}</span></span>
+                        <strong>{{ x.amount|money }}</strong>
+                        {% if staff_can('admin.admin_team_fix') %}
+                        <details class="team-fix"><summary>Not with them?</summary>
+                            {% call post('admin.admin_team_fix', attrs=' class="js-once"') %}<input type="hidden" name="job_id" value="{{ x.id }}"><input type="hidden" name="seen" value="{{ x.amount }}">
+                                <label class="form-label" for="reason{{ x.id }}">Why</label>
+                                <input class="form-control form-control-sm mb-2" id="reason{{ x.id }}" name="reason" maxlength="160" required placeholder="e.g. Paid to the shop by M-Pesa">
+                                <button class="btn btn-outline-secondary btn-sm">Take it off</button>
+                                <small class="form-text text-muted">{{ 'The order stays paid.' if p.kind == 'rider' else 'The job goes back to "not paid yet".' }}</small>
+                            {% endcall %}</details>
+                        {% endif %}</li>
+                {% endfor %}
+                </ul>
+            </div>
+        </div>
+        {% endif %}
+        <div class="card">
+            {% call card_head('Open jobs (' ~ (jobs|length) ~ ')', 'fa-list') %}{% endcall %}
+            <div class="card-body">
+                {% if jobs %}<ul class="team-lines">{% for j in jobs %}
+                    <li><span>{{ job_link(j) }} {{ j.title or '' }}<span class="cell-sub">{{ j.where or '' }}{% if j.when %}{{ ' · ' if j.where }}{{ j.when }}{% endif %}{% if j.note %} · <span class="text-warning">{{ j.note }}</span>{% endif %}</span></span>
+                        <span>{{ ('collect ' ~ (j.collect|money)) if j.collect else 'price after the quote' if j.after_quote else 'nothing to collect' }}</span></li>{% endfor %}</ul>
+                {% else %}<p class="text-muted mb-0">No open jobs.</p>{% endif %}
+                {% if done %}<details class="mt-3"><summary>Done in the last {{ done_days }} days ({{ done|length }})</summary>
+                    <ul class="team-lines mt-2">{% for d in done %}<li><span>{{ job_link(d) }} {{ d.title or '' }}<span class="cell-sub">{{ d.where or '' }}</span></span><span>{{ d.at|localtime('%d %b') }}</span></li>{% endfor %}</ul></details>{% endif %}
+            </div>
+        </div>
+        <div class="card">
+            {% call card_head('Cash handed in', 'fa-history') %}<span class="text-muted">newest first</span>{% endcall %}
+            <div class="card-body">
+                {% if handins %}<ul class="team-lines">{% for h in handins %}
+                    <li><span>{{ h.created_at|localtime('%d %b %Y %H:%M') }}<span class="cell-sub">{{ 'Correction' if h.kind == 'correction' else 'Received' }}{% if h.staff %} by {{ h.staff }}{% endif %}{% if h.note %} · {{ h.note }}{% endif %}</span></span>
+                        <span class="text-right"><strong>{{ h.amount|money }}</strong><span class="cell-sub">left: {{ h.left_after|money }}</span></span></li>{% endfor %}</ul>
+                {% else %}<p class="text-muted mb-0">Nothing yet.</p>{% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

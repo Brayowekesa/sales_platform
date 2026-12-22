@@ -141,7 +141,7 @@ def offline():
 def robots_txt():
     from shop.helpers import public_url
     body = ("User-agent: *\nDisallow: /admin/\nDisallow: /cart\nDisallow: /checkout\nDisallow: /orders\nDisallow: /wishlist\n"
-            "Disallow: /account/\nDisallow: /deliver/\nDisallow: /gift/\nDisallow: /data-saver/\n"
+            "Disallow: /account/\nDisallow: /deliver/\nDisallow: /my-jobs/\nDisallow: /gift/\nDisallow: /data-saver/\n"
             f"\nSitemap: {public_url('seo.sitemap')}\n")
     response = current_app.response_class(body, mimetype='text/plain')
     response.cache_control.max_age = 3600

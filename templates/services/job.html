@@ -38,6 +38,7 @@
 {% block content %}
 <div class="svc-page">
     <div class="rider-brand"><img src="{{ url_for('static', filename='images/logo_dark.png') }}" alt="{{ SITE_NAME }}"></div>
+    {% if back %}<a href="{{ back }}" class="my-back"><i class="fas fa-arrow-left" aria-hidden="true"></i> All my jobs</a>{% endif %}
     {% if expired %}
     <div class="svc-card svc-center">
         <i class="fas fa-link rider-big-icon text-muted" aria-hidden="true"></i>

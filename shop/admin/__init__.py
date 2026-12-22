@@ -28,9 +28,9 @@ def require_admin():
         return redirect(url_for(home))
 
 
-from shop.admin import bulk, catalog, categories, dashboard, deals, launch, mpesa, packing, payments, people, promos, returns, sales, services, settings, wallets  # noqa: E402  (importing registers the admin pages)
+from shop.admin import bulk, catalog, categories, dashboard, deals, launch, mpesa, packing, payments, people, promos, returns, sales, services, settings, team, wallets  # noqa: E402  (importing registers the admin pages)
 
-__all__ = ['bp', 'bulk', 'catalog', 'categories', 'dashboard', 'deals', 'launch', 'mpesa', 'packing', 'payments', 'people', 'promos', 'returns', 'sales', 'services', 'settings', 'wallets']
+__all__ = ['bp', 'bulk', 'catalog', 'categories', 'dashboard', 'deals', 'launch', 'mpesa', 'packing', 'payments', 'people', 'promos', 'returns', 'sales', 'services', 'settings', 'team', 'wallets']
 
 
 @bp.after_request

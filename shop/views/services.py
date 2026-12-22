@@ -16,6 +16,7 @@ from shop.notifications import sms_enabled, to_international
 from shop.payments import mpesa_enabled
 from shop.security import client_ip, log_activity, rate_limited, record_rate_event
 from shop.services import BookingError
+from shop.views import team as team_page
 from shop.wallet import WalletError
 
 bp = Blueprint('services', __name__)
@@ -691,7 +692,7 @@ def job_page(token):
                                      prompt=last['status'] if last else None, sms_on=sms_enabled(), is_today=b['day'] == SV.today().isoformat(),
                                      hello=_technician_hello(b), my_photos=sum(1 for p in pics if p['who'] == 'technician'),
                                      left=SV.balance(b), can_finish=A.can_finish(b), mpesa_on=mpesa_enabled(),
-                                     when=SV.when_label(b), wa=SV.whatsapp_number(b['contact_phone']),
+                                     when=SV.when_label(b), wa=SV.whatsapp_number(b['contact_phone']), back=team_page.back_link(),
                                      title=f"Job {b['no']}"))
 
 

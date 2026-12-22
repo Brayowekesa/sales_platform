@@ -16,6 +16,7 @@
 {% block content %}
 <div class="rider-page">
     <div class="rider-brand"><img src="{{ url_for('static', filename='images/logo_dark.png') }}" alt="{{ SITE_NAME }}"></div>
+    {% if back %}<a href="{{ back }}" class="my-back"><i class="fas fa-arrow-left" aria-hidden="true"></i> All my jobs</a>{% endif %}
     {% if expired %}
         <div class="rider-card text-center">
             <i class="fas fa-link rider-big-icon text-muted"></i>
@@ -31,6 +32,7 @@
                 <div class="rider-done"><i class="fas fa-check-circle"></i>
                     <div><strong>Delivered</strong><p class="mb-0">{{ result[1] if result and result[0] else 'This order is already marked delivered.' }}</p></div>
                 </div>
+                {% if order.rider_cash %}<p class="mt-3 mb-0">You have <strong>{{ order.rider_cash|money }}</strong> from this delivery to hand in to the shop.</p>{% endif %}
             {% elif order.status != 'Shipped' %}
                 <p class="text-muted">This order isn't out for delivery right now. Check with the shop.</p>
             {% else %}
@@ -70,6 +72,13 @@
                 {% endif %}
                 <form method="POST" action="{{ url_for('orders.rider_delivery', token=token) }}#deliver" class="rider-pin-form" id="deliver" autocomplete="off">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% if order.rider_id and collect %}
+                    <fieldset class="mb-3">
+                        <legend>How did they pay the {{ collect|money }}?</legend>
+                        <label class="rider-reason"><input type="radio" name="paid_by" value="cash" required> I have the money</label>
+                        <label class="rider-reason"><input type="radio" name="paid_by" value="shop" required> They paid the shop directly</label>
+                    </fieldset>
+                    {% endif %}
                     <label for="pin">When you hand over the parcel, ask the customer for their <strong>4-digit PIN</strong>:</label>
                     <input type="text" id="pin" name="pin" class="form-control form-control-lg code-input" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required placeholder="····"{% if result and not result[0] %} aria-describedby="pin-error" autofocus{% endif %}>
                     {% if result and not result[0] %}<div class="text-danger font-weight-bold mt-2" id="pin-error" role="alert">{{ result[1] }}</div>{% endif %}

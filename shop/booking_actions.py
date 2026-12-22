@@ -478,12 +478,14 @@ def record_cash(conn, b, amount, staff_name):
     SV.refresh_payment(conn, b['id'])
 
 
-def confirm_cash(conn, b, staff_name):
-    amount = SV.money(b['cash_to_confirm'])
+def confirm_cash(conn, b, staff_name, amount=None):
+    """The technician handed the cash in: all of it, or `amount` of it (the rest stays with them)."""
+    held = SV.money(b['cash_to_confirm'])
+    amount = held if amount is None else min(SV.money(amount), held)
     if amount <= 0:
         raise BookingError('There is no cash waiting to be confirmed.')
-    if conn.execute('UPDATE service_bookings SET amount_paid = amount_paid + ?, cash_to_confirm = 0 WHERE id = ? AND cash_to_confirm = ?',
-                    (amount, b['id'], b['cash_to_confirm'])).rowcount == 0:
+    if conn.execute('UPDATE service_bookings SET amount_paid = amount_paid + ?, cash_to_confirm = ? WHERE id = ? AND cash_to_confirm = ?',
+                    (amount, SV.money(held - amount), b['id'], b['cash_to_confirm'])).rowcount == 0:
         raise BookingError('This booking was just changed. Please reload the page.')
     BP.record(conn, b['id'], 'cash', amount)
     add_event(conn, b['id'], 'paid', f'KSh {amount:,.0f} cash checked in', who=staff_name)

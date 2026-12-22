@@ -1103,6 +1103,24 @@ body.with-navbar{padding-top:62px}
 .rider-reason input{width:20px;height:20px;flex:none}
 .rider-shop{margin-top:1.25rem;text-align:center;color:var(--muted)}
 .rider-shop .rider-contact{margin-top:.5rem}
+.rider-pin-form legend{font-size:.95rem;font-weight:600}
+
+/* ----- My jobs: the private page of a rider or technician ----- */
+.my-back{display:inline-flex;align-items:center;gap:.5rem;min-height:48px;font-weight:600}
+.my-head{font-size:1.15rem;margin:1.5rem 0 .7rem}
+.my-sub{font-size:.95rem;color:var(--muted);margin:1rem 0 .5rem}
+.my-jobs,.my-lines{list-style:none;padding:0;margin:0}
+.my-job{display:grid;grid-template-columns:1fr auto auto;gap:.8rem;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:.9rem 1rem;margin-bottom:.6rem;color:inherit}
+.my-job:hover,.my-job:focus{text-decoration:none;border-color:var(--brand);color:inherit}
+.my-job-what{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.my-job-what strong{font-size:1.05rem}
+.my-job-what span,.my-lines small{color:var(--muted);font-size:.88rem}
+.my-job-what .my-job-note{color:#9a3412;font-weight:600}
+.my-job-money{text-align:right;font-variant-numeric:tabular-nums}
+.my-job-money small{display:block;color:var(--muted)}
+.my-job>i{color:var(--muted)}
+.my-lines li{display:flex;justify-content:space-between;gap:1rem;padding:.6rem .2rem;border-bottom:1px solid var(--line)}
+.my-lines small{display:block}
 
 /* ----- Pagination: bigger targets on phones ----- */
 @media(max-width:767.98px){.page-link{min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center}}
