@@ -1,5 +1,4 @@
 """Promo codes: percent / amount / free delivery, the rules, uses, and where the discount shows."""
-from datetime import datetime, timedelta, timezone
 
 from werkzeug.security import generate_password_hash
 
@@ -101,8 +100,8 @@ def test_fixed_amount_min_spend_and_used_up(login, db):
 def test_free_delivery_first_order_only_and_wrong_codes(login, db):
     admin = login('admin', 'adminpass')
     add_code(admin, code='FREESHIP', kind='free_delivery', value='', first_order_only='y')
-    yesterday = (datetime.now(timezone(timedelta(hours=3))) - timedelta(days=1)).strftime('%Y-%m-%dT%H:%M')
-    add_code(admin, code='OLDCODE', ends_at=yesterday)
+    add_code(admin, code='OLDCODE')
+    c = db(); c.execute("UPDATE promo_codes SET ends_at = '2026-01-01 00:00:00' WHERE code = 'OLDCODE'"); c.commit()
     jane = login('jane', 'janepass')
     jane.post('/cart/add/3', data={'quantity': 1})
     assert b'valid. Please check the spelling' in jane.post('/checkout', data=order_data(db, 'NOPE', apply_promo='1')).data

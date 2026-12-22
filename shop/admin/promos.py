@@ -6,7 +6,7 @@ from flask_login import current_user, login_required
 
 from shop import promos
 from shop.db import IntegrityError, get_db_connection
-from shop.deals import NOT_COUNTED
+from shop.deals import NOT_COUNTED, utc_now_str
 from shop.forms import PromoCodeForm
 from shop.helpers import SHOP_TZ, public_url, to_local
 from shop.security import admin_required, log_activity
@@ -46,7 +46,7 @@ def _whole(number):
     return number
 
 
-def _dates_ok(form):
+def _dates_ok(form, new=False):
     ok = True
     for field in (form.starts_at, form.ends_at):
         if field.data and not _local_to_utc(field.data):
@@ -55,12 +55,16 @@ def _dates_ok(form):
     if ok and form.starts_at.data and form.ends_at.data and form.ends_at.data <= form.starts_at.data:
         form.ends_at.errors.append('The end must be after the start.')
         ok = False
+    if ok and new and form.ends_at.data and _local_to_utc(form.ends_at.data) <= utc_now_str():
+        form.ends_at.errors.append('That time has already passed. Pick a later one.')
+        ok = False
     return ok
 
 
 def _codes_with_stats(conn):
     marks = ', '.join('?' for _ in NOT_COUNTED)
-    rows = conn.execute(f'''SELECT pc.*, COALESCE(SUM(o.discount), 0) AS given, COALESCE(SUM(o.total_amount), 0) AS sales
+    rows = conn.execute(f'''SELECT pc.*, COALESCE(SUM(o.discount), 0) AS given, 
+                                   COALESCE(SUM(o.total_amount + COALESCE(o.wallet_used, 0)), 0) AS sales
                             FROM promo_codes pc
                             LEFT JOIN orders o ON o.promo_code_id = pc.id AND o.status NOT IN ({marks})
                             GROUP BY pc.id ORDER BY pc.is_active DESC, pc.created_at DESC, pc.id DESC''', NOT_COUNTED).fetchall()
@@ -85,7 +89,7 @@ def _page(form, editing=None):
 @admin_required
 def admin_promo_codes():
     form = PromoCodeForm()
-    if form.validate_on_submit() and _dates_ok(form):
+    if form.validate_on_submit() and _dates_ok(form, new=True):
         try:
             with get_db_connection() as conn:
                 conn.execute('''INSERT INTO promo_codes (code, kind, value, max_discount, min_order, max_uses, per_customer,

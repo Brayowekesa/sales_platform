@@ -10,9 +10,9 @@ from shop import categories as shop_categories
 from shop.categories import ACTIVE, PRODUCT_STATUS_LABELS, PRODUCT_STATUSES
 from shop.db import DatabaseError, IntegrityError, get_db_connection
 from shop.forms import ProductForm, PromotionForm
-from shop.helpers import (MAX_PRODUCT_PHOTOS, _delete_upload, max_upload_mb, product_category_choices, product_photos,
-                          save_product_photos, valid_photo_upload)
-from shop.security import admin_required, log_activity
+from shop.helpers import (MAX_PRODUCT_PHOTOS, SHOP_TZ, _delete_upload, max_upload_mb, product_category_choices, product_photos,
+                          save_product_photos, to_local, valid_photo_upload)
+from shop.security import admin_required, is_safe_next_url, log_activity
 from shop.images import save_clean_image
 from shop.variants import load_variants, parse_admin_form, save_admin_variants, summaries
 
@@ -111,7 +111,8 @@ def admin_products():
 @admin_required
 def admin_add_product():
     form = ProductForm()
-    form.category.choices = product_category_choices()
+    # nothing picked at first, so a product can't land in the first category by accident
+    form.category.choices = [('', 'Choose a category')] + product_category_choices()
     variant_rows, removed_variants, variant_errors = parse_admin_form(request.form) if request.method == 'POST' else ([], set(), [])
     for problem in variant_errors:
         flash(problem, 'danger')
@@ -191,6 +192,14 @@ def admin_add_product():
                            photos=[], max_photos=MAX_PRODUCT_PHOTOS, max_upload_mb=max_upload_mb())
 
 
+def _list_to_go_back_to():
+    """Where Save and Cancel lead: the page of the product list (or low stock report) the staff came from,
+    with its search and filters, so restocking ten products doesn't start again from page 1 each time."""
+    back = request.args.get('back') or ''
+    lists = (url_for('admin.admin_products'), url_for('admin.report_low_stock'))
+    return back if back.split('?')[0] in lists and is_safe_next_url(back) else lists[0]
+
+
 @bp.route('/products/edit/<int:product_id>', methods=['GET', 'POST'])
 @login_required
 @admin_required
@@ -205,6 +214,7 @@ def admin_edit_product(product_id):
         flash('Product not found.', 'danger')
         return redirect(url_for('admin.admin_products'))
 
+    back = _list_to_go_back_to()
     form = ProductForm() # Create empty form first
     form.category.choices = product_category_choices(product.get('category'))
     variant_rows, removed_variants, variant_errors = parse_admin_form(request.form) if request.method == 'POST' else (None, set(), [])
@@ -288,7 +298,7 @@ def admin_edit_product(product_id):
                 flash('Every size/colour has 0 in stock, so customers can\'t buy this product. '
                       'Enter how many you have of each under Sizes & colours.', 'warning')
             log_activity("Admin edited product", user_id=current_user.id, details=f"Product ID: {product_id}")
-            return redirect(url_for('admin.admin_products'))
+            return redirect(back)
         except ValueError:
             current_app.logger.exception("Bad product data")
             flash('Some of the product details are not in the right format. Please check them and try again.', 'danger')
@@ -320,7 +330,7 @@ def admin_edit_product(product_id):
                            'days': round(days, 1), 'need': VERIFY_DAYS}
     # the stock the form was opened with (kept from the first opening when a save is shown again)
     stock_was = request.form.get('stock_was') if request.method == 'POST' else product.get('stock')
-    return render_template('admin/add_edit_product.html', form=form, title='Edit Product', product=product, action='Edit',
+    return render_template('admin/add_edit_product.html', form=form, title='Edit Product', product=product, action='Edit', back=back,
                            stock_was=stock_was,
                            discount_status=discount_status, variant_rows=variant_rows, removed_variants=removed_variants,
                            photos=photos, max_photos=MAX_PRODUCT_PHOTOS, max_upload_mb=max_upload_mb())
@@ -396,6 +406,19 @@ def admin_product_status(product_id):
                     else url_for('admin.admin_products'))
 
 
+def banner_state(promo):
+    """(label, badge) of a home page banner: switched on is not enough, it can have ended or not started yet."""
+    now = datetime.now(SHOP_TZ)
+    starts, ends = to_local(promo['starts_at']), to_local(promo['ends_at'])
+    if not promo['is_active']:
+        return 'Hidden', 'is-none'
+    if ends and ends <= now:
+        return f'Ended {ends:%d %b}', 'is-none'
+    if starts and starts > now:
+        return f'Starts {starts:%d %b, %H:%M}', 'is-wait'
+    return 'On home page', 'is-done'
+
+
 @bp.route('/promotions')
 @login_required
 @admin_required
@@ -411,6 +434,7 @@ def admin_promotions():
                 promo_dict['created_at'] = datetime.strptime(promo_dict['created_at'], '%Y-%m-%d %H:%M:%S')
             except ValueError:
                 current_app.logger.warning(f"Could not parse created_at for promotion ID: {promo_dict['id']}")
+        promo_dict['shown'], promo_dict['shown_css'] = banner_state(promo_dict)
         promotions_list.append(promo_dict)
 
     return render_template('admin/promotions_list.html', promotions=promotions_list, title="Manage Promotions")
@@ -445,7 +469,12 @@ def promotion_link_choices():
 def admin_add_promotion():
     form = PromotionForm()
 
-    if form.validate_on_submit() and _dates_ok(form):
+    ready = form.validate_on_submit() and _dates_ok(form, new=True)
+    if ready and form.image.data and form.image.data.filename and not valid_photo_upload(form.image.data):
+        # don't put an empty banner on the home page because the file wasn't really a photo
+        form.image.errors = [*form.image.errors, 'That file is not a PNG, JPG, GIF or WebP photo. Choose another one.']
+        ready = False
+    if ready:
         image_filename_for_db = None
         if form.image.data and form.image.data.filename:
             image_file = form.image.data

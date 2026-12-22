@@ -145,7 +145,7 @@
                                 {% elif promo.discount_text %}
                                     <p class="promo-sub">{{ promo.discount_text }}</p>
                                 {% endif %}
-                                <span class="promo-cta"><span class="promo-cta-btn">Shop now <i class="fas fa-arrow-right" aria-hidden="true"></i></span></span>
+                                {% if promo.target_url %}<span class="promo-cta"><span class="promo-cta-btn">Shop now <i class="fas fa-arrow-right" aria-hidden="true"></i></span></span>{% endif %}
                             </div>
                         </a>
                         {% endfor %}
