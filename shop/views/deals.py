@@ -4,7 +4,7 @@ from flask_login import current_user, login_required
 
 from shop.jobs import close_deals_from_web
 from shop.db import get_db_connection
-from shop.deals import deal_info, open_deals, utc_now_str
+from shop.deals import bought_already, deal_info, never_above_normal, open_deals, utc_now_str
 from shop.variants import load_variants, options_of, resolve_choice
 
 bp = Blueprint('deals', __name__)
@@ -19,6 +19,7 @@ def deal_list():
         for row in open_deals(conn):
             info = deal_info(conn, row, uid)
             info.update(product_name=row['product_name'], product_image=row['product_image'], normal_price=row['normal_price'])
+            never_above_normal(info, row['normal_price'])
             deals.append(info)
     return render_template('deals/list.html', deals=deals, title='Pamoja deals')
 
@@ -37,6 +38,8 @@ def deal_page(deal_id):
         variants = load_variants(conn, row['product_id'])
     deal.update(product_name=row['product_name'], product_image=row['product_image'], normal_price=row['normal_price'],
                 product_description=row['product_description'], stock=row['stock'])
+    if deal['is_open']:
+        never_above_normal(deal, row['normal_price'])
     return render_template('deals/deal.html', deal=deal, variants=variants, options=options_of(variants),
                            title=deal['title'] or f"Pamoja deal: {row['product_name']}")
 
@@ -67,10 +70,15 @@ def join_deal(deal_id):
         # The per-person limit counts every size/colour of this deal already in the cart
         others = conn.execute('''SELECT COALESCE(SUM(quantity), 0) FROM carts WHERE user_id = ? AND deal_id = ?
                                  AND COALESCE(variant_id, 0) <> ?''', (current_user.id, deal_id, variant_id or 0)).fetchone()[0]
-        allowed = deal['max_per_buyer'] - int(others or 0)
+        bought = bought_already(conn, deal_id, current_user.id)
+        allowed = deal['max_per_buyer'] - int(others or 0) - bought
+        if bought >= deal['max_per_buyer']:
+            flash(f"This deal allows {deal['max_per_buyer']} per person, and you have already ordered them.", 'info')
+            return redirect(url_for('deals.deal_page', deal_id=deal_id))
         if allowed < 1:
             flash(f"This deal allows {deal['max_per_buyer']} per person, and they're already in your cart.", 'info')
             return redirect(url_for('cart.view_cart'))
+        wanted = quantity
         quantity = max(1, min(quantity, allowed, variant['stock'] if variant else deal['stock']))
         existing = conn.execute('SELECT id FROM carts WHERE user_id = ? AND product_id = ? AND COALESCE(variant_id, 0) = ?',
                                 (current_user.id, deal['product_id'], variant_id or 0)).fetchone()
@@ -79,5 +87,7 @@ def join_deal(deal_id):
         else:
             conn.execute('INSERT INTO carts (user_id, product_id, variant_id, quantity, deal_id) VALUES (?, ?, ?, ?, ?)',
                          (current_user.id, deal['product_id'], variant_id, quantity, deal_id))
-    flash("You're in! Finish your order to lock your place in the deal.", 'success')
+    if quantity < wanted:
+        flash(f"You can have {quantity} more in this deal, so that's what is in your cart.", 'info')
+    flash("Almost in! Finish your order to lock your place in the deal.", 'success')
     return redirect(url_for('orders.checkout'))

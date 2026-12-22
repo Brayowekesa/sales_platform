@@ -1,8 +1,17 @@
 """Abandoned cart reminders: who gets one, when, what it says, stopping them, and counting comebacks."""
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
+from shop import reminders
 from shop.extensions import mail
 from shop.reminders import send_cart_reminders, stop_token
+
+
+@pytest.fixture(autouse=True)
+def daytime(monkeypatch):
+    """Reminders only go out by day; the tests can run at any hour."""
+    monkeypatch.setattr(reminders, 'is_daytime', lambda: True)
 
 
 def hours_ago(h):
