@@ -52,6 +52,16 @@ def list_for(conn, user_id):
     return [dict(r) for r in rows]
 
 
+def last_area(conn, user_id, zones):
+    """The delivery area or pickup point (one of `zones`) of the customer's last order, or None. Gifts don't count:
+    they went to someone else. An order keeps the area's name, so a renamed or closed area is simply asked for again."""
+    row = conn.execute('''SELECT delivery_zone, delivery_method FROM orders
+                          WHERE user_id = ? AND COALESCE(is_gift, 0) = 0 AND delivery_zone IS NOT NULL
+                          ORDER BY order_date DESC, id DESC LIMIT 1''', (user_id,)).fetchone()
+    return next((z for z in zones if row and z['name'] == row['delivery_zone']
+                 and (z['kind'] == 'pickup') == (row['delivery_method'] == 'pickup')), None)
+
+
 def get(conn, user_id, address_id):
     """One address, only if it belongs to this customer (None otherwise, or for a bad id)."""
     try:

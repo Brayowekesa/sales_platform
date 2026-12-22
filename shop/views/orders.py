@@ -170,6 +170,12 @@ def checkout():
         for name, value in fill:
             if value and not (form[name].data or '').strip():
                 form[name].data = value
+    # No saved address filled in: start with the area of their last order (the page says so, and they can change it)
+    last_area = None
+    if request.method == 'GET' and not picked:
+        with get_db_connection() as conn:
+            last_area = guest_orders.last_area(zones) if guest else addresses.last_area(conn, viewer_id, zones)
+        form.delivery_zone.data = str(last_area['id']) if last_area else form.delivery_zone.data
     chosen_address_id = str(picked['id']) if picked else ''
     selected_zone = zones_by_id.get(form.delivery_zone.data or '')
     service_lines, service_travel, service_note = order_services.priced(service_all, selected_zone)
@@ -213,7 +219,7 @@ def checkout():
     def show_form():
         return render_template('checkout.html', form=form, phone_gift=phone_gift, has_deal=has_deal, cart_items=cart_items_raw, subtotal=subtotal,
                                delivery_fee=delivery_fee, total_amount=total_amount, zones=zones,
-                               selected_zone=selected_zone, mpesa_on=mpesa_enabled(), title='Checkout',
+                               selected_zone=selected_zone, last_area=last_area, mpesa_on=mpesa_enabled(), title='Checkout',
                                promo=promo, promo_text=promos.describe(promo) if promo else None, promo_error=promo_error,
                                items_off=q.items_off, free_delivery=q.free_delivery, discount=discount,
                                credit_available=q.credit_available, credit_possible=q.credit_possible, credit_note=q.credit_note,
@@ -386,7 +392,7 @@ def checkout():
             if guest:
                 guest_cart.clear()
                 guest_orders.remember(order_id)
-                guest_orders.remember_contact(form.contact_name.data.strip(), contact_phone)
+                guest_orders.remember_contact(form.contact_name.data.strip(), contact_phone, None if is_gift else selected_zone['id'])
             if dropped_code:
                 flash(f'Your order is placed without code {dropped_code}. {promo_error}', 'warning')
             saved_as, save_problem = (None, None) if guest else remember_address(form, picked, is_pickup, {

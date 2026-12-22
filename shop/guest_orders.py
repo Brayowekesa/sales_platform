@@ -33,7 +33,7 @@ from shop.extensions import token_serializer
 
 SESSION_KEY = 'guest_orders'        # ids of the guest orders this browser may open
 CLAIM_KEY = 'guest_claim'           # ids to move into the account at the next sign-up or login
-CONTACT_KEY = 'guest_contact'       # name and phone from the last guest order, to fill the next checkout
+CONTACT_KEY = 'guest_contact'       # name, phone and area from the last guest order, to fill the next checkout
 MAX_IN_SESSION = 20
 TRACK_LINK_DAYS = 120               # the tracking link works this long after the order
 GUEST_ORDERS_PER_PHONE_PER_DAY = 3
@@ -69,8 +69,18 @@ def forget(order_ids):
     session.modified = True
 
 
-def remember_contact(name, phone):
-    session[CONTACT_KEY] = {'name': (name or '')[:80], 'phone': (phone or '')[:20]}
+def remember_contact(name, phone, zone_id=None):
+    """zone_id: where the order goes, or None for a gift (it goes to someone else, so the area known before stays)."""
+    phone, before = (phone or '')[:20], session.get(CONTACT_KEY) or {}
+    if not zone_id and before.get('phone') == phone:         # another person on a shared phone starts without an area
+        zone_id = before.get('zone')
+    session[CONTACT_KEY] = {'name': (name or '')[:80], 'phone': phone, 'zone': zone_id}
+
+
+def last_area(zones):
+    """The delivery area or pickup point (one of `zones`) of this browser's last guest order, or None."""
+    zone_id = (session.get(CONTACT_KEY) or {}).get('zone')
+    return next((z for z in zones if z['id'] == zone_id), None)
 
 
 def saved_contact():
