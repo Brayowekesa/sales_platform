@@ -188,7 +188,9 @@
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="form-group">
                             <label for="status" class="form-label">Move from <strong>{{ order.status }}</strong> to</label>
-                            <select name="status" id="status" class="form-control">
+                            <select name="status" id="status" class="form-control" required>
+                                {# Nothing preselected beside the big button: "Paid" came first, one careless click from marking a cash order paid #}
+                                {% if main_step %}<option value="">Choose a status</option>{% endif %}
                                 {% for st in other_statuses %}
                                 <option value="{{ st }}">{{ st }}</option>
                                 {% endfor %}

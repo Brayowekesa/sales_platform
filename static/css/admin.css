@@ -396,6 +396,7 @@ tr.is-clickable{cursor:pointer}
 @media(max-width:767.98px){.import-row.is-error td:first-child{box-shadow:none}.import-row.is-error{box-shadow:inset 3px 0 0 var(--danger)}}
 /* product list filters wrap on phones instead of running off the card */
 .search-inline{flex-wrap:wrap}
+.search-inline input[type=search].form-control{width:auto}   /* at 100% it pushed the search button onto a new line */
 @media(max-width:575.98px){
   .search-inline{width:100%}
   .search-inline .form-control{min-width:0;flex:1 1 100%}

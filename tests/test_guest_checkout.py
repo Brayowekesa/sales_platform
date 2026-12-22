@@ -267,5 +267,7 @@ def test_staff_page_for_a_cash_guest_order(app, login, checkout_details):
     order_id = order_id_from(place(guest_with_cart(app), checkout_details))
     page = login('admin', 'adminpass').get(f'/admin/orders/{order_id}').get_data(as_text=True)
     assert 'Guest order: no email or SMS goes out' in page and 'notified by email' not in page
-    # Shipped is preselected: with Paid first, one careless click marked a cash order as paid
-    assert page.index('<option value="Shipped"') < page.index('<option value="Paid"')
+    # Shipped is the big button and "Paid" is never preselected: one careless click marked a cash order as paid
+    assert 'name="status" value="Shipped"' in page.split('id="main-step-form"')[1].split('</form>')[0]
+    choices = page.split('id="status-form"')[1].split('</form>')[0]
+    assert choices.index('<option value="">Choose a status') < choices.index('<option value="Paid"')

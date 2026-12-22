@@ -137,6 +137,17 @@ def test_order_page_has_one_big_next_step_and_folds_the_rest(login, db):
     assert 'Confirm delivered' in page and 'Other changes' in page
 
 
+def test_big_button_promises_no_email_for_a_guest_order(app, login, db, checkout_details):
+    guest = app.test_client()
+    guest.post('/cart/add/5', data={'quantity': 1})
+    guest.post('/checkout', data={**checkout_details, 'payment_method': 'Cash on Delivery'})
+    oid = db().execute('SELECT MAX(id) FROM orders').fetchone()[0]
+    page = login('admin', 'adminpass').get(f'/admin/orders/{oid}').get_data(as_text=True)
+    main = page.split('id="main-step-form"')[1].split('</form>')[0]
+    assert 'Ready for pickup' in main and 'By email' not in main
+    assert 'Guest order: no email or SMS goes out' in main
+
+
 def test_pickup_order_says_ready_for_pickup(login, db, checkout_details):
     oid = place_order(login, db, checkout_details)
     page = login('admin', 'adminpass').get(f'/admin/orders/{oid}').get_data(as_text=True)
@@ -237,5 +248,6 @@ def test_readable_colours_and_bigger_tap_targets(app):
     css = open(os.path.join(app.root_path, '..', 'static', 'css', 'theme.css')).read()
     assert '.btn-whatsapp{background:#0f7a40' in css and 'background:#25d366' not in css   # white text readable
     assert '.product-card-category{' in css and 'color:var(--sky)}' not in css.split('.product-card-category{')[1][:200]
-    assert '.promo-dot{box-sizing:content-box;width:8px;height:8px;border-radius:999px;border:0;padding:9px' in css
+    dot = css.split('.promo-dot{')[1].split('}')[0]                      # a finger-sized button; the small dot is drawn inside
+    assert 'min-width:24px' in dot and 'height:24px' in dot
     assert '.footer-links a,.footer-contact a{display:inline-block;padding:.3rem 0}' in css
