@@ -2,7 +2,7 @@
 from flask import flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from shop import returns, roles
+from shop import returns, roles, wallet
 from shop.db import get_db_connection
 from shop.security import admin_required, log_activity
 
@@ -44,7 +44,7 @@ def admin_return(return_id):
         amount, ref = None, (request.form.get('refund_ref') or '').strip().upper()[:30] or None
         if new == 'refunded':
             try:
-                amount = round(float(request.form.get('refund_amount') or 0), 2)
+                amount = wallet.typed_money(request.form.get('refund_amount'))
             except ValueError:
                 amount = None
         if new not in returns.STATUS:

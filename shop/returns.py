@@ -102,7 +102,7 @@ def requests_for_order(conn, order_id):
 
 def full(conn, return_id):
     r = conn.execute('''SELECT r.*, o.ref AS order_ref, o.contact_name, o.contact_phone, o.total_amount + COALESCE(o.wallet_used, 0) AS order_total, o.payment_method,
-                               u.username, u.email
+                               u.username, u.email, COALESCE(u.is_guest, 0) AS is_guest
                         FROM return_requests r JOIN orders o ON o.id = r.order_id JOIN users u ON u.id = r.user_id
                         WHERE r.id = ?''', (return_id,)).fetchone()
     if not r:
@@ -167,6 +167,8 @@ WALLET_REF = 'WALLET'      # refund_ref of a refund put into the customer's wall
 def change_status(conn, return_id, new, note=None, refund_amount=None, refund_ref=None, restock=False, to_wallet=False):
     """Staff move a return on. Returns an error message, or None when done.
     to_wallet: the refund goes into the customer's wallet (right away) instead of to their M-Pesa."""
+    from shop.order_money import GUEST_NO_WALLET
+    from shop.wallet import REFERENCE_RE, clean_reference
     r = full(conn, return_id)
     if not r:
         return 'Return not found.'
@@ -184,7 +186,13 @@ def change_status(conn, return_id, new, note=None, refund_amount=None, refund_re
             return (f"This return can refund at most KSh {r['refund_cap']:,.0f}: the items in it"
                     f"{' and delivery' if r['refund_cap'] > r['value'] else ''}, less what was already refunded on this order.")
         if to_wallet:
+            if r['is_guest']:
+                return GUEST_NO_WALLET
             refund_ref = WALLET_REF
+        else:
+            refund_ref = clean_reference(refund_ref)
+            if not REFERENCE_RE.match(refund_ref) or refund_ref == WALLET_REF:
+                return 'Enter the M-Pesa code of the money you sent back (or CASH-... for cash).'
         fields += ['refund_amount = ?', 'refund_ref = ?']; values += [refund_amount, refund_ref or None]
     # only one update wins if two staff press at once
     cur = conn.execute(f"UPDATE return_requests SET {', '.join(fields)} WHERE id = ? AND status = ?",
