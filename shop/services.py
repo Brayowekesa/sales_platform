@@ -613,13 +613,15 @@ def next_step(b):
     if b['status'] == REQUESTED:
         return 'Confirm and assign'
     if b.get('staff_call') and b['status'] not in CLOSED:
-        return 'Call to confirm done'
+        return 'Call to confirm done' if b['staff_call'] == 'No PIN' else 'Call the customer'
     if b['quote_status'] == 'check' and b['status'] == ARRIVED:
         return 'Check the quote'
     if b['status'] == RETURN_VISIT:
         return 'Book return visit'
     if (b['cash_to_confirm'] or 0) > 0:
         return 'Confirm cash'
+    if b['status'] in (DONE, DECLINED) and balance(b) > 0:
+        return 'Collect the money'
     if b['status'] == PART_ORDERED and b['part_expected'] and b['part_expected'] <= today().isoformat():
         return 'Part arrived?'
     if b['status'] in (DONE, DECLINED, CANCELLED) and (b['refund_due'] or 0) > 0:
@@ -633,6 +635,9 @@ def customer_steps(b, evs):
     """The progress list on the customer's booking page: [{'label', 'note', 'state': done|current|todo}]."""
     by_kind = {}
     for e in evs:
+        if e['kind'] == 'moved' and not b['quote_status']:       # another visit: they come again
+            by_kind.pop('on_way', None)
+            by_kind.pop('arrived', None)
         by_kind.setdefault(e['kind'], e)
 
     def when(kind):
@@ -817,6 +822,14 @@ def tell_technician(b, text):
         current_app.logger.exception(f"Could not message the technician of booking {b['id']}: {e}")
 
 
+def staff_reachable():
+    """Is there an alert phone or email, so staff see a message without opening the admin pages?"""
+    from shop import alerts
+    from shop.helpers import get_shop_settings
+    on = alerts.channels(get_shop_settings())
+    return bool(on['sms'] or on['whatsapp'] or on['email'])
+
+
 def tell_staff(b, headline):
     from shop import alerts
     from shop.helpers import SITE_NAME
@@ -850,7 +863,8 @@ def short_name(name):
 def needs_you_count(conn):
     rows = conn.execute(f'''SELECT b.*, s.kind FROM service_bookings b JOIN services s ON s.id = b.service_id
                             WHERE b.status IN ({','.join('?' * len(OPEN))}) OR b.cash_to_confirm > 0 OR b.refund_due > 0
-                               OR b.problem_status = 'open' ''',
+                               OR b.problem_status = 'open'
+                               OR (b.status IN ('done', 'declined') AND b.payment_status IN ('unpaid', 'upfront_paid'))''',
                         OPEN).fetchall()
     return sum(1 for r in rows if next_step(dict(r)))
 

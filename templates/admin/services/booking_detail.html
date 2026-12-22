@@ -88,6 +88,17 @@
     </div>
 
     <div class="col-lg-5 svc-side">
+        {% if trouble %}
+        <div class="card border-danger" id="trouble">
+            {% call card_head('The technician could not do the job', 'fa-exclamation-triangle') %}{% endcall %}
+            <div class="card-body">
+                <p class="mb-2">{{ b.technician_name or 'The technician' }} says: <strong>{{ trouble }}</strong></p>
+                <p class="small text-muted">Call {{ b.contact_name }}, then move the booking to another time, change the technician or cancel it below. That clears this too.</p>
+                <a class="btn btn-primary btn-sm" href="tel:{{ b.contact_phone }}"><i class="fas fa-phone-alt mr-1" aria-hidden="true"></i> Call {{ b.contact_phone }}</a>
+                {{ act('trouble_sorted', 'Sorted, the visit goes on') }}
+            </div>
+        </div>
+        {% endif %}
         {% if b.problem_status == 'open' %}
         <div class="card border-danger" id="problem">
             {% call card_head('Problem reported', 'fa-exclamation-triangle') %}<span class="text-muted">under the guarantee</span>{% endcall %}
@@ -127,7 +138,7 @@
                 {% if b.status == 'return_visit' %}<p><strong>Return visit not booked yet.</strong> The customer can pick a day from their booking page, or book it here.</p>
                 {% elif b.status in ('part_ordered', 'workshop') %}<p class="mb-2"><strong>{{ 'Part ordered' if b.status == 'part_ordered' else 'At the workshop' }}</strong>{% if b.part_expected and b.status == 'part_ordered' %}<br><span class="text-muted">Expected {{ b.part_expected }}</span>{% endif %}</p>
                 {% else %}<p class="mb-2"><strong>{{ day_text }}</strong>{% if b.return_visit %} (return visit){% endif %}<br><span class="text-muted">{{ slot_text }}</span></p>{% endif %}
-                {% if b.status in ('requested', 'confirmed', 'on_way', 'return_visit') %}
+                {% if b.status in ('requested', 'confirmed', 'on_way', 'return_visit') or (trouble and b.status == 'arrived') %}
                 <details {{ 'open' if b.status == 'return_visit' }}>
                     <summary class="btn btn-outline-secondary btn-sm">{{ 'Book the return visit' if b.status == 'return_visit' else 'Move to another time' }}</summary>
                     <form method="POST" action="{{ post }}">
@@ -137,7 +148,7 @@
                         <div class="form-group"><label class="small" for="move-slot">Time</label>
                             <select class="form-control form-control-sm" id="move-slot" name="slot">{% for s, label in slot_choices %}<option value="{{ s }}" {{ 'selected' if s == b.slot }}>{{ label }}</option>{% endfor %}</select></div>
                         <button class="btn btn-primary btn-sm">{{ 'Book it' if b.status == 'return_visit' else 'Move' }}</button>
-                        <p class="small text-muted mt-2 mb-0">The customer {{ 'and technician get' if b.technician_id else 'gets' }} an SMS. Staff moves are always free.</p>
+                        <p class="small text-muted mt-2 mb-0">{% if sms_on %}The customer {{ 'and technician get' if b.technician_id else 'gets' }} an SMS.{% else %}SMS isn't set up, so tell the customer{{ ' and technician' if b.technician_id }} yourself.{% endif %} Staff moves are always free.</p>
                     </form>
                 </details>
                 {% endif %}
@@ -160,10 +171,11 @@
                 </form>
                 {% if job_link %}
                 <div class="d-flex mt-1" style="gap:.4rem">
-                    <div class="flex-fill">{{ act('resend_link', 'Resend job link') }}</div>
+                    {% if sms_on %}<div class="flex-fill">{{ act('resend_link', 'Resend job link') }}</div>{% endif %}
                     <a class="btn btn-outline-success btn-sm flex-fill" href="{{ tech_wa }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> WhatsApp link</a>
                 </div>
                 <input type="text" class="form-control form-control-sm" id="job-link" value="{{ job_link }}" readonly aria-label="Job link">
+                {% if not sms_on %}<p class="small text-danger mt-2 mb-0">SMS isn't set up: send {{ b.technician_name.split(' ')[0] }} the link on WhatsApp.</p>{% endif %}
                 {% endif %}
                 <p class="small text-muted mt-2 mb-0">Changing the technician makes a new job link and stops the old one.{% if b.job_pin %} Job PIN: <strong>{{ b.job_pin }}</strong> (the customer has it).{% endif %}</p>
                 {% else %}
@@ -176,7 +188,7 @@
             {% call card_head('Money', 'fa-money-bill-wave') %}{% endcall %}
             <div class="card-body">
                 <dl class="svc-facts">
-                    <dt>{{ 'Call-out fee' if repair else 'Deposit' }}</dt><dd>{% if b.upfront_method == 'none' %}None (M-Pesa was off){% elif b.upfront_method == 'staff' %}None (booked by phone){% else %}{{ b.upfront_due|money }}{% if b.pay_all %} (paid in full){% endif %}{% endif %}</dd>
+                    <dt>{{ 'Call-out fee' if repair else 'Deposit' }}</dt><dd>{% if b.upfront_method in ('none', 'staff') and repair and b.upfront_due %}{{ b.upfront_due|money }}<small>To pay at the visit if they decline the quote</small>{% elif b.upfront_method == 'none' %}None (M-Pesa was off){% elif b.upfront_method == 'staff' %}None (booked by phone){% else %}{{ b.upfront_due|money }}{% if b.pay_all %} (paid in full){% endif %}{% endif %}</dd>
                     <dt>Received</dt><dd>{{ b.amount_paid|money }}{% if b.wallet_used %}<small>{{ b.wallet_used|money }} from the wallet</small>{% endif %}</dd>
                     {% if total is not none %}<dt>{{ 'Total' }}</dt><dd>{{ total|money }}</dd><dt>Left to pay</dt><dd>{{ left|money }}</dd>{% endif %}
                     {% if b.cash_to_confirm %}<dt>Cash to confirm</dt><dd class="svc-money-hot">{{ b.cash_to_confirm|money }}</dd>{% endif %}
@@ -187,7 +199,7 @@
                 <div class="mt-3">
                 {% if b.cash_to_confirm %}{{ act('confirm_cash', 'Confirm cash received (' ~ (b.cash_to_confirm|money) ~ ')', 'btn-primary') }}{% endif %}
                 {% if mpesa_on and (left > 0 or b.status == 'held') and b.status not in ('cancelled', 'expired') %}{{ act('prompt', 'Send M-Pesa prompt') }}{% endif %}
-                {% if b.status not in ('cancelled', 'expired') %}
+                {% if b.status not in ('cancelled', 'expired') and not b.cash_to_confirm %}
                 <details>
                     <summary class="btn btn-outline-secondary btn-sm">Record cash received</summary>
                     <form method="POST" action="{{ post }}" class="d-flex" style="gap:.4rem">
@@ -218,7 +230,7 @@
             <div class="card-body">
                 {% if repair and b.status == 'arrived' and b.quote_status in ('sent', 'draft', 'check') %}
                     {% if b.quote_status != 'check' %}{{ act('accept_phone', 'Customer accepted by phone') }}{% endif %}
-                    {{ act('decline_quote', 'Mark quote declined', confirm='Mark the quote declined? The call-out fee covers the check.') }}
+                    {{ act('decline_quote', 'Mark quote declined', confirm='Mark the quote declined? The customer only pays the call-out fee.') }}
                 {% endif %}
                 {% if repair and b.status == 'arrived' and b.quote_status == 'accepted' %}
                     {{ act('to_workshop', 'Take to workshop') }}
