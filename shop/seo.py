@@ -23,7 +23,7 @@ bp = Blueprint('seo', __name__)
 
 # Private or utility pages: never shown in search results
 NOINDEX_BLUEPRINTS = {'admin', 'cart', 'orders', 'account', 'auth'}
-NOINDEX_ENDPOINTS = {'pages.offline', 'pages.data_saver', 'deals.join_deal', 'store.add_review'}
+NOINDEX_ENDPOINTS = {'pages.offline', 'pages.data_saver', 'deals.join_deal', 'store.add_review', 'store.search_suggest'}
 # Search results: not indexed, but Google may follow the product links on them
 NOINDEX_FOLLOW_ENDPOINTS = {'store.search'}
 
