@@ -3,7 +3,7 @@
 {% block title %}Checkout - {{ SITE_NAME }}{% endblock %}
 
 {% macro field_errors(field) %}
-    {% if field.errors %}<div class="invalid-feedback d-block">{% for e in field.errors %}<span>{{ e }}</span>{% endfor %}</div>{% endif %}
+    {% if field.errors %}<div class="invalid-feedback d-block" id="err-{{ field.short_name }}">{% for e in field.errors %}<span>{{ e }}</span>{% endfor %}</div>{% endif %}
 {% endmacro %}
 
 {% macro free_why(z, fee) %}{% if z.kind == 'pickup' %}Free pickup{% elif z.free_over and z.fee and fee == 0 %}Free: over {{ z.free_over|money }}{% else %}Free{% endif %}{% endmacro %}
@@ -14,6 +14,14 @@
     <form method="POST" action="{{ url_for('orders.checkout') }}" id="checkout-form" novalidate>
         {{ form.hidden_tag() }}
         <input type="hidden" name="checkout_token" value="{{ checkout_token }}">
+        {# The page comes back at the top, far from the field on a phone: say so here, with a link to each one #}
+        {% set wrong = form.errors.items()|selectattr(0)|rejectattr(0, 'in', ['csrf_token', 'promo_code'])|list %}
+        {% if wrong %}
+        <div class="alert alert-danger checkout-errors" role="alert" id="checkout-errors">
+            <strong>Your order isn't placed yet. Please fix {{ 'this' if wrong|length == 1 else 'these ' ~ wrong|length }}:</strong>
+            <ul class="mb-0">{% for name, errors in wrong %}<li><a href="#err-{{ name }}">{{ errors[0] }}</a></li>{% endfor %}</ul>
+        </div>
+        {% endif %}
         <div class="row">
             {# ---------- Order summary (right on desktop, top on phones) ---------- #}
             <div class="col-lg-4 order-lg-last mb-4">

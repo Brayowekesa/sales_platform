@@ -35,7 +35,7 @@
             <legend class="h6">2. What's wrong?</legend>
             {% for code, label, needs_photo in reasons %}
             <div class="custom-control custom-radio mb-1">
-                <input type="radio" class="custom-control-input" id="reason-{{ code }}" name="reason" value="{{ code }}" required {{ 'checked' if form.get('reason') == code }} data-photo="{{ '1' if needs_photo }}">
+                <input type="radio" class="custom-control-input" id="reason-{{ code }}" name="reason" value="{{ code }}" required {{ 'checked' if form.get('reason') == code }} data-photo="{{ '1' if needs_photo }}" data-details="{{ '1' if code in details_needed }}">
                 <label class="custom-control-label" for="reason-{{ code }}">{{ label }}</label>
             </div>
             {% endfor %}
@@ -70,11 +70,17 @@
 <script>
 (function () {
     var hint = document.getElementById('photo-hint'), photos = document.getElementById('photos');
+    var detailsHint = document.getElementById('details-hint'), details = document.getElementById('details');
     function update() {
         var r = document.querySelector('input[name=reason]:checked');
         var need = r && r.getAttribute('data-photo') === '1';
         hint.textContent = need ? '(please add at least one)' : '(optional)';
         photos.required = !!need;
+        // Asked for here, before sending: after an error from the server the photos must be chosen again
+        var words = !!r && r.getAttribute('data-details') === '1';
+        detailsHint.textContent = words ? '(please say what is wrong)' : '(optional)';
+        details.required = words;
+        details.minLength = words ? 5 : 0;
     }
     document.querySelectorAll('input[name=reason]').forEach(function (el) { el.addEventListener('change', update); });
     if (document.querySelector('input[name=reason]:checked')) update();

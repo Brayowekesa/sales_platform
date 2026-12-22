@@ -53,7 +53,7 @@ def request_return(order_id):
             errors.append(f"These aren't photos we can open: {', '.join(bad)}. Use JPG or PNG.")
         if reason in returns.PHOTO_NEEDED and not photos:
             errors.append('Add at least one photo that shows the problem, so we can sort it out quickly.')
-        if reason in ('faulty', 'not_as_described', 'wrong_item') and len(details) < 5:
+        if reason in returns.DETAILS_NEEDED and len(details) < 5:
             errors.append('Tell us briefly what is wrong.')
         if not errors:
             names = [save_proof_file(f) for f in photos]     # private folder, GPS/camera data removed
@@ -73,7 +73,7 @@ def request_return(order_id):
             flash("Thanks - we've got your return request and will reply within 1 working day.", 'success')
             return redirect(url_for('orders.order_details', order_id=order_id) + '#returns')
     return render_template('return_request.html', order=order, items=items, errors=errors, form=form,
-                           reasons=returns.REASONS, wants=returns.WANTS, deadline=deadline,
+                           reasons=returns.REASONS, wants=returns.WANTS, details_needed=returns.DETAILS_NEEDED, deadline=deadline,
                            max_photos=returns.MAX_PHOTOS, title=f'Return items from order #{order_id}')
 
 

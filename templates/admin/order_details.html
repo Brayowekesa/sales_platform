@@ -174,7 +174,7 @@
                             <input type="text" name="note" id="main-note" class="form-control" maxlength="200" placeholder="e.g. Rider: John, 0712 345 678">
                         </div>
                         <button type="submit" class="btn btn-primary btn-lg btn-block main-step-btn"><i class="fas fa-arrow-right mr-1" aria-hidden="true"></i> {{ main_step[1] }}</button>
-                        <small class="form-text text-muted">{{ main_step[2] }} By email{{ ' and SMS' if sms_enabled }}.</small>
+                        <small class="form-text text-muted">{% if not order.is_guest %}{{ main_step[2] }} By email{{ ' and SMS' if sms_enabled }}.{% elif sms_enabled %}{{ main_step[2] }} By SMS.{% else %}Guest order: no email or SMS goes out, so call or WhatsApp the customer.{% endif %}</small>
                     </form>
                     {% endif %}
                     {% if other_statuses %}
@@ -201,7 +201,7 @@
                         </div>
                         {% endif %}
                         <button type="submit" class="btn btn-outline-primary btn-block">Change status</button>
-                        <small class="form-text text-muted">The customer is notified by email{{ ' and SMS' if sms_enabled }}. Cancelling or refunding asks you first.</small>
+                        <small class="form-text text-muted">{% if not order.is_guest %}The customer is notified by email{{ ' and SMS' if sms_enabled }}.{% elif sms_enabled %}The customer is notified by SMS.{% else %}Guest order: no email or SMS goes out, so call or WhatsApp the customer.{% endif %} Cancelling or refunding asks you first.</small>
                     </form>
                     </details>
                     {% endif %}

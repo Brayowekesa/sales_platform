@@ -87,7 +87,7 @@ body.admin{display:block;background:var(--bg)}
 .dash-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1.1rem}
 .dash-kicker{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--accent-dark)}
 .admin-main h1.dash-title{font-size:1.6rem;font-weight:800;margin:0;color:var(--navy)}
-.dash-head-actions{display:flex;gap:.5rem;flex-wrap:wrap}
+.dash-head-actions{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
 .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin-bottom:1rem}
 .kpi-grid.has-5{grid-template-columns:repeat(5,minmax(0,1fr))}
 .kpi-card{position:relative;display:flex;flex-direction:column;gap:.15rem;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);

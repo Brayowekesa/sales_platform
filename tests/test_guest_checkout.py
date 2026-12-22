@@ -250,3 +250,22 @@ def test_staff_see_guest_orders_but_not_guest_members(app, db, login, checkout_d
     assert 'Guest ' not in members and 'guest.invalid' not in members
     page = admin.get(f'/admin/orders/{order_id}').get_data(as_text=True)
     assert 'Guest checkout' in page and 'guest.invalid' not in page
+
+
+def test_checkout_mistakes_are_listed_at_the_top(app, checkout_details):
+    """The page reloads at the top: without this, a phone shows nothing wrong and the order seems to be ignored."""
+    g = guest_with_cart(app)
+    assert 'id="checkout-errors"' not in g.get('/checkout').get_data(as_text=True)
+    page = place(g, {**checkout_details, 'contact_phone': '12345', 'contact_name': ''}).get_data(as_text=True)
+    assert "Your order isn't placed yet. Please fix these 2:" in page
+    assert page.index('id="checkout-errors"') < page.index('Order summary')
+    for field in ('contact_phone', 'contact_name'):
+        assert f'href="#err-{field}"' in page and f'id="err-{field}"' in page
+
+
+def test_staff_page_for_a_cash_guest_order(app, login, checkout_details):
+    order_id = order_id_from(place(guest_with_cart(app), checkout_details))
+    page = login('admin', 'adminpass').get(f'/admin/orders/{order_id}').get_data(as_text=True)
+    assert 'Guest order: no email or SMS goes out' in page and 'notified by email' not in page
+    # Shipped is preselected: with Paid first, one careless click marked a cash order as paid
+    assert page.index('<option value="Shipped"') < page.index('<option value="Paid"')
