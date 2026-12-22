@@ -1192,6 +1192,21 @@ def schema_version(conn):
     return row[0] or 0
 
 
+def upgrade(conn):
+    """Run every migration this database has not had yet."""
+    version = schema_version(conn)
+    if version == 0 and conn.dialect == 'sqlite' and 'users' in {
+            r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}:
+        _upgrade_old_sqlite(conn)
+    # Every migration not applied yet, so one merged out of order (34 after 35) still runs
+    applied = {r[0] for r in conn.execute('SELECT version FROM schema_version').fetchall()}
+    for number, description, migrate in MIGRATIONS:
+        if number not in applied:
+            migrate(conn)
+            conn.execute('INSERT INTO schema_version (version) VALUES (?)', (number,))
+            current_app.logger.info(f'Database migrated to version {number}: {description}')
+
+
 def init_db():
     """Create or upgrade the database to the latest schema. Safe to run on every start."""
     with get_db_connection() as conn:
@@ -1199,14 +1214,4 @@ def init_db():
             conn.execute('PRAGMA journal_mode=WAL')
         else:
             conn.execute('SELECT pg_advisory_xact_lock(7262021)')   # only one process migrates at a time
-        version = schema_version(conn)
-        if version == 0 and conn.dialect == 'sqlite' and 'users' in {
-                r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}:
-            _upgrade_old_sqlite(conn)
-        # Every migration not applied yet, so one merged out of order (34 after 35) still runs
-        applied = {r[0] for r in conn.execute('SELECT version FROM schema_version').fetchall()}
-        for number, description, migrate in MIGRATIONS:
-            if number not in applied:
-                migrate(conn)
-                conn.execute('INSERT INTO schema_version (version) VALUES (?)', (number,))
-                current_app.logger.info(f'Database migrated to version {number}: {description}')
+        upgrade(conn)

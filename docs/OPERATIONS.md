@@ -396,31 +396,44 @@ Stop the shop and copy `sales.db` (plus `sales.db-wal` and `sales.db-shm` if the
 
 ## 5. Moving from SQLite to PostgreSQL
 
-`flask --app app copy-to-postgres SQLITE_FILE` copies an old SQLite shop into the PostgreSQL
-database in `DATABASE_URL`.
+This moves the whole shop from your computer to the server: products, customers, orders, payments, refunds, wallets,
+services, bookings, riders, settings, everything. **The server's shop must be new**: do it instead of `create-admin`.
+Your admin account moves too.
 
-- It first creates the latest tables in PostgreSQL. Columns that exist in both databases are copied;
-  very old SQLite files (from before migrations) get their missing columns added first.
-- It **refuses to run** if the PostgreSQL database already has users or orders.
-- It copies users, products, price history, Pamoja deals, promotions, delivery options, settings,
-  orders, order items, order history, packing-proof records, reviews, wishlists, carts, product
-  photos and activity logs.
-- Price history is copied, so verified "was" prices stay verified. Only products with no history at
-  all (very old SQLite files) start their history on the day of the copy, and their "was" prices
-  must pass the 14-day rule again.
-- It copies database rows only. Copy the files too: `static/uploads` (photos) **and**
-  `private_uploads` (the packing-proof files the `order_proofs` rows point to).
+**On your computer**
 
-With Docker:
+1. Stop the shop (Ctrl+C) and don't use it again after this, or new orders there will be missing on the server.
+   If a file called `sales.db-wal` is still next to `sales.db`, start the shop, open one page and stop it again.
+2. In the shop's folder, pack the photos (Windows 10 and 11 have `tar`):
+   ```bash
+   tar czf shop-files.tar.gz static/uploads private_uploads
+   ```
+3. Copy both files to the server. They hold customer details, so send them only this way:
+   ```bash
+   scp sales.db shop-files.tar.gz shop@YOUR_SERVER_IP:/opt/shop/
+   ```
+
+**On the server** (the shop is running, no admin created yet)
 
 ```bash
-docker compose cp sales.db web:/tmp/sales.db
-docker compose exec web flask --app app copy-to-postgres /tmp/sales.db
-docker compose cp static/uploads/. web:/app/static/uploads/
-docker compose cp private_uploads/. web:/app/private_uploads/
+cd /opt/shop && sh deploy/move_in.sh sales.db shop-files.tar.gz
 ```
 
-Then check a few products and orders in the admin panel.
+It prints how many rows each table had, then says **Moved**. Log in with your usual admin account, check a few products
+and orders, then delete `sales.db` and `shop-files.tar.gz` from the server.
+
+**Good to know**
+
+- `sales.db` itself is never changed. If anything goes wrong, nothing is moved and you can run it again.
+- It **refuses to run** if the server's shop already has users, products or orders.
+- If some rows point at something deleted long ago, it stops and lists them. To move everything else, add
+  `--leave-out-broken` at the end of the command.
+- Messages still waiting to be sent stay behind, so no customer gets one twice.
+- The server has its own `FLASK_SECRET_KEY`, so everyone logs in again, and tracking, rider and job links you sent
+  before stop working. Send new ones.
+- Without Docker: set `DATABASE_URL`, run `flask --app app copy-to-postgres sales.db`, then copy the two folders.
+
+A new feature's table is moved by itself. A table that should stay behind is named in `STAYS` in `shop/move.py`.
 
 ---
 
