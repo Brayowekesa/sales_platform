@@ -240,6 +240,11 @@ def checkout():
             form[name].data, form[name].raw_data = '', []
     # Everything that is missing is pointed out at once, not one thing per try
     valid = form.validate_on_submit()
+    # A deal while M-Pesa is off: there is no payment to choose on the page, so say how the wallet pays instead
+    wallet_only = has_deal and not paid_by_wallet and not mpesa_enabled()
+    wallet_help = checkout_service.deal_wallet_help(q.wallet_available, wallet.money(total_amount + wallet_used)) if wallet_only else None
+    if wallet_only and form.payment_method.errors:
+        form.payment_method.errors = [wallet_help]
     if request.method == 'POST' and not bad_pick and add_delivery_errors(form, selected_zone):
         return show_form()
     if valid:
@@ -271,12 +276,15 @@ def checkout():
             # there is nothing to pay, so no M-Pesa prompt (Safaricom refuses KSh 0 and the order would fail)
             payment_method = checkout_service.COD
         shipping_address = (form.shipping_address.data or '').strip()
+        if wallet_only:
+            form.payment_method.errors = [wallet_help]
+            return show_form()
         if not paid_by_wallet and payment_method not in payment_methods():
             flash('Please choose Cash on Delivery or Lipa na M-Pesa.' if mpesa_enabled()
                   else 'Please choose Cash on Delivery - online M-Pesa payment is not available yet.', 'danger')
             return show_form()
         if has_deal and not paid_by_wallet and payment_method != checkout_service.MPESA:
-            flash(checkout_service.DEAL_PAY_UPFRONT if mpesa_enabled() else checkout_service.DEAL_PAY_WALLET_ONLY, 'warning')
+            flash(checkout_service.DEAL_PAY_UPFRONT, 'warning')
             return show_form()
         is_pickup = selected_zone['kind'] == 'pickup'
         landmark = (form.landmark.data or '').strip() or None

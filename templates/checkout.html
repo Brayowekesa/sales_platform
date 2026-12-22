@@ -255,6 +255,9 @@
                     <p class="wallet-paid-note mb-0" id="wallet-paid-note"{% if not paid_by_wallet %} hidden{% endif %}><i class="fas fa-check-circle text-success mr-1" aria-hidden="true"></i> Your wallet pays for the whole order - nothing more to pay.</p>
                     {% if has_deal %}<p class="small text-muted mb-2" id="deal-pay-note"><i class="fas fa-users mr-1" aria-hidden="true"></i> Your cart has a Pamoja deal: deals are paid upfront{% if mpesa_on %} by M-Pesa or{% else %} from{% endif %} your wallet. If the price drops, the difference comes back to you.</p>{% endif %}
                     <div class="payment-options" id="payment-options"{% if paid_by_wallet %} hidden{% endif %}>
+                        {% if has_deal and not mpesa_on %}
+                        <p class="mb-0" id="deal-wallet-help">{% if wallet_available > 0 %}Tick <strong>Pay from my wallet</strong> in the order summary. Not enough in it?{% else %}Your wallet is empty.{% endif %} <a href="{{ url_for('account.wallet_page') }}">Add money first</a> or <a href="{{ url_for('cart.view_cart') }}">remove the deal item</a>.</p>
+                        {% endif %}
                         {% if not has_deal %}
                         <label class="payment-option" for="cod">
                             <input id="cod" name="payment_method" type="radio" value="Cash on Delivery" required {% if form.payment_method.data == 'Cash on Delivery' or not mpesa_on %}checked{% endif %}>
@@ -269,6 +272,9 @@
                             <span><strong>Lipa na M-Pesa</strong><small>Get a payment prompt on your phone now</small></span>
                         </label>
                         {% endif %}
+                        {% if not mpesa_on and not has_deal %}
+                        <p class="small text-muted mb-0"><i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Pay when your order arrives or when you collect it - cash or M-Pesa to the rider or at the counter.</p>
+                        {% endif %}
                     </div>
                     {{ field_errors(form.payment_method) }}
 
@@ -279,8 +285,6 @@
                         <small class="form-text text-muted">The M-Pesa prompt is sent to this number.</small>
                         {{ field_errors(form.phone_number) }}
                     </div>
-                    {% else %}
-                    <p class="small text-muted mt-2 mb-0"><i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Pay when your order arrives or when you collect it - cash or M-Pesa to the rider or at the counter.</p>
                     {% endif %}
                 </section>
 
