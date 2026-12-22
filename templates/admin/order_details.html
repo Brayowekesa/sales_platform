@@ -293,10 +293,12 @@
 (function () {
     var form = document.getElementById('status-form');
     if (!form) return;
+    {# A guest has no email address here: say who hears about it, and how #}
+    var told = {{ ('The customer is told by email.' if not order.is_guest else 'The customer is told by SMS.' if sms_enabled else 'Guest order: no email or SMS goes out, so call or WhatsApp the customer.')|tojson }};
     var warn = {
-        'Cancelled': 'The customer is told by email that it is cancelled, and the items go back on sale.',
-        'Refunded': 'The customer is told by email that the order is refunded.',
-        'Payment Failed': 'The customer is told by email that the payment failed, and the items go back on sale.'
+        'Cancelled': 'The items go back on sale. ' + told,
+        'Refunded': told,
+        'Payment Failed': 'The items go back on sale. ' + told
     };
     form.addEventListener('submit', function (e) {
         var to = form.querySelector('select[name=status]').value;

@@ -146,6 +146,7 @@ def test_big_button_promises_no_email_for_a_guest_order(app, login, db, checkout
     main = page.split('id="main-step-form"')[1].split('</form>')[0]
     assert 'Ready for pickup' in main and 'By email' not in main
     assert 'Guest order: no email or SMS goes out' in main
+    assert 'told by email' not in page                                           # nor the "are you sure?" box
 
 
 def test_pickup_order_says_ready_for_pickup(login, db, checkout_details):
