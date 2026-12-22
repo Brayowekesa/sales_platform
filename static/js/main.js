@@ -331,6 +331,13 @@ $(document).ready(function() {
         });
     });
 
+    // A field that is being corrected loses its red mark (checkout; the server checks it again anyway)
+    $('#checkout-form').on('input change', ':input[name]', function () {
+        var err = document.getElementById('err-' + this.name);
+        $(this).removeClass('is-invalid');
+        if (err) err.classList.remove('d-block');
+    });
+
     // 11. Forms that must be sent only once (pay again, switch to cash on delivery)
     $('body').on('submit', 'form.js-once', function (e) {
         if (this.dataset.sent === '1') { e.preventDefault(); return; }

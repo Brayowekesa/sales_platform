@@ -26,7 +26,7 @@ ORDER_NEXT = {
     PENDING: (PENDING_PAYMENT, PROCESSING, PAID, CANCELLED, PAYMENT_FAILED),
     PENDING_PAYMENT: (PAID, PROCESSING, CANCELLED, PAYMENT_FAILED),
     PAYMENT_FAILED: (PROCESSING, PAID, CANCELLED),     # switched to cash on delivery, or money confirmed by hand
-    PROCESSING: (PAID, SHIPPED, CANCELLED),
+    PROCESSING: (SHIPPED, PAID, CANCELLED),            # the first one is preselected for staff
     PAID: (SHIPPED, CANCELLED),
     SHIPPED: (DELIVERED, PROCESSING),                  # back to Processing: the delivery didn't happen
     DELIVERED: (REFUNDED,),

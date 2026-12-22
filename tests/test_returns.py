@@ -163,3 +163,13 @@ def test_replacement_without_restock(app, login, db, checkout_details):
     assert stock(db) == before
     assert db().execute('SELECT status FROM return_requests').fetchone()[0] == 'replaced'
     assert 'Your replacement is on its way.' in login('jane', 'janepass').get(f'/orders/{oid}').data.decode()
+
+
+def test_form_says_when_words_are_needed(login, db, checkout_details):
+    """The form asked for "optional" details and then refused the request without them."""
+    from shop import returns
+    jane, oid = delivered_order(login, db, checkout_details)
+    page = jane.get(f'/orders/{oid}/return').data.decode()
+    for code, _, _ in returns.REASONS:
+        tag = page[page.index(f'id="reason-{code}"'):].split('>')[0]
+        assert ('data-details="1"' in tag) == (code in returns.DETAILS_NEEDED)

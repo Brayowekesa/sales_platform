@@ -24,6 +24,7 @@ REASONS = [   # code, what the customer sees, photo required
 ]
 REASON_LABELS = {code: label for code, label, _ in REASONS}
 PHOTO_NEEDED = {code for code, _, needed in REASONS if needed}
+DETAILS_NEEDED = {'faulty', 'not_as_described', 'wrong_item'}       # staff can't decide without a few words
 WANTS = {'refund': 'Refund', 'replace': 'Replacement / exchange'}
 MAX_PHOTOS = 4
 
