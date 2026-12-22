@@ -36,7 +36,7 @@
             </ol>
             <p class="order-tracker-note mt-3 mb-0">
             {% if order.status == 'Shipped' %}
-                <i class="fas fa-key mr-1"></i> {% if order.delivery_method == 'pickup' %}Ready to collect at <strong>{{ order.delivery_zone }}</strong>. Show the pickup code we sent you by SMS.{% else %}On the way! When you have the parcel, give the rider the PIN we sent you by SMS.{% endif %}
+                <i class="fas fa-key mr-1"></i> {% if order.delivery_method == 'pickup' %}Ready to collect at <strong>{{ order.delivery_zone }}</strong>. Show the pickup PIN {{ 'we sent you by SMS' if sms_on else (order.sender_name or 'the sender').split(' ')[0] ~ ' sends you' }}.{% else %}On the way! When you have the parcel, give the rider the PIN {{ 'we sent you by SMS' if sms_on else (order.sender_name or 'the sender').split(' ')[0] ~ ' sends you' }}.{% endif %}
             {% elif order.status == 'Delivered' %}
                 <i class="fas fa-check-circle mr-1"></i> {{ 'Collected' if order.delivery_method == 'pickup' else 'Delivered' }}. Enjoy!
             {% elif order.status == 'Pending Payment' %}
@@ -55,8 +55,8 @@
             <li><img src="{{ product_img(i.image, 'thumb') }}" alt="" loading="lazy"><span>{{ i.name }}{% if i.variant_label %} <span class="variant-tag">{{ i.variant_label }}</span>{% endif %}</span><small>× {{ i.quantity }}</small></li>
             {% endfor %}
         </ul>
-        {% if order.payment_method == 'Cash on Delivery' and order.status not in ('Delivered', 'Cancelled') %}
-        <p class="gift-pay-note"><i class="fas fa-money-bill-wave mr-1"></i> Please have <strong>{{ order.total_amount|money }}</strong> ready to pay {{ 'when you collect' if order.delivery_method == 'pickup' else 'on delivery' }} (cash or M-Pesa).</p>
+        {% if order.payment_method == 'Cash on Delivery' and collect and order.status not in ('Delivered', 'Cancelled') %}
+        <p class="gift-pay-note"><i class="fas fa-money-bill-wave mr-1"></i> Please have <strong>{{ collect|money }}</strong> ready to pay {{ 'when you collect' if order.delivery_method == 'pickup' else 'on delivery' }} (cash or M-Pesa).</p>
         {% endif %}
     </div>
     <p class="text-center text-muted small">Want to send something to your family too? <a href="{{ url_for('store.index') }}">Shop at {{ SITE_NAME }}</a></p>

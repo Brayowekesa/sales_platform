@@ -330,7 +330,7 @@ def finish_with_pin(conn, b, pin, pay_method, who):
                     (b['id'], SV.PIN_LIFETIME_ATTEMPTS)).rowcount == 0:
         return False, 'This PIN is locked after too many wrong tries. Ask the shop to confirm by phone.'
     conn.commit()
-    if not secrets.compare_digest((pin or '').strip(), b['job_pin'] or 'x'):
+    if not secrets.compare_digest((pin or '').strip().encode(), (b['job_pin'] or 'x').encode()):
         log_activity('Wrong job PIN', details=f"Booking {b['no']}, by {who}")
         return False, "That PIN is not right. Ask the customer to check the SMS or their booking page."
     _finish(conn, b, pay_method, who, with_pin=True)

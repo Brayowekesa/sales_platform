@@ -85,8 +85,8 @@
 
     <section class="slip-pin">
         <strong>Delivery PIN required.</strong>
-        {% if pickup %}Ask {{ order.contact_name or 'the customer' }} for the 4-digit PIN from their SMS before handing over the parcel.
-        {% else %}The rider must get the 4-digit PIN from {{ order.contact_name or 'the customer' }} (sent by SMS) before handing over the parcel.{% endif %}
+        {% if pickup %}Ask {{ order.contact_name or 'the customer' }} for the 4-digit PIN (in our message and on their order page) before handing over the parcel.
+        {% else %}The rider must get the 4-digit PIN from {{ order.contact_name or 'the customer' }} (in our message and on their order page) before handing over the parcel.{% endif %}
     </section>
 
     <footer class="slip-foot">

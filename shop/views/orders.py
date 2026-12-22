@@ -1,5 +1,5 @@
 """Checkout, M-Pesa callback and the customer's orders."""
-from shop.delivery import order_from_rider_token, proof_file_path
+from shop.delivery import FAIL_REASONS, order_from_rider_token, proof_file_path, report_failed_delivery
 import ipaddress
 import hmac
 import re
@@ -12,13 +12,14 @@ from shop.jobs import close_deals_from_web
 from shop.db import IntegrityError, get_db_connection
 from shop.extensions import csrf
 from shop.forms import CheckoutForm
-from shop.helpers import active_delivery_zones, localtime_filter, public_url
+from shop.helpers import active_delivery_zones, localtime_filter, order_no, public_url
 from shop.deals import deal_info
 from shop.views.cart import cart_lines
 from shop.gifts import GIFT_ORDERS_PER_DAY, gift_message_problem, order_from_gift_token, recipient_sms
 from shop.notifications import notify_order_event, send_sms, sms_enabled, to_international
 from shop import checkout as checkout_service, order_services, payment_records, promos, services as SV
 from shop.checkout import AlreadyOrdered
+from shop.order_money import to_collect
 from shop.payments import WALLET_PAYMENT, CheckoutError, mpesa_enabled, payment_methods, confirm_delivery_with_pin, lipa_na_mpesa_stk_push, mpesa_callback_signature, order_progress, record_order_status, release_order_stock
 from shop.security import client_ip, log_activity, rate_limited, record_rate_event, utc_minutes_ago
 
@@ -803,14 +804,14 @@ def gift_tracking(token):
         return render_template('gift_tracking.html', expired=True, title='Link expired'), 410
     with get_db_connection() as conn:
         order = conn.execute('''SELECT id, status, contact_name, sender_name, gift_message, delivery_method, delivery_zone,
-                                       payment_method, total_amount, is_gift, order_date
+                                       payment_method, total_amount, payment_status, amount_paid, is_gift, order_date
                                 FROM orders WHERE id = ? AND is_gift = 1''', (order_id,)).fetchone()
         if not order:
             abort(404)
         items = conn.execute('''SELECT oi.quantity, oi.variant_label, p.name, p.image FROM order_items oi JOIN products p ON p.id = oi.product_id
                                 WHERE oi.order_id = ?''', (order_id,)).fetchall()
     order = dict(order)
-    response = current_app.make_response(render_template('gift_tracking.html', order=order, items=items,
+    response = current_app.make_response(render_template('gift_tracking.html', order=order, items=items, collect=to_collect(order), sms_on=sms_enabled(),
                                                          progress=order_progress(order), title='Your parcel'))
     response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Robots-Tag'] = 'noindex'
@@ -1013,20 +1014,24 @@ def rider_delivery(token):
     order_id = order_from_rider_token(token)
     if not order_id:
         return render_template('rider.html', expired=True, title='Delivery link expired'), 410
-    result = None
-    if request.method == 'POST':
+    result = report = None
+    if request.method == 'POST' and 'reason' in request.form:
+        report = report_failed_delivery(order_id, request.form['reason'])
+    elif request.method == 'POST':
         result = confirm_delivery_with_pin(order_id, request.form.get('pin'), 'rider')
     with get_db_connection() as conn:
-        order = conn.execute('''SELECT id, status, contact_name, contact_phone, delivery_method, delivery_zone, shipping_address,
+        order = conn.execute('''SELECT id, ref, status, contact_name, contact_phone, delivery_method, delivery_zone, shipping_address,
                                        delivery_landmark, delivery_lat, delivery_lng, is_gift, sender_name,
-                                       payment_method, total_amount
+                                       payment_method, total_amount, payment_status, amount_paid
                                 FROM orders WHERE id = ?''', (order_id,)).fetchone()
         items = conn.execute('''SELECT oi.quantity, oi.variant_label, p.name FROM order_items oi JOIN products p ON p.id = oi.product_id
                                 WHERE oi.order_id = ?''', (order_id,)).fetchall()
     if not order:
         abort(404)
-    response = current_app.make_response(render_template('rider.html', order=order, items=items, result=result,
-                                                         token=token, title=f'Deliver order #{order_id}'))
+    response = current_app.make_response(render_template('rider.html', order=dict(order), items=items, result=result, report=report,
+                                                         collect=to_collect(order), reasons=FAIL_REASONS,
+                                                         till=current_app.config.get('MPESA_TILL_NUMBER') or '',
+                                                         token=token, title=f'Deliver order {order_no(dict(order))}'))
     response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Robots-Tag'] = 'noindex'
     return response

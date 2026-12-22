@@ -54,7 +54,7 @@ def matching_step(secret, code):
     totp, now = pyotp.TOTP(secret), time.time()
     for offset in (0, -1, 1):
         t = now + offset * totp.interval
-        if secrets.compare_digest(totp.at(t), code):
+        if secrets.compare_digest(totp.at(t).encode(), code.encode()):
             return int(t // totp.interval)
     return None
 

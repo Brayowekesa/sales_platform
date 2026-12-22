@@ -91,6 +91,16 @@
     </div>
     {% endif %}
 
+    {% if not_delivered %}
+    <div class="dash-action" role="status">
+        <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+        <span class="dash-action-text"><strong>{{ not_delivered|length }}</strong> parcel{{ '' if not_delivered|length == 1 else 's' }} the rider could not deliver. Call the customer.</span>
+        <span class="dash-action-links">
+            {% for o in not_delivered[:5] %}<a href="{{ url_for('admin.admin_order_details', order_id=o.id) }}#delivery" class="btn btn-sm btn-light">#{{ o.id }} {{ o.contact_name or '' }}</a>{% endfor %}
+        </span>
+    </div>
+    {% endif %}
+
     <!-- Shop totals -->
     <section class="mini-stats" aria-label="Shop totals">
         <a class="mini-stat" href="{{ url_for('admin.report_sales_over_time') }}" title="M-Pesa payments, cash collected and wallet money spent in the last 30 days, minus refunds"><i class="fas fa-money-bill-wave" aria-hidden="true"></i><span><small>Money received (30 days)</small><strong>{{ total_sales|money }}</strong></span></a>

@@ -3,6 +3,7 @@ import secrets
 import base64
 import hashlib
 import hmac
+import re
 from datetime import datetime
 import requests
 from flask import current_app
@@ -252,7 +253,9 @@ def confirm_delivery_with_pin(order_id, pin, who):
     key = f'order:{order_id}'
     if rate_limited('pin_fail', key, PIN_MAX_ATTEMPTS, 15):
         return False, 'Too many wrong PINs. Wait 15 minutes, or call the customer.'
-    pin = (pin or '').strip()
+    pin = re.sub(r'[^0-9]', '', pin or '')
+    if len(pin) != 4:
+        return False, 'Enter the 4 numbers of the PIN.'          # a slip of the finger is not a wrong guess
     with get_db_connection() as conn:
         order = conn.execute('SELECT status, delivery_pin FROM orders WHERE id = ?', (order_id,)).fetchone()
         if not order:
@@ -269,7 +272,7 @@ def confirm_delivery_with_pin(order_id, pin, who):
         if not secrets.compare_digest(pin, order['delivery_pin']):
             record_rate_event('pin_fail', key)
             log_activity('Wrong delivery PIN', details=f'Order ID: {order_id}, by {who}')
-            return False, "That PIN is not right. Ask the customer to check the SMS or their order page."
+            return False, "That PIN is not right. Ask the customer to check our message or their order page."
         # Only one confirmation wins, even if two people press at the same moment
         cur = conn.execute("UPDATE orders SET status = 'Delivered', delivered_with_pin = 1 WHERE id = ? AND status = 'Shipped'", (order_id,))
         if cur.rowcount == 0:

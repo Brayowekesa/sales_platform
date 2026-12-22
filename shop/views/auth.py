@@ -199,7 +199,7 @@ def verify_email():
                                    'WHERE id = ? AND COALESCE(verification_attempts, 0) < ?',
                                    (user['id'], MAX_VERIFICATION_ATTEMPTS)).rowcount
             conn.commit()
-            if not counted or not secrets.compare_digest(submitted_code, user['verification_code'] or ''):
+            if not counted or not secrets.compare_digest(submitted_code.encode(), (user['verification_code'] or '').encode()):
                 record_rate_event('verify_fail_ip', ip)
                 attempts = (user['verification_attempts'] or 0) + 1
                 if attempts >= MAX_VERIFICATION_ATTEMPTS:
