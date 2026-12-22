@@ -28,3 +28,6 @@ private_uploads/
 
 # Local secret key made when FLASK_SECRET_KEY is not set (your own computer only)
 instance/
+
+# The files of a shop being moved in (docs/OPERATIONS.md section 5): customer details
+shop-files.tar.gz

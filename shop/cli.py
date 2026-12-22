@@ -125,72 +125,26 @@ def preflight_command():
         raise SystemExit(1)
 
 
-# Parents before children, so foreign keys are satisfied while copying
-# (order_items and carts point at group_deals through deal_id and at product_variants through
-# variant_id, so deals and variants come first)
-COPY_ORDER = ['users', 'products', 'product_variants', 'price_history', 'group_deals', 'promotions', 'delivery_zones', 'promo_codes', 'settings',
-              'riders', 'orders', 'credits', 'order_items', 'order_status_history', 'order_proofs', 'reviews', 'wishlists', 'carts', 'cart_reminders',
-              'product_images', 'activity_logs', 'page_views', 'return_requests', 'return_items', 'return_photos', 'return_events',
-              'saved_addresses', 'wallet_entries']
-
-
 @click.command('copy-to-postgres')
 @click.argument('sqlite_file', type=click.Path(exists=True, dir_okay=False))
+@click.option('--leave-out-broken', is_flag=True, help='Leave out rows that point at something already deleted (they are listed first).')
 @with_appcontext
-def copy_to_postgres_command(sqlite_file):
-    """Copy all shop data from a SQLite file into the PostgreSQL database in DATABASE_URL.
+def copy_to_postgres_command(sqlite_file, leave_out_broken):
+    """Copy the whole shop from a SQLite file into the PostgreSQL database in DATABASE_URL.
 
-    The PostgreSQL database must be new (no customers or orders yet).
+    The PostgreSQL database must be new (no customers, products or orders yet). The SQLite file is not changed.
     """
+    from shop import move
     url = current_app.config.get('DATABASE_URL', '')
     if not url.startswith(('postgres://', 'postgresql://')):
         raise click.ClickException('Set DATABASE_URL to your PostgreSQL database first.')
     init_db()                                            # target gets the latest schema
-    src = direct_connection(database_path=os.path.abspath(sqlite_file))
-    dst = direct_connection(url)
     try:
-        # bring an old SQLite file up to date first, so the columns match
-        from shop.db import _upgrade_old_sqlite
-        _upgrade_old_sqlite(src); src.commit()
-
-        if dst.execute('SELECT COUNT(*) FROM users').fetchone()[0] or dst.execute('SELECT COUNT(*) FROM orders').fetchone()[0]:
-            raise click.ClickException('The PostgreSQL database already has users or orders - refusing to overwrite it.')
-        src_tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
-        # Keep the default delivery options unless the old shop has its own
-        for table in ('delivery_zones', 'settings'):
-            if table in src_tables and src.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]:
-                dst.execute(f'DELETE FROM {table}')
-            else:
-                src_tables.discard(table)
-        for table in COPY_ORDER:
-            if table not in src_tables:
-                continue
-            dst_cols = [r[0] for r in dst.execute(
-                'SELECT column_name FROM information_schema.columns WHERE table_name = ? ORDER BY ordinal_position', (table,)).fetchall()]
-            src_cols = [r[1] for r in src.execute(f'PRAGMA table_info({table})').fetchall()]
-            cols = [c for c in src_cols if c in dst_cols]
-            rows = [tuple(r[c] for c in cols) for r in src.execute(f'SELECT {", ".join(cols)} FROM {table}').fetchall()]
-            if rows:
-                placeholders = ', '.join('?' for _ in cols)
-                cur = dst.raw.cursor()
-                cur.executemany(f'INSERT INTO {table} ({", ".join(cols)}) VALUES ({placeholders})'.replace('?', '%s'), rows)
-            if 'id' in cols:   # continue numbering after the copied ids
-                dst.execute(f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), COALESCE((SELECT MAX(id) FROM {table}), 0) + 1, false)")
-            click.echo(f'  {table}: {len(rows)} rows')
-        # Price history is copied above (so verified "was" prices stay verified); products that
-        # have none (an older SQLite file) start their history today (honest-price rule)
-        dst.execute('''INSERT INTO price_history (product_id, price, original_price)
-                       SELECT id, price, original_price FROM products p
-                       WHERE NOT EXISTS (SELECT 1 FROM price_history h WHERE h.product_id = p.id)''')
-        dst.commit()
-        click.echo('Done. Now copy the files too: static/uploads (product and promotion photos) and '
-                   'private_uploads (packing-proof photos/videos, or your PROOF_FOLDER) to the new server.')
-    except Exception:
-        dst.rollback()
-        raise
-    finally:
-        src.close()
-        dst.close()
+        move.sqlite_to_postgres(os.path.abspath(sqlite_file), url, leave_out_broken, say=click.echo)
+    except move.MoveError as e:
+        raise click.ClickException(str(e))
+    click.echo('Done: every row was counted and is there. Now copy the files too: static/uploads (product and promotion photos) '
+               'and private_uploads (packing, return and service photos, or your PROOF_FOLDER) to the new server.')
 
 
 @click.command('run-jobs')

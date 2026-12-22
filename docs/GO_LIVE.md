@@ -83,14 +83,20 @@ python3 -c "import secrets; print(secrets.token_hex(24))"    # paste as POSTGRES
 nano .env        # DOMAIN, the two values above, MAIL_*; leave MPESA_* empty until the till is ready
 docker compose up -d --build
 docker compose ps                                  # db, web, caddy "Up"; web "healthy"
-docker compose exec web flask --app app create-admin
 ```
+
+Then do **one** of these:
+
+- **Bring your shop from your computer** (products, photos, customers, orders and your admin account): follow
+  OPERATIONS.md section 5. Do this **before** creating any account on the server.
+- **Start with an empty shop:**
+  ```bash
+  docker compose exec web flask --app app create-admin
+  ```
 
 Caddy gets the HTTPS certificate by itself within a minute of the domain pointing at the server.
 Open `https://your-shop.co.ke`, log in as the admin, set up two-step login (you'll be asked) and
 **save the recovery codes** somewhere safe offline.
-
-Moving your test data (products, photos) from the SQLite file? See OPERATIONS.md section 5.
 
 ## 5. Scheduled jobs
 

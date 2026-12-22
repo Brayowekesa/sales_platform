@@ -173,7 +173,7 @@ static/uploads/         product and promotion photos (not in git)
 private_uploads/        packing-proof photos/videos - not public (not in git)
 tests/                  pytest suite
 docker/                 entrypoint.sh and Gunicorn settings
-deploy/                 Caddyfile, backup.sh, restore.sh
+deploy/                 Caddyfile, backup.sh, restore.sh, move_in.sh (bring a shop from SQLite)
 ```
 
 ## Guides

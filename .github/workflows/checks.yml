@@ -65,3 +65,5 @@ jobs:
           persist-credentials: false   # the jobs don't push; don't leave the token in .git/config
       - name: Docker image builds
         run: docker build -t shop-ci .
+      - name: A shop moves in from SQLite (docs/OPERATIONS.md section 5)
+        run: sh tests/move_in_check.sh
