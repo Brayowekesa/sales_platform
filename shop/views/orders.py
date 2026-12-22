@@ -9,6 +9,7 @@ from flask import Blueprint, abort, current_app, flash, g, jsonify, redirect, re
 from flask_login import current_user, login_required
 from shop import addresses, alerts, guest_cart, guest_orders, referrals, returns
 from shop.jobs import close_deals_from_web
+from shop.categories import ACTIVE
 from shop.db import IntegrityError, get_db_connection
 from shop.extensions import csrf
 from shop.forms import CheckoutForm
@@ -989,6 +990,7 @@ def cancel_order(order_id):
     note = (request.form.get('note') or '').strip()[:200]
     reason = CANCEL_REASONS[reason_key] + (f': {note}' if note else '')
     with get_db_connection() as conn:
+        before = conn.execute('SELECT status FROM orders WHERE id = ? AND user_id = ?', (order_id, g.order_owner)).fetchone()
         # only if it's still theirs and still cancellable - in one step, so a double tap or a staff
         # "Shipped" at the same moment can't both win
         # (an order paid fully from the wallet can be cancelled too: the money simply goes back into the wallet)
@@ -1011,6 +1013,7 @@ def cancel_order(order_id):
     notify_order_event(order_id, 'status')
     alerts.order_event(order_id, 'cancelled')
     flash('Your order has been cancelled. Nothing more to pay.'
+          + (' If an M-Pesa prompt is still on your phone, ignore it.' if before['status'] == 'Pending Payment' else '')
           + (f' KSh {back:,.0f} is back in your wallet.' if back else ''), 'success')
     return redirect(url_for('orders.order_details', order_id=order_id))
 
@@ -1019,11 +1022,11 @@ def cancel_order(order_id):
 @login_required
 def buy_again(order_id):
     """Put the items of an earlier order back in the cart (today's prices; sold-out items skipped)."""
-    added, skipped = 0, []
+    added, skipped, in_cart = 0, [], []
     with get_db_connection() as conn:
         if not conn.execute('SELECT 1 FROM orders WHERE id = ? AND user_id = ?', (order_id, current_user.id)).fetchone():
             abort(404)
-        items = conn.execute('''SELECT oi.product_id, oi.variant_id, oi.variant_label, oi.quantity, p.name, p.stock,
+        items = conn.execute('''SELECT oi.product_id, oi.variant_id, oi.variant_label, oi.quantity, p.name, p.stock, p.status,
                                        COALESCE(p.has_variants, 0) AS has_variants,
                                        v.stock AS variant_stock, v.is_active AS variant_active
                                 FROM order_items oi JOIN products p ON p.id = oi.product_id
@@ -1031,7 +1034,9 @@ def buy_again(order_id):
                                 WHERE oi.order_id = ?''', (order_id,)).fetchall()
         for it in items:
             label = f"{it['name']} ({it['variant_label']})" if it['variant_label'] else it['name']
-            if it['variant_id']:
+            if it['status'] != ACTIVE:                                  # taken out of the shop
+                stock = 0
+            elif it['variant_id']:
                 stock = it['variant_stock'] if it['variant_active'] else 0
             elif it['has_variants']:
                 skipped.append(f"{it['name']} (choose a size)")        # bought before it had sizes
@@ -1045,6 +1050,7 @@ def buy_again(order_id):
                                 (current_user.id, it['product_id'], it['variant_id'] or 0)).fetchone()
             want = min(it['quantity'], max(0, stock - (have['quantity'] if have else 0)))
             if want <= 0:
+                in_cart.append(label)
                 continue                                                 # already in the cart up to the stock left
             conn.execute('''INSERT INTO carts (user_id, product_id, variant_id, quantity) VALUES (?, ?, ?, ?)
                             ON CONFLICT (user_id, product_id, COALESCE(variant_id, 0))
@@ -1054,7 +1060,11 @@ def buy_again(order_id):
         conn.commit()
     if added:
         flash(f"Added {added} item{'s' if added != 1 else ''} to your cart at today's prices."
+              + (f" All we have of {', '.join(in_cart)} is already in your cart." if in_cart else '')
               + (f" Not available now: {', '.join(skipped)}." if skipped else ''), 'success')
+    elif in_cart:
+        flash(f"All we have of {', '.join(in_cart)} is already in your cart."
+              + (f" Not available now: {', '.join(skipped)}." if skipped else ''), 'info')
     else:
         flash('Sorry, none of these items are available right now.' + (f" ({', '.join(skipped)})" if skipped else ''), 'warning')
     return redirect(url_for('cart.view_cart'))

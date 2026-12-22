@@ -129,9 +129,9 @@ STATUS_MESSAGES = {
     'Paid': ('Payment received', 'Thank you - your M-Pesa payment was received and we are preparing your order.'),
     'Shipped': ('Your order is on the way', 'Your order has left our shop and is on its way to you.'),
     'Delivered': ('Your order was delivered', 'Your order has been delivered. Enjoy, and thank you for shopping with us!'),
-    'Cancelled': ('Your order was cancelled', 'Your order has been cancelled. If you paid already, we will refund you.'),
-    'Refunded': ('Your refund is on its way', 'We have refunded your order.'),
-    'Payment Failed': ('M-Pesa payment did not go through', 'The M-Pesa payment for your order was not completed, so the order was cancelled. You can order again any time.'),
+    'Cancelled': ('Your order was cancelled', 'Your order has been cancelled.'),
+    'Refunded': ('Your order is being refunded', 'We are refunding your order.'),
+    'Payment Failed': ('M-Pesa payment did not go through', 'The M-Pesa payment for your order was not completed, so nothing was paid.'),
 }
 
 
@@ -141,8 +141,23 @@ PICKUP_OVERRIDES = {
 }
 
 
+def money_back_message(order):
+    """Where the money of a cancelled or refunded order is: owed, sent back, back in the wallet, or never paid."""
+    ksh = lambda amount: f'KSh {amount:,.0f}'      # noqa: E731
+    due, sent, wallet = (order.get(k) or 0 for k in ('refund_due', 'refunded_amount', 'wallet_used'))
+    parts = []
+    if order['status'] == 'Cancelled' and wallet:          # a refunded (delivered) order's wallet money is part of the refund
+        parts.append(f"{ksh(wallet)} is back in your wallet.")
+    if sent:
+        parts.append(f"We have sent back {ksh(sent)}.")
+    if due:
+        parts.append(f"We {'still ' if sent else ''}owe you {ksh(due)} and will send it back shortly.")
+    return ' '.join(parts) or ("You haven't paid anything for it, so there is nothing to refund." if order['status'] == 'Cancelled' else '')
+
+
 def notify_order_event(order_id, event):
-    """Email (and SMS, if enabled) the customer about their order, through the outbox."""
+    """Email (and SMS, if enabled) the customer about their order, through the outbox.
+    `event`: 'placed', 'status' (it changed), 'refund' (money was sent back), 'proof' or 'deal_closed'."""
     try:
         with get_db_connection() as conn:
             order = conn.execute('''SELECT o.*, u.email, u.username, COALESCE(u.is_guest, 0) AS is_guest
@@ -156,6 +171,8 @@ def notify_order_event(order_id, event):
                                 (order_id,)).fetchone()
         order, items = dict(order), [dict(i) for i in items]
         note = last['note'] if (last and event == 'status') else None
+        if note and (order['status'] == 'Payment Failed' or note.startswith('Cancelled by the customer')):
+            note = None                            # M-Pesa's own error text, or their own words sent back to them
         is_pickup = order.get('delivery_method') == 'pickup'
         is_gift = bool(order.get('is_gift'))
         receiver = (order.get('contact_name') or '').split(' ')[0]
@@ -171,11 +188,20 @@ def notify_order_event(order_id, event):
             message = ('Check your phone and enter your M-Pesa PIN to complete the payment.' if order['status'] == 'Pending Payment'
                        else ("We'll call you when it's ready to collect." if is_pickup else "We'll call you to arrange delivery."))
             if is_gift:
-                message += f" We'll text {receiver} at each step, without prices."
+                message += (f" We'll text {receiver} at each step, without prices." if sms_enabled() else
+                            f" Your order page has a tracking link you can send to {receiver}. It shows no prices.")
         else:
             headline, message = (PICKUP_OVERRIDES.get(order['status']) if is_pickup else None) or STATUS_MESSAGES.get(order['status'], (None, None))
             if not headline:
                 return   # statuses customers don't need to hear about
+            if event == 'refund':
+                headline, message = 'Your refund was sent', ''
+            if event == 'refund' or order['status'] in ('Cancelled', 'Refunded'):
+                message = f'{message} {money_back_message(order)}'.strip()
+            elif order['status'] == 'Payment Failed':
+                from shop.checkout import can_pay_again
+                message += (' We kept your order at the same prices: open it to pay again.' if can_pay_again(order)
+                            else ' You can order again any time.')
             if is_gift and order['status'] in ('Shipped', 'Delivered'):
                 message = message.replace('your order', f"the order for {receiver}").replace('Your order', f"The order for {receiver}")
                 message = message.replace('You have collected', f"{receiver} has collected").replace(' to you', f' to {receiver}')
@@ -194,9 +220,10 @@ def notify_order_event(order_id, event):
             order_url = guest_orders.tracking_url(order_id)
         else:
             order_url = public_url('orders.order_details', order_id=order_id)
-        html = render_template('emails/order_update.html', order=order, items=items, headline=headline,
+        buyer = (order.get('sender_name') if is_gift else order.get('contact_name')) or order['username']
+        html = render_template('emails/order_update.html', buyer=buyer, order=order, items=items, headline=headline,
                                message=message, note=note, order_url=order_url, shop=shop, event=event)
-        text = render_template('emails/order_update.txt', order=order, items=items, headline=headline,
+        text = render_template('emails/order_update.txt', buyer=buyer, order=order, items=items, headline=headline,
                                message=message, note=note, order_url=order_url, shop=shop, event=event)
         ref = '' if order_no(order) in headline else f" ({order_no(order)})"      # "Order ESA-7KQ4M2 received" already names it
         sms_text = f"{SITE_NAME}: {headline}{ref}. {message}" + (f" {note}" if note else '')
@@ -207,6 +234,8 @@ def notify_order_event(order_id, event):
                 ('...' if len(items) > 3 else '') + '.'
         if guest and event == 'placed':
             sms_text += f' Track it: {order_url}'
+        elif event == 'status' and order['status'] == 'Payment Failed':
+            sms_text += f' {order_url}'
         buyer_phone = order.get('sender_phone') if is_gift else order.get('contact_phone')
         gift_text = recipient_sms(order, event)
         if gift_text and order['status'] in ('Processing', 'Paid') and not order.get('gift_notified_at'):

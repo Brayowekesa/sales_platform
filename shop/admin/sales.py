@@ -295,7 +295,7 @@ def admin_record_refund(order_id):
         return redirect(url_for('admin.admin_order_details', order_id=order_id))
     log_activity('Admin recorded order refund', user_id=current_user.id,
                  details=f"Order ID: {order_id}, Amount: {request.form.get('amount')}, Method: {request.form.get('method')}")
-    notify_order_event(order_id, 'status')
+    notify_order_event(order_id, 'refund')
     flash('Refund recorded.' + (f' KSh {left:,.0f} is still due.' if left > 0 else ''), 'success')
     return redirect(url_for('admin.admin_order_details', order_id=order_id))
 
