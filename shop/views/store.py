@@ -5,11 +5,11 @@ from shop.reminders import maybe_send_in_background
 from shop.deals import deal_info, open_deal_for_product, open_deals, utc_now_str
 from shop.pricing import price_chart
 from datetime import datetime
-from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from shop import order_services, search as product_search
 from shop.analytics import local_today
-from shop.categories import ACTIVE, DRAFT, ON_SALE
+from shop.categories import ACTIVE, DRAFT, ON_SALE, menu
 from shop.db import DatabaseError, IntegrityError, get_db_connection
 from shop.forms import ReviewForm
 from shop.helpers import active_delivery_zones, product_photos
@@ -26,6 +26,7 @@ SORT_ORDERS = {
     'price_high': 'price DESC, id DESC',
 }
 SEARCH_PER_PAGE = 20      # full rows on phones (2), tablets (4) and computers (5)
+SUGGESTIONS = 6             # products shown under the search box while typing
 
 
 
@@ -371,10 +372,14 @@ def add_review(product_id):
     return redirect(url_for('store.product_details', product_id=product_id))
 
 
+def typed_query():
+    """The search words: one line, no control characters (PostgreSQL refuses a NUL byte), not endless."""
+    return ' '.join(re.sub(r'[\x00-\x1f\x7f]', ' ', request.args.get('query', '')).split())[:100]
+
+
 @bp.route('/search')  # public: visitors can browse without an account
 def search():
-    # one line, no control characters (PostgreSQL refuses a NUL byte), not endless
-    query = ' '.join(re.sub(r'[\x00-\x1f\x7f]', ' ', request.args.get('query', '')).split())[:100]
+    query = typed_query()
     if not query:
         # No search term yet (e.g. the search icon on phones): show the search box and categories
         return render_template('search_results.html', query='', results=[], title='Search', total_results=0)
@@ -403,6 +408,25 @@ def search():
         query_params={'query': query, **({'sort': sort} if sort != 'best' else {})},
         wishlist_ids=wishlist_ids_for_user(),
     )
+
+
+@bp.route('/search/suggest')
+def search_suggest():
+    """While someone types (static/js/search.js): the first products, categories and services for these letters.
+    Half-typed words are not logged and not counted as searches or page views."""
+    query = typed_query()
+    found, names, services = product_search.Found(), [], []
+    if len(query) >= 2:
+        with get_db_connection() as conn:
+            found = product_search.suggest(conn, query, SUGGESTIONS)
+            names = product_search.matching_categories(menu(conn, limit=100), query)[:2]
+            services = matching_services(conn, query) if found.partial or not found.total else []
+    if found.partial and (names or services):
+        found = product_search.Found()          # "tv repair": the service is the answer, not every TV
+    html = render_template('includes/_search_suggestions.html', query=query, found=found, categories=names, services=services)
+    response = jsonify(html=html, count=len(found.rows) + len(names) + len(services))
+    response.headers['Cache-Control'] = 'private, max-age=60'
+    return response
 
 
 def matching_services(conn, query):

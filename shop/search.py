@@ -49,6 +49,7 @@ class Found:
     corrected: str = ''       # what was searched instead of a misspelt query
     partial: bool = False     # only some of the words match
     page: int = 1
+    finished: str = ''        # suggest(): the half-typed query with its last word finished
 
 
 def words_of(text):
@@ -170,6 +171,30 @@ def find(conn, query, limit, page=1, sort='best'):
             found.corrected = ' '.join(fixed)
             return found
     return _run(conn, fixed, sort, limit, page, partial=True) if len(words) > 1 else found
+
+
+def suggest(conn, query, limit):
+    """find() while the customer is still typing. The last word may be the start of another name for something the
+    shop has: "ph" (phone) finds Smartphone, "sneak" (sneaker) finds Running Shoes."""
+    words = _query_words(query)
+    if not words:
+        return Found()
+    found = _run(conn, words, 'best', limit, 1)
+    if found.total:
+        return found
+    for name in (w for group in SAME_THING for w in group):
+        if name.startswith(words[-1]) and name != words[-1]:
+            found = _run(conn, words[:-1] + [name], 'best', limit, 1)
+            if found.total:
+                found.finished = ' '.join(words[:-1] + [name])
+                return found
+    return find(conn, query, limit)
+
+
+def matching_categories(names, query):
+    """The categories whose name has a word starting with each word typed: "kitch" -> Home & Kitchen."""
+    words = [_singular(w) for w in _query_words(query)]
+    return [n for n in names if words and all(any(part.startswith(w) for part in words_of(n)) for w in words)]
 
 
 def record_miss(conn, query, day):

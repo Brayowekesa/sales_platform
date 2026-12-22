@@ -1,0 +1,21 @@
+{# What opens under a search box while the customer types (store.search_suggest). Every row is an "option" of the box;
+   static/js/search.js moves between them. #}
+{% if found.corrected %}<p class="suggest-note" role="presentation">Showing <strong>{{ found.corrected }}</strong></p>
+{% elif found.partial %}<p class="suggest-note" role="presentation">No exact match. These are close:</p>{% endif %}
+{% for s in services %}
+<a role="option" tabindex="-1" aria-selected="false" class="suggest-row" href="{{ url_for('services.book', slug=s.slug) }}"><span class="suggest-icon"><i class="fas fa-tools" aria-hidden="true"></i></span><span class="suggest-name">{{ s.name }}<small>Book a technician</small></span></a>
+{% endfor %}
+{% for name in categories %}
+<a role="option" tabindex="-1" aria-selected="false" class="suggest-row" href="{{ url_for('store.index', category=name) }}"><span class="suggest-icon"><i class="fas fa-th-large" aria-hidden="true"></i></span><span class="suggest-name">{{ name }}<small>Category</small></span></a>
+{% endfor %}
+{% for p in found.rows %}
+{% set sale = honest_discount(p) > 0 %}
+<a role="option" tabindex="-1" aria-selected="false" class="suggest-row" href="{{ url_for('store.product_details', product_id=p.id) }}">
+    <img src="{{ product_img(p.image, 'thumb') }}" alt="" width="48" height="48" decoding="async">
+    <span class="suggest-name">{{ p.name }}{% if not p.stock %}<small>Sold out</small>{% endif %}</span>
+    <span class="suggest-price">{{ p.price|money }}{% if sale %}<small><s><span class="sr-only">Was </span>{{ p.original_price|money }}</s></small>{% endif %}</span>
+</a>
+{% endfor %}
+{% if found.total > found.rows|length %}
+<a role="option" tabindex="-1" aria-selected="false" class="suggest-row suggest-all" href="{{ url_for('store.search', query=found.finished or query) }}">See all {{ found.total }} products<i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+{% endif %}

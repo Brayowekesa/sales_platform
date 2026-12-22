@@ -25,7 +25,7 @@ Staff run everything from the admin panel at `/admin`.
 | **Services (installs and repairs)** | Customers book TV mounting, setup or a repair for a day and time window, holding it with a small M-Pesa deposit or call-out fee. Technicians get a job link (no account), send repair quotes the customer accepts on their phone, and finish with the customer's PIN. Free to move or cancel until 6 pm the day before. Staff manage it under *Bookings*. |
 | **Admin two-step login** | Authenticator-app codes and recovery codes. On the Docker setup admins must turn it on. |
 
-Also included: product photo galleries, categories, search, reviews, wishlist, order tracking,
+Also included: product photo galleries, categories, search with suggestions, reviews, wishlist, order tracking,
 email updates, optional SMS via Africa's Talking, promotions banner, reports and an activity log.
 
 ## Tech stack

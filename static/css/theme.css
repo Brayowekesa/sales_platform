@@ -888,6 +888,20 @@ body.with-navbar{padding-top:62px}
 .deal-list-head h1{font-weight:800}
 
 /* ----- Search ----- */
+.has-suggest{position:relative}
+.suggest-list{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:1050;overflow-y:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-lg);padding:.35rem;text-align:left}
+.suggest-list[hidden]{display:none}
+@media(min-width:992px){.shop-nav .suggest-list{left:auto;width:max(100%,380px)}}
+.suggest-row{display:flex;align-items:center;gap:.75rem;min-height:56px;padding:.35rem .6rem;border-radius:9px;color:var(--ink);line-height:1.3}
+.suggest-row:hover,.suggest-row.is-picked{background:var(--brand-soft);color:var(--ink);text-decoration:none}
+.suggest-row.is-picked{box-shadow:inset 0 0 0 2px var(--brand)}
+.suggest-row img,.suggest-icon{flex:none;width:48px;height:48px;border-radius:8px;object-fit:contain;background:var(--bg)}
+.suggest-icon{display:flex;align-items:center;justify-content:center;color:var(--brand)}
+.suggest-name{flex:1;min-width:0;font-weight:600;font-size:.93rem;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.suggest-name small,.suggest-price small{display:block;color:var(--muted);font-weight:500;font-size:.8rem}
+.suggest-price{flex:none;text-align:right;font-weight:700;font-size:.93rem;font-variant-numeric:tabular-nums}
+.suggest-all{justify-content:center;min-height:48px;color:var(--brand-dark);font-weight:600}
+.suggest-note{margin:0;padding:.45rem .6rem;color:var(--muted);font-size:.85rem}
 .search-empty{text-align:center;max-width:640px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:2rem 1.25rem}
 .search-empty h2{font-size:var(--h2);margin:.9rem 0 .35rem}
 .search-empty>p{color:var(--muted)}
