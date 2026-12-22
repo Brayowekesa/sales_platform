@@ -197,7 +197,7 @@ def checkout():
     phone_gift = 0
     if not guest:
         with get_db_connection() as conn:
-            phone_gift = referrals.reward_amount() if referrals.waiting_for_phone(conn, current_user.id) else 0
+            phone_gift = referrals.invite_amount() if referrals.waiting_for_phone(conn, current_user.id) else 0
     has_deal = any(i['deal'] for i in cart_items_raw)      # Pamoja deals are paid upfront (M-Pesa or wallet)
 
     def show_form():

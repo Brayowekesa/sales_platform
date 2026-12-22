@@ -24,13 +24,17 @@
         <h2 class="h6 mb-2">Add money</h2>
         {% if limit %}
         <ol class="small text-muted mb-2 pl-3">
-            <li>Send the money to our M-Pesa{% if till %} (Buy Goods till <strong>{{ till }}</strong>){% endif %}.</li>
+            {% if till %}<li>Send the money to our M-Pesa (Buy Goods till <strong>{{ till }}</strong>).</li>{% else %}<li>Ask us which M-Pesa number to send the money to{% if shop.whatsapp_link %}, on WhatsApp{% elif shop.phone %}: call or SMS {{ shop.phone }}{% else %} (see <a href="{{ url_for('pages.page_contact') }}">Contact us</a>){% endif %}.</li>{% endif %}
             <li>Send us the M-Pesa message{% if shop.whatsapp_link %} on WhatsApp{% elif shop.phone %} by SMS to {{ shop.phone }}{% endif %}, with your account name <strong>{{ current_user.username }}</strong>.</li>
             <li>We add it to your wallet, usually within working hours{% if shop.hours %} ({{ shop.hours }}){% endif %}.</li>
         </ol>
         {% if shop.whatsapp_link %}
+        {% if not till %}
+        {% set ask = 'Hi, I want to add money to my wallet. Which M-Pesa number do I send it to? Account: ' ~ current_user.username %}
+        <a class="btn btn-whatsapp btn-sm mr-1 mb-2" href="{{ shop.whatsapp_link }}?text={{ ask|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> Ask for the number</a>
+        {% endif %}
         {% set msg = 'Hi, please add my M-Pesa payment to my wallet. Account: ' ~ current_user.username ~ '. M-Pesa message: ' %}
-        <a class="btn btn-whatsapp btn-sm" href="{{ shop.whatsapp_link }}?text={{ msg|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> Send the M-Pesa message</a>
+        <a class="btn {{ 'btn-whatsapp' if till else 'btn-outline-secondary mb-2' }} btn-sm" href="{{ shop.whatsapp_link }}?text={{ msg|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> Send the M-Pesa message</a>
         {% endif %}
         <p class="small text-muted mt-2 mb-0">A wallet can hold up to {{ limit|money }}.</p>
         {% else %}

@@ -14,11 +14,13 @@
       {% for i in items %}
       <tr><td style="padding:8px 0;border-bottom:1px solid #f1f5f9;">{{ i.name }}{% if i.variant_label %} <strong>({{ i.variant_label }})</strong>{% endif %} × {{ i.quantity }}</td><td align="right" style="padding:8px 0;border-bottom:1px solid #f1f5f9;">{{ (i.price * i.quantity)|money }}</td></tr>
       {% endfor %}
+      {% if order.service_fee %}<tr><td style="padding:8px 0;color:#5b6b82;">Installation</td><td align="right" style="padding:8px 0;color:#5b6b82;">{{ order.service_fee|money }}</td></tr>{% endif %}
       <tr><td style="padding:8px 0;color:#5b6b82;">Delivery{% if order.delivery_zone %} ({{ order.delivery_zone }}){% endif %}</td><td align="right" style="padding:8px 0;color:#5b6b82;">{{ 'Free' if not order.delivery_fee else order.delivery_fee|money }}</td></tr>
       {% if order.discount %}<tr><td style="padding:8px 0;color:#15803d;">Promo code{% if order.promo_code %} {{ order.promo_code }}{% endif %}</td><td align="right" style="padding:8px 0;color:#15803d;">- {{ order.discount|money }}</td></tr>{% endif %}
       {% if order.credit_used %}<tr><td style="padding:8px 0;color:#15803d;">Credit used</td><td align="right" style="padding:8px 0;color:#15803d;">- {{ order.credit_used|money }}</td></tr>{% endif %}
-      {% if order.wallet_used %}<tr><td style="padding:8px 0;color:#15803d;">Paid from wallet</td><td align="right" style="padding:8px 0;color:#15803d;">- {{ order.wallet_used|money }}</td></tr>{% endif %}
-      <tr><td style="padding:8px 0;font-weight:bold;font-size:16px;">Total</td><td align="right" style="padding:8px 0;font-weight:bold;font-size:16px;">{{ order.total_amount|money }}</td></tr>
+      <tr><td style="padding:8px 0;font-weight:bold;font-size:16px;">Total</td><td align="right" style="padding:8px 0;font-weight:bold;font-size:16px;">{{ (order.total_amount + (order.wallet_used or 0))|money }}</td></tr>
+      {% if order.wallet_used %}<tr><td style="padding:8px 0;color:#15803d;">Paid from wallet</td><td align="right" style="padding:8px 0;color:#15803d;">- {{ order.wallet_used|money }}</td></tr>
+      {% if order.total_amount and order.status not in ('Cancelled', 'Refunded', 'Payment Failed') %}<tr><td style="padding:8px 0;font-weight:bold;font-size:16px;">{{ 'Still to pay' if (order.payment_status or 'unpaid') == 'unpaid' else 'Paid' }}</td><td align="right" style="padding:8px 0;font-weight:bold;font-size:16px;">{{ order.total_amount|money }}</td></tr>{% endif %}{% endif %}
     </table>
     <p style="margin:16px 0 0;font-size:14px;line-height:1.5;"><strong>Payment:</strong> {{ order.payment_method }}<br>
       {% if order.delivery_method == 'pickup' %}<strong>Pickup:</strong> {{ order.delivery_zone }}{% else %}<strong>Deliver to:</strong> {{ order.shipping_address }}{% endif %}<br>

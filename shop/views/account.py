@@ -15,6 +15,7 @@ from wtforms import PasswordField, StringField, SubmitField
 from wtforms.validators import DataRequired, Length
 
 from shop.db import get_db_connection
+from shop.forms import ChangePasswordForm
 from shop.models import end_other_sessions, load_user, stay_logged_in
 from shop.security import clear_rate_events, client_ip, is_safe_next_url, log_activity, rate_limited, record_rate_event
 
@@ -125,11 +126,43 @@ def login_code():
 @bp.route('/account/security')
 @login_required
 def security():
+    return _security_page(ChangePasswordForm())
+
+
+def _security_page(password_form):
     with get_db_connection() as conn:
         row = conn.execute('SELECT totp_enabled, recovery_codes FROM users WHERE id = ?', (current_user.id,)).fetchone()
     codes_left = len(json.loads(row['recovery_codes'] or '[]')) if row['totp_enabled'] else 0
     return render_template('account/security.html', enabled=bool(row['totp_enabled']), codes_left=codes_left,
-                           disable_form=DisableForm(), title='Account security')
+                           disable_form=DisableForm(), password_form=password_form, title='Account security')
+
+
+@bp.route('/account/password', methods=['GET', 'POST'])
+@login_required
+def change_password():
+    """Change the password from inside the account. Other devices are logged out; this one stays."""
+    form = ChangePasswordForm()
+    if not form.validate_on_submit():
+        return _security_page(form) if form.is_submitted() else redirect(url_for('account.security'))
+    key = f'user:{current_user.id}'
+    if rate_limited('password_change_fail', key, 5, 15):
+        flash('Too many wrong passwords. Please wait 15 minutes and try again.', 'danger')
+        return redirect(url_for('account.security'))
+    uid = current_user.id
+    with get_db_connection() as conn:
+        row = conn.execute('SELECT password_hash FROM users WHERE id = ?', (uid,)).fetchone()
+        if not check_password_hash(row['password_hash'], form.current_password.data):
+            record_rate_event('password_change_fail', key)
+            form.current_password.errors = [*form.current_password.errors, 'That is not your current password.']
+            return _security_page(form)
+        conn.execute('UPDATE users SET password_hash = ? WHERE id = ?', (generate_password_hash(form.password.data), uid))
+        end_other_sessions(conn, uid)
+        conn.commit()
+    clear_rate_events('password_change_fail', key)
+    stay_logged_in(uid)
+    log_activity('Password changed', user_id=uid, details=f'IP: {client_ip()}')
+    flash('Your password is changed. Any other phone or computer has been logged out.', 'success')
+    return redirect(url_for('account.security'))
 
 
 @bp.route('/account/invite')
@@ -144,7 +177,7 @@ def invite():
         summary = referrals.invite_summary(conn, current_user.id)
         wallet_balance = wallet.balance(conn, current_user.id)
     link = public_url('auth.invite_link', code=code)
-    amount = referrals.reward_amount()
+    amount = referrals.invite_amount()
     return render_template('account/invite.html', link=link, code=code, amount=amount, summary=summary,
                            min_order=referrals.min_order(), wallet_balance=wallet_balance, title='Invite friends')
 

@@ -53,6 +53,23 @@ def is_allowed_registration_email(email):
     return normalized in allowed
 
 
+def find_account(conn, identifier):
+    """The account for what someone typed at login: their email, or their username in any mix of capitals
+    (phone keyboards start with a capital). Old accounts whose names differ only in capitals need the exact name."""
+    identifier = (identifier or '').strip()
+    if '@' in identifier:
+        return conn.execute('SELECT * FROM users WHERE lower(email) = lower(?)', (identifier,)).fetchone()
+    rows = conn.execute('SELECT * FROM users WHERE lower(username) = lower(?)', (identifier,)).fetchall()
+    return next((r for r in rows if r['username'] == identifier), rows[0] if len(rows) == 1 else None)
+
+
+def _unfinished_signup(conn):
+    """The account this browser just created and hasn't verified yet, or None."""
+    email = session.get('signup_email')
+    return conn.execute('SELECT id, username, email FROM users WHERE lower(email) = lower(?) AND COALESCE(confirmed, 0) = 0',
+                        (email,)).fetchone() if email else None
+
+
 @bp.route('/register', methods=['GET', 'POST'])
 def register():
     if current_user.is_authenticated:
@@ -60,8 +77,13 @@ def register():
     if is_safe_next_url(request.args.get('next')):
         session[guest_cart.SIGNUP_KEY] = request.args['next']      # e.g. back to checkout once verified
     form = RegistrationForm()
+    if request.method == 'GET' and request.args.get('fix'):       # "Wrong email? Correct it" on the code page
+        with get_db_connection() as conn:
+            unfinished = _unfinished_signup(conn)
+        if unfinished:
+            form.username.data, form.email.data = unfinished['username'], unfinished['email']
     if form.validate_on_submit():
-        email_value = form.email.data.strip().lower()
+        email_value = form.email.data.lower()
         if rate_limited('register_ip', client_ip(), 10, 60):
             flash('Too many sign-ups from your network. Please try again later.', 'warning')
             return render_template('register.html', title='Register', form=form)
@@ -70,8 +92,14 @@ def register():
             return render_template('register.html', title='Register', form=form)
 
         with get_db_connection() as conn:
-            email_taken = conn.execute('SELECT 1 FROM users WHERE lower(email) = lower(?)', (email_value,)).fetchone()
-            name_taken = conn.execute('SELECT 1 FROM users WHERE lower(username) = lower(?)', (form.username.data.strip(),)).fetchone()
+            # Signing up again with the same name or email, before verifying, corrects that sign-up
+            # (a mistyped email would otherwise hold the username for good)
+            redo = _unfinished_signup(conn)
+            if redo and form.username.data.lower() != redo['username'].lower() and email_value != redo['email'].lower():
+                redo = None           # someone else signing up on the same phone
+            redo_id = redo['id'] if redo else 0
+            email_taken = conn.execute('SELECT 1 FROM users WHERE lower(email) = lower(?) AND id <> ?', (email_value, redo_id)).fetchone()
+            name_taken = conn.execute('SELECT 1 FROM users WHERE lower(username) = lower(?) AND id <> ?', (form.username.data, redo_id)).fetchone()
         if name_taken:
             flash('This username is already taken. Please choose another.', 'danger')
             return render_template('register.html', title='Register', form=form)
@@ -86,13 +114,18 @@ def register():
         expires_at = (datetime.utcnow() + timedelta(minutes=15)).strftime('%Y-%m-%d %H:%M:%S')
         try:
             with get_db_connection() as conn:
-                cur = conn.execute(
-                    'INSERT INTO users (username, email, password_hash, confirmed, verification_code, verification_code_expires) VALUES (?, ?, ?, ?, ?, ?)',
-                    (form.username.data, email_value, hashed_password, 0, code, expires_at)
-                )
-                inviter = referrals.inviter_for_code(conn, session.get('ref')) if session.get('ref') else None
-                if inviter and referrals.reward_amount():
-                    referrals.welcome_new_customer(conn, cur.lastrowid, inviter['id'])
+                corrected = redo and conn.execute(
+                    '''UPDATE users SET username = ?, email = ?, password_hash = ?, verification_code = ?,
+                       verification_code_expires = ?, verification_attempts = 0 WHERE id = ? AND COALESCE(confirmed, 0) = 0''',
+                    (form.username.data, email_value, hashed_password, code, expires_at, redo_id)).rowcount
+                if not corrected:
+                    cur = conn.execute(
+                        'INSERT INTO users (username, email, password_hash, confirmed, verification_code, verification_code_expires) VALUES (?, ?, ?, ?, ?, ?)',
+                        (form.username.data, email_value, hashed_password, 0, code, expires_at)
+                    )
+                    inviter = referrals.inviter_for_code(conn, session.get('ref')) if session.get('ref') else None
+                    if inviter and referrals.invite_amount():
+                        referrals.welcome_new_customer(conn, cur.lastrowid, inviter['id'])
                 conn.commit()
             session.pop('ref', None)
             session['signup_email'] = email_value      # this browser may log straight in once the code is right
@@ -106,7 +139,7 @@ def register():
             return redirect(url_for('auth.verify_email', email=email_value))
         except IntegrityError:
             with get_db_connection() as conn:
-                existing_username = conn.execute('SELECT id FROM users WHERE username = ?', (form.username.data.strip(),)).fetchone()
+                existing_username = conn.execute('SELECT id FROM users WHERE username = ?', (form.username.data,)).fetchone()
             if existing_username:
                 flash('This username is already taken. Please choose another.', 'danger')   # usernames are public anyway
             else:
@@ -127,7 +160,7 @@ def verify_email():
     default_email = request.args.get('email', '')
     form = VerifyEmailForm(email=default_email)
     if form.validate_on_submit():
-        email = form.email.data.strip()
+        email = form.email.data
         submitted_code = form.verification_code.data.strip()
 
         ip = client_ip()
@@ -268,11 +301,14 @@ def invite_link(code):
     """A friend's invite link: remember who invited them, then sign up."""
     with get_db_connection() as conn:
         inviter = referrals.inviter_for_code(conn, code)
-    amount = referrals.reward_amount()
+    amount = referrals.invite_amount()
     if current_user.is_authenticated:
         flash('Invite links are for new customers - share your own from "Invite friends".', 'info')
         return redirect(url_for('store.index'))
-    if not inviter or not amount:
+    if inviter and not amount:
+        flash('Invites are paused right now, but you are welcome to join!', 'info')
+        return redirect(url_for('auth.register'))
+    if not inviter:
         flash('That invite link is not valid any more, but you are welcome to join!', 'info')
         return redirect(url_for('auth.register'))
     session['ref'] = code.strip().upper()[:12]
@@ -289,16 +325,12 @@ def login():
         login_identifier = form.login_identifier.data
         password = form.password.data
         with get_db_connection() as conn:
-            # Check if login_identifier is an email or username
-            if '@' in login_identifier:
-                user_data = conn.execute("SELECT * FROM users WHERE lower(email) = lower(?)", (login_identifier,)).fetchone()
-            else:
-                user_data = conn.execute("SELECT * FROM users WHERE username = ?", (login_identifier,)).fetchone()
+            user_data = find_account(conn, login_identifier)
 
             # Too many wrong passwords? The tight limit is per account *and* network, so someone
             # else typing a customer's username can't lock the customer out; a much higher limit
             # covers guessing from many networks. Either way an emailed code still gets them in.
-            account_key = f"user:{user_data['id']}" if user_data else f"name:{login_identifier.strip().lower()}"
+            account_key = f"user:{user_data['id']}" if user_data else f"name:{login_identifier.lower()}"
             ip = client_ip()
             if (rate_limited('login_fail_account_ip', f'{account_key}|{ip}', LOGIN_MAX_FAILS_PER_ACCOUNT, LOGIN_LOCK_MINUTES)
                     or rate_limited('login_fail_account', account_key, LOGIN_MAX_FAILS_PER_ACCOUNT_ALL, LOGIN_LOCK_MINUTES)
@@ -359,17 +391,13 @@ def login_email_code():
     if request.method == 'GET' and request.args.get('who'):
         form.login_identifier.data = request.args['who'][:120]
     if form.validate_on_submit():
-        ident = form.login_identifier.data.strip()
         ip = client_ip()
         if rate_limited('login_code_ip', ip, 5, 60):
             flash('Too many code requests. Please try again in an hour.', 'warning')
             return redirect(url_for('auth.login'))
         record_rate_event('login_code_ip', ip)
         with get_db_connection() as conn:
-            if '@' in ident:
-                user = conn.execute('SELECT id, email, confirmed FROM users WHERE lower(email) = lower(?)', (ident,)).fetchone()
-            else:
-                user = conn.execute('SELECT id, email, confirmed FROM users WHERE username = ?', (ident,)).fetchone()
+            user = find_account(conn, form.login_identifier.data)
         code = generate_verification_code()
         expires = int(time.time()) + LOGIN_CODE_SECONDS
         uid = user['id'] if user and user['confirmed'] else None
@@ -433,30 +461,31 @@ def logout():
 
 @bp.route("/reset_password", methods=['GET', 'POST'])
 def reset_request():
-    if current_user.is_authenticated:
-        return redirect(url_for('store.index'))
+    """Email a reset link. Also for someone logged in who no longer knows their password."""
+    back = url_for('account.security' if current_user.is_authenticated else 'auth.login')
     form = RequestResetForm()
+    if request.method == 'GET' and current_user.is_authenticated:
+        form.email.data = current_user.email
     if form.validate_on_submit():
-        email_key = form.email.data.strip().lower()
+        email_key = form.email.data.lower()
         if rate_limited('reset_ip', client_ip(), 5, 60) or rate_limited('reset_email', email_key, 3, 60):
             flash('Too many reset requests. Please try again in an hour.', 'warning')
-            return redirect(url_for('auth.login'))
+            return redirect(back)
         record_rate_event('reset_ip', client_ip())
         record_rate_event('reset_email', email_key)
         with get_db_connection() as conn:
-            user = conn.execute("SELECT * FROM users WHERE lower(email) = lower(?)", (form.email.data,)).fetchone()
+            user = conn.execute("SELECT * FROM users WHERE lower(email) = lower(?)", (email_key,)).fetchone()
         if user:
             send_password_reset_email(user['email'], user['password_hash'])
         # Same message either way so the form can't be used to check which emails have accounts
         flash('If an account with that email exists, a reset link has been sent.', 'info')
-        return redirect(url_for('auth.login'))
+        return redirect(back)
     return render_template('reset_request.html', title='Reset Password', form=form)
 
 
 @bp.route("/reset_password/<token>", methods=['GET', 'POST'])
 def reset_token(token):
-    if current_user.is_authenticated:
-        return redirect(url_for('store.index'))
+    # Works while logged in too: the link in the email must never silently do nothing
     try:
         email, fingerprint = token_serializer().loads(token, salt='password-reset', max_age=3600) # 1 hour expiry
     except (BadSignature, ValueError, TypeError):   # expired, tampered or old-format link

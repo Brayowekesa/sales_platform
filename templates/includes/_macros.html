@@ -21,6 +21,18 @@
 <span class="status-badge is-{{ tone }}">{{ label }}</span>
 {%- endmacro %}
 
+{# Whether the customer has paid (not where the parcel is) #}
+{% macro payment_badge(order) -%}
+{%- set state = order.payment_status or 'unpaid' -%}
+{%- if state != 'unpaid' -%}
+<span class="status-badge is-{{ {'paid': 'done', 'refund_due': 'wait'}.get(state, 'stop') }}">{{ {'paid': 'Paid', 'refund_due': 'Refund due to you', 'partly_refunded': 'Partly refunded', 'refunded': 'Refunded'}.get(state, state) }}</span>
+{%- elif order.status in ('Pending', 'Processing', 'Shipped', 'Delivered') -%}
+<span class="status-badge is-wait">Not paid yet</span>
+{%- else -%}
+{{ status_badge(order.status, 'customer', order.delivery_method == 'pickup') }}
+{%- endif -%}
+{%- endmacro %}
+
 {# The customer's word for an internal status (same words as the order tracker); other text is shown as it is #}
 {% macro status_word(status, pickup=False) -%}
 {{ {'Pending': 'Order placed', 'Pending Payment': 'Waiting for payment', 'Processing': 'Confirmed',

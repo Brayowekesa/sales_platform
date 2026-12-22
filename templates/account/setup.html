@@ -12,7 +12,7 @@
             <li>
                 <strong>Scan this QR code</strong> with the app (tap <em>+</em> or <em>Add account</em>).
                 <div class="qr-box">{{ qr_svg|safe }}</div>
-                <small class="text-muted">Can't scan? Choose "enter a setup key" in the app and type: <code class="setup-key">{% for i in range(0, secret|length, 4) %}<span class="key-group">{{ secret[i:i+4] }}</span>{% endfor %}</code></small>
+                <small class="text-muted">Can't scan? Choose "enter a setup key" in the app and type: <code class="setup-key">{% set key = secret|replace(' ', '') %}{% for i in range(0, key|length, 4) %}<span class="key-group">{{ key[i:i+4] }}</span>{% endfor %}</code></small>
             </li>
             <li>
                 <strong>Enter the 6-digit code</strong> the app now shows for {{ SITE_NAME }}:
