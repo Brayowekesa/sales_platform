@@ -300,7 +300,7 @@ select.form-control{padding-right:2rem;text-overflow:ellipsis}
 .summary-items{list-style:none;padding:0;margin:0 0 .75rem;border-bottom:1px solid var(--line)}
 .summary-items li{display:flex;justify-content:space-between;gap:1rem;padding:.45rem 0;font-size:.92rem}
 .summary-totals{margin:0}
-.summary-totals>div{display:flex;justify-content:space-between;padding:.3rem 0}
+.summary-totals>div{display:flex;justify-content:space-between;gap:1rem;padding:.3rem 0}
 .summary-totals dt{font-weight:500;color:var(--muted)}
 .summary-totals dd{margin:0;font-weight:600}
 .summary-totals .summary-total{border-top:1px solid var(--line);margin-top:.4rem;padding-top:.7rem}
@@ -651,7 +651,7 @@ a:focus-visible,.btn:focus-visible,button:focus-visible,summary:focus-visible{ou
 .cart-controls form{margin:0}
 .cart-qty{display:flex;align-items:center;gap:.35rem}
 .cart-qty .form-control{width:72px;height:44px;text-align:center;padding:.4rem}
-.cart-line-total{font-weight:800;color:var(--navy);white-space:nowrap;font-size:1.05rem}
+.cart-line-total{font-weight:800;color:var(--navy);white-space:nowrap;font-size:1.05rem;min-width:110px;text-align:right}
 .summary-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.25rem 1.4rem;position:sticky;top:84px}
 .summary-card-title{font-size:1.1rem;font-weight:700;margin-bottom:.75rem}
 .free-delivery-note{display:flex;gap:.5rem;align-items:baseline;margin:.75rem 0 0;padding:.55rem .7rem;border-radius:10px;background:var(--brand-soft);color:var(--ink);font-size:.88rem;line-height:1.4}
@@ -968,8 +968,14 @@ body.with-navbar{padding-top:62px}
   .cart-remove-label{display:none}.cart-remove{width:44px}
   /* -, number, + and the bin fit a 320 px screen: with JavaScript a typed number saves by itself */
   .cart-controls{flex-wrap:wrap;gap:.25rem}
-  .js .qty-update{display:none}
 }
+.js .qty-update{display:none}
+.cart-undo,.cart-fix{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 1rem;padding:.5rem .5rem .5rem 1rem;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.cart-undo{position:sticky;top:76px;z-index:5;box-shadow:var(--shadow)}
+.cart-undo .btn{min-height:44px;font-weight:700}
+.cart-fix{padding:.75rem 1rem;background:#fff7ed;border-color:#fed7aa;color:#7c2d12;scroll-margin-top:5rem}
+.cart-fix .btn{min-height:44px;flex:none}
+#cart-live.is-saving .cart-line-total,#cart-live.is-saving .summary-totals dd,#cart-live.is-saving .buy-bar-now{opacity:.45}
 /* Sticky buy bar slides away while the page's own button is on screen (main.js) */
 .buy-bar{transition:transform .2s ease,visibility .2s}
 .buy-bar.is-away{transform:translateY(110%);visibility:hidden}

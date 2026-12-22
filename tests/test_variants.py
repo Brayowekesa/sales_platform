@@ -171,7 +171,8 @@ def test_each_size_is_its_own_cart_line(login, db, shirt):
     # update and remove work on one line, not the whole product
     m_line, l_line = lines[0][0], lines[1][0]
     jane.post(f'/cart/line/{m_line}/update', data={'quantity': 5})                     # only 3 of M·White
-    assert db().execute('SELECT quantity FROM carts WHERE id = ?', (m_line,)).fetchone()[0] == 2
+    assert db().execute('SELECT quantity FROM carts WHERE id = ?', (m_line,)).fetchone()[0] == 3
+    jane.post(f'/cart/line/{m_line}/update', data={'quantity': 1})
     jane.post(f'/cart/line/{m_line}/update', data={'quantity': 3})
     assert db().execute('SELECT quantity FROM carts WHERE id = ?', (m_line,)).fetchone()[0] == 3
     jane.post(f'/cart/line/{l_line}/remove')

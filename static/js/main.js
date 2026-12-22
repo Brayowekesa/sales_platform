@@ -37,6 +37,7 @@ $(document).ready(function() {
                 if (response && response.success) {
                     $('.js-cart-count').text(response.count).prop('hidden', !response.count);
                     showToast(response.message || 'Added to cart', 'success');
+                    cartRefresh();                                               // added from the cart page's suggestions
                 } else if (typeof response === 'string') {
                     // Not logged in: the server redirected us to the login page
                     showToast('Please log in to continue.', 'info');
@@ -278,15 +279,129 @@ $(document).ready(function() {
         $(this).find('i').toggleClass('fa-eye', !show).toggleClass('fa-eye-slash', show);
     });
 
-    // 9. Cart quantity steppers: change the number and save straight away
-    // Cart: a typed quantity saves by itself when the box is left (phones hide the Update button)
+    // 9. Cart: every change is saved in the background and the cart is redrawn in place, so the page doesn't
+    // jump to the top on each tap. One request at a time (a visitor's cart is in their cookie). Browsers
+    // without fetch send the forms the normal way.
+    var cartLive = window.fetch && window.FormData && window.DOMParser && document.getElementById('cart-live');
+    var cartQueue = Promise.resolve(), cartWaiting = 0, cartTimer = null, cartTimerForm = null, cartFailed = false;
+
+    function cartBusy() { return cartWaiting > 0 || cartTimer !== null; }
+
+    function cartSteps(input) {                                                  // - and + are off at 1 and at the most we have
+        var v = parseInt(input.value, 10), max = parseInt(input.max, 10) || 9999;
+        $(input.form).find('.qty-step').each(function () { this.disabled = this.dataset.step === '1' ? v >= max : v <= 1; });
+    }
+
+    function showCart(html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html'), fresh = doc.getElementById('cart-live');
+        if (!fresh) { window.location.reload(); return; }
+        doc.querySelectorAll('.flash-area .alert').forEach(function (a) {
+            var close = a.querySelector('.close');
+            if (close) close.remove();
+            var text = a.textContent.trim();
+            if (text !== 'Cart updated.' && text !== 'Item added to cart!') {
+                showToast(text, a.classList.contains('alert-success') ? 'success' : a.classList.contains('alert-danger') ? 'danger' : 'info');
+            }
+        });
+        var count = doc.querySelector('.js-cart-count'), n = count ? parseInt(count.textContent, 10) || 0 : 0;
+        $('.js-cart-count').text(n).prop('hidden', !n);
+        if (cartBusy()) return;                                                  // a newer change is on its way
+        cartLive.classList.remove('is-saving');
+        var active = document.activeElement, id = cartLive.contains(active) ? active.id : '';
+        if (id && active.matches('input[type=number]') && active.value !== active.defaultValue) return;   // still typing
+        cartLive.innerHTML = fresh.innerHTML;
+        watchBuyBars();
+        if (!cartLive.querySelector('.cart-item')) window.scrollTo(0, 0);         // emptied: show that, not the footer
+        var undo = document.getElementById('cart-undo'), total = cartLive.querySelector('.summary-total dd');
+        var back = undo || (id && document.getElementById(id));
+        if (back && back.disabled) back = document.getElementById(id.replace(/^(less|more)_/, function (m) { return m === 'less_' ? 'more_' : 'less_'; }));
+        if (back && !back.disabled) back.focus({preventScroll: true});
+        document.getElementById('cart-say').textContent = (undo ? undo.form.querySelector('span').textContent + ' ' : '') +
+            (total ? 'Cart updated. Total ' + total.textContent + '.' : 'Your cart is empty.');
+    }
+
+    function cartRefresh() {
+        if (!cartLive) return;
+        fetch('/cart', {credentials: 'same-origin'}).then(function (r) { return r.text(); }).then(showCart).catch(function () {});
+    }
+
+    function cartSend(form) {
+        var url = form.action, body = new FormData(form);
+        cartWaiting++;
+        cartFailed = false;
+        cartLive.classList.add('is-saving');
+        cartQueue = cartQueue.then(function () {
+            return fetch(url, {method: 'POST', body: body, credentials: 'same-origin'});
+        }).then(function (r) {
+            if (!r.ok) { window.location.reload(); throw new Error('refused'); }     // e.g. the page was open for too long
+            return r.text();
+        }).then(function (html) { cartWaiting--; showCart(html); }).catch(function () {
+            cartWaiting--;
+            cartFailed = true;
+            cartLive.classList.remove('is-saving');
+            cartLive.querySelectorAll('.cart-qty input[name=quantity]').forEach(function (i) {
+                i.value = i.defaultValue;
+                cartSteps(i);
+            });
+            cartLive.querySelectorAll('button[data-sent]').forEach(function (b) { b.disabled = false; });
+            showToast('That was not saved. Check your internet and try again.', 'danger');
+        });
+    }
+
+    function cartFlush() {                                                       // send the change that is still waiting
+        if (cartTimer === null) return;
+        clearTimeout(cartTimer);
+        cartTimer = null;
+        cartSend(cartTimerForm);
+    }
+
+    function cartQuantity(input, wait) {
+        if (!cartLive) { if (input.value !== input.defaultValue) input.form.submit(); return; }
+        if (cartTimer !== null && cartTimerForm !== input.form) cartFlush();
+        clearTimeout(cartTimer);
+        cartTimerForm = input.form;
+        cartTimer = setTimeout(cartFlush, wait);                                 // several quick taps are one change
+    }
+
+    // A typed quantity saves by itself when the box is left (the Update button is for browsers without JavaScript)
     $('body').on('change', '.cart-qty input[name=quantity]', function () {
-        if (this.value !== this.defaultValue && this.checkValidity() && this.form) this.form.submit();
+        var max = parseInt(this.max, 10) || 9999, v = parseInt(this.value, 10);
+        if (!(v >= 1)) { this.value = this.defaultValue; return; }
+        if (v > max) { v = max; showToast('You can have at most ' + max + ' of this item.', 'info'); }
+        this.value = v;
+        if (this.value !== this.defaultValue || cartBusy()) cartQuantity(this, 0);
+    });
+
+    if (cartLive) {
+        $(cartLive).on('submit', 'form', function (e) {
+            if (e.isDefaultPrevented()) return;
+            e.preventDefault();
+            if (this.classList.contains('cart-qty')) { $(this).find('input[name=quantity]').trigger('blur').trigger('change'); return; }
+            cartFlush();
+            cartSend(this);
+            $(this).find('button').prop('disabled', true).attr('data-sent', '1');
+        });
+        $(cartLive).on('click', '#cart-checkout, .buy-bar-btn', function (e) {
+            if (!cartBusy()) return;                                             // wait for the last change to be saved
+            e.preventDefault();
+            cartFlush();
+            cartQueue.then(function () {
+                var link = document.getElementById('cart-checkout');
+                if (!cartFailed && link) window.location = link.href;
+            });
+        });
+    }
+    // Back button: phones show the old page as it was, so the cart and its number may be out of date
+    window.addEventListener('pageshow', function (e) {
+        if (!e.persisted) return;
+        if (document.getElementById('cart-live')) { window.location.reload(); return; }
+        $.getJSON('/cart/count', function (r) { $('.js-cart-count').text(r.count).prop('hidden', !r.count); });
     });
 
     // Sticky buy/checkout bar on phones: only shown while the page's own button is off screen,
     // so it never sits on top of the button it repeats (or the text just above it)
-    if ('IntersectionObserver' in window) {
+    function watchBuyBars() {
+        if (!('IntersectionObserver' in window)) return;
         document.querySelectorAll('.buy-bar[data-watch]').forEach(function (bar) {
             var target = document.querySelector(bar.dataset.watch);
             if (!target) return;
@@ -298,6 +413,7 @@ $(document).ready(function() {
             }).observe(target);
         });
     }
+    watchBuyBars();
 
     $('body').on('click', '.qty-step', function () {
         var input = document.getElementById(this.dataset.target);
@@ -305,7 +421,10 @@ $(document).ready(function() {
         var v = (parseInt(input.value, 10) || 1) + parseInt(this.dataset.step, 10);
         var max = parseInt(input.max, 10) || 9999;
         v = Math.max(1, Math.min(max, v));
-        if (String(v) !== input.value) { input.value = v; if (input.form) input.form.submit(); }
+        if (String(v) === input.value) return;
+        input.value = v;
+        cartSteps(input);
+        cartQuantity(input, 350);
     });
 
     // 10. Checkout: one tap places the order. Both "Place order" buttons are locked while it is sent,
