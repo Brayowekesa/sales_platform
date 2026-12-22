@@ -212,7 +212,7 @@ a.cell-title:hover{color:var(--brand)}
 .cell-thumb img{max-width:100%;max-height:100%;object-fit:contain}
 .row-actions{display:inline-flex;gap:.35rem;align-items:center;justify-content:flex-end}
 .row-actions form{margin:0;display:inline}
-.row-actions .btn{padding:.3rem .65rem;font-size:.82rem;min-height:34px}
+.row-actions .btn{white-space:nowrap;padding:.3rem .65rem;font-size:.82rem;min-height:34px}
 .btn-outline-primary{color:var(--brand);border-color:#b9dcf5;background:var(--card)}
 .btn-outline-primary:hover{background:var(--brand-soft);color:var(--brand-dark);border-color:var(--brand)}
 .admin-main .btn-outline-danger{border-color:#fecdd3;color:#b91c1c;background:var(--card)}

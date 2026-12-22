@@ -152,7 +152,7 @@ class ShopSettingsForm(FlaskForm):
 class DeliveryZoneForm(FlaskForm):
     name = StringField('Name', validators=[DataRequired(), Length(max=80)])
     kind = SelectField('Type', choices=[('delivery', 'Delivery area'), ('pickup', 'Pickup point')])
-    fee = FloatField('Fee (KSh)', default=0, validators=[Optional(), NumberRange(min=0)])
+    fee = FloatField('Fee (KSh)', validators=[Optional(), NumberRange(min=0)])
     free_over = FloatField('Free when the order reaches (KSh, optional)', validators=[Optional(), NumberRange(min=0)])
     eta = StringField('Delivery time (e.g. Same day, 1-2 days)', validators=[Optional(), Length(max=60)])
     details = TextAreaField('Areas covered, or pickup address and opening hours', validators=[Optional(), Length(max=300)])

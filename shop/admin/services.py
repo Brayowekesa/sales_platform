@@ -534,6 +534,11 @@ def _save_technician(technician_id):
     zones = ','.join(str(int(x)) for x in f.getlist('zone_ids') if x.isdigit())
     active = 1 if f.get('is_active', '1') == '1' else 0
     with get_db_connection() as conn:
+        same = next((t for t in conn.execute('SELECT id, name, phone FROM technicians').fetchall()
+                     if t['id'] != technician_id and (t['phone'] or '')[-9:] == phone[-9:]), None)
+        if same:
+            flash(f"{same['name']} already has that phone number. Edit {same['name']} instead of adding them again.", 'danger')
+            return redirect(url_for('admin.admin_technicians', edit=technician_id or same['id']))
         if technician_id:
             conn.execute('UPDATE technicians SET name=?, phone=?, service_ids=?, zone_ids=?, is_active=? WHERE id=?',
                          (name, phone, services, zones, active, technician_id))

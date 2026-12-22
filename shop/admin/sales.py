@@ -67,6 +67,7 @@ def admin_orders():
     search = ''
     orders = []
     total_orders_count = 0
+    all_count = 0
     total_pages = 0
     distinct_statuses = ['All'] # Default with 'All'
     pagination_query_params = {}
@@ -75,7 +76,8 @@ def admin_orders():
         with get_db_connection() as conn:
             # Base SQL queries
             base_count_sql = 'SELECT COUNT(o.id) FROM orders o JOIN users u ON o.user_id = u.id'
-            base_select_sql = '''SELECT o.id, u.username, o.order_date, o.total_amount, o.status, o.payment_method,
+            base_select_sql = '''SELECT o.id, u.username, o.order_date, o.total_amount, COALESCE(o.wallet_used, 0) AS wallet_used,
+                                        o.status, o.payment_method,
                                         o.contact_name, o.contact_phone, o.delivery_method, o.delivery_zone, o.is_gift
                                  FROM orders o JOIN users u ON o.user_id = u.id'''
 
@@ -128,6 +130,7 @@ def admin_orders():
             # Counts for the status tabs ("what do I pack today")
             status_counts = {r['status']: r['n'] for r in conn.execute(
                 'SELECT status, COUNT(id) AS n FROM orders WHERE status IS NOT NULL GROUP BY status').fetchall()}
+            all_count = sum(status_counts.values())      # before "Refund due", which is not a status of its own
             status_counts['Refund due'] = conn.execute(
                 "SELECT COUNT(*) FROM orders WHERE payment_status IN ('refund_due', 'partly_refunded') AND refund_due > 0").fetchone()[0]
 
@@ -152,7 +155,7 @@ def admin_orders():
         orders=orders,
         title='Orders',
         status_counts=status_counts,
-        all_count=sum(status_counts.values()),
+        all_count=all_count,
         total_count=total_orders_count,
         q=search,
         current_page=page,

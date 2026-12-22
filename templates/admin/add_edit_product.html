@@ -166,7 +166,7 @@
                     </div>
                     <div class="form-actions product-side-actions">
                         {{ form.submit(class=("btn btn-cart btn-block" if action == 'Add' else "btn btn-primary btn-block"), value=('Add product' if action == 'Add' else 'Save changes')) }}
-                        <a href="{{ url_for('admin.admin_products') }}" class="btn btn-link btn-block">Cancel</a>
+                        <a href="{{ back or url_for('admin.admin_products') }}" class="btn btn-link btn-block">Cancel</a>
                     </div>
                 </div>
             </div>
@@ -175,7 +175,7 @@
     {# On phones and tablets the form is one long column, so Save stays at the bottom of the screen #}
     <div class="save-bar product-save-bar">
         <button type="submit" name="{{ form.submit.name }}" value="{{ 'Add product' if action == 'Add' else 'Save changes' }}" class="btn {{ 'btn-cart' if action == 'Add' else 'btn-primary' }}">{{ 'Add product' if action == 'Add' else 'Save changes' }}</button>
-        <a href="{{ url_for('admin.admin_products') }}" class="btn btn-link">Cancel</a>
+        <a href="{{ back or url_for('admin.admin_products') }}" class="btn btn-link">Cancel</a>
     </div>
 </form>
 {% endblock %}

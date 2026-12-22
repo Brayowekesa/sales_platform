@@ -6,6 +6,7 @@ from flask_login import current_user, login_required
 from markupsafe import Markup, escape
 from shop import categories as shop_categories, revenue, roles, security
 from shop.db import DatabaseError, get_db_connection
+from shop.deals import utc_now_str
 from shop.helpers import SHOP_TZ
 from shop.security import admin_required
 from shop.variants import variant_label
@@ -75,6 +76,10 @@ def admin_home():
     return redirect(url_for(roles.home(current_user)))
 
 
+# Banners customers can see now (the same rule as the home page); takes the time twice
+BANNER_SHOWING = 'is_active = 1 AND (starts_at IS NULL OR starts_at <= ?) AND (ends_at IS NULL OR ends_at > ?)'
+
+
 @bp.route('/dashboard')
 @login_required
 @admin_required
@@ -126,7 +131,7 @@ def admin_dashboard():
 
         # Recent Orders (Last 5)
         recent_orders_raw = conn.execute('''
-            SELECT o.id, u.username, o.total_amount, o.order_date, o.status
+            SELECT o.id, u.username, o.total_amount + COALESCE(o.wallet_used, 0) AS total_amount, o.order_date, o.status
             FROM orders o JOIN users u ON o.user_id = u.id
             ORDER BY o.order_date DESC LIMIT 5
         ''').fetchall()
@@ -160,18 +165,19 @@ def admin_dashboard():
             GROUP BY p.id, p.name ORDER BY total_sold DESC LIMIT 5
         ''', NOT_A_SALE).fetchall()
 
-        # Promotions Overview
-        active_promos_data = conn.execute('SELECT COUNT(id) FROM promotions WHERE is_active = 1').fetchone()
+        # Promotions Overview (only banners customers can see now: not ended, not still to start)
+        now = utc_now_str()
+        active_promos_data = conn.execute(f'SELECT COUNT(id) FROM promotions WHERE {BANNER_SHOWING}', (now, now)).fetchone()
         active_promos_count = active_promos_data[0] if active_promos_data else 0
         total_promos_data = conn.execute('SELECT COUNT(id) FROM promotions').fetchone()
         total_promos_count = total_promos_data[0] if total_promos_data else 0
 
         # Active Promotions List for Dashboard
-        dashboard_active_promotions_raw = conn.execute('''
+        dashboard_active_promotions_raw = conn.execute(f'''
             SELECT id, title, image_path, target_url, original_price, promo_price, discount_text, display_order 
-            FROM promotions WHERE is_active = 1 
-            ORDER BY display_order ASC, created_at DESC LIMIT 3 
-        ''').fetchall()
+            FROM promotions WHERE {BANNER_SHOWING}
+            ORDER BY display_order ASC, created_at DESC LIMIT 3
+        ''', (now, now)).fetchall()
         dashboard_active_promotions = [dict(row) for row in dashboard_active_promotions_raw]
 
         # Low Stock Alerts

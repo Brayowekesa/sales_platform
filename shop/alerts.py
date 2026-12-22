@@ -257,7 +257,7 @@ def admin_summary(conn):
     row = conn.execute(f'SELECT COUNT(*) AS n, MAX(id) AS last FROM orders WHERE status IN ({marks})', TO_HANDLE).fetchone()
     newest = None
     if row['last']:
-        o = conn.execute('SELECT id, total_amount, contact_name FROM orders WHERE id = ?', (row['last'],)).fetchone()
+        o = conn.execute('SELECT id, total_amount + COALESCE(wallet_used, 0) AS total_amount, contact_name FROM orders WHERE id = ?', (row['last'],)).fetchone()
         newest = {'id': o['id'], 'text': f"#{o['id']} · {_money(o['total_amount'])} · {o['contact_name'] or ''}".strip(' ·')}
     new_returns = conn.execute("SELECT COUNT(*) FROM return_requests WHERE status = 'requested'").fetchone()[0] or 0
     return {'to_handle': row['n'] or 0, 'last': row['last'] or 0, 'newest': newest, 'returns': new_returns}

@@ -76,7 +76,7 @@
                     {% for h in history %}
                     <tr>
                         <td data-label="When">{{ h.created_at|localtime('%d %b %Y %H:%M') }}</td>
-                        <td data-label="What"><strong>{{ h.label }}</strong><span class="cell-sub">{{ h.note or '' }}{% if h.order_id %} · <a href="{{ url_for('admin.admin_order_details', order_id=h.order_id) }}">order #{{ h.order_id }}</a>{% endif %}{% if h.staff %} · by {{ h.staff }}{% endif %}</span></td>
+                        <td data-label="What"><strong>{{ h.label }}</strong><span class="cell-sub">{% if h.order_id %}{% if h.note and h.note|lower != 'order #' ~ h.order_id %}{{ h.note }} · {% endif %}<a href="{{ url_for('admin.admin_order_details', order_id=h.order_id) }}">order #{{ h.order_id }}</a>{% else %}{{ h.note or '' }}{% endif %}{% if h.staff %} · by {{ h.staff }}{% endif %}</span></td>
                         <td data-label="Reference">{{ h.reference or '-' }}</td>
                         <td class="col-money text-nowrap {{ 'text-success' if h.amount > 0 else '' }}" data-label="Amount">{{ '+' if h.amount > 0 else '-' }} {{ h.amount|abs|money }}</td>
                     </tr>

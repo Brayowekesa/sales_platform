@@ -17,16 +17,24 @@ from shop.admin import bp
 def admin_members():
     page = max(1, min(request.args.get('page', 1, type=int), 10000))   # a huge or negative page can't break the query
     per_page = 10
+    search = (request.args.get('q') or '').strip()[:60]
+    staff_only = request.args.get('show') == 'staff'
+    where, params = 'COALESCE(is_guest, 0) = 0', []     # guest-checkout rows aren't members
+    if search:
+        where += " AND (lower(username) LIKE ? OR lower(email) LIKE ? OR COALESCE(phone, '') LIKE ?)"
+        params += [f'%{search.lower()}%'] * 2 + [f"%{search.replace(' ', '')}%"]
+    if staff_only:
+        where += ' AND is_admin = 1'
 
     with get_db_connection() as conn:
-        total_members_data = conn.execute('SELECT COUNT(id) FROM users WHERE COALESCE(is_guest, 0) = 0').fetchone()   # guest-checkout rows aren't members
+        total_members_data = conn.execute(f'SELECT COUNT(id) FROM users WHERE {where}', params).fetchone()
         total_members_count = total_members_data[0] if total_members_data else 0
 
         offset = (page - 1) * per_page
         raw_members = conn.execute(
-            'SELECT id, username, email, is_admin, role, confirmed, created_at FROM users WHERE COALESCE(is_guest, 0) = 0 '
+            f'SELECT id, username, email, is_admin, role, confirmed, created_at FROM users WHERE {where} '
             'ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
-            (per_page, offset)
+            (*params, per_page, offset)
         ).fetchall()
 
         members = []
@@ -43,18 +51,30 @@ def admin_members():
             members.append(member_dict)
 
         total_pages = (total_members_count + per_page - 1) // per_page if total_members_count > 0 else 0
-        pagination_query_params = {}
+        pagination_query_params = {k: v for k, v in (('q', search), ('show', 'staff' if staff_only else '')) if v}
 
     return render_template(
         'admin/members.html',
         members=members, # Pass the processed list
-        title='Members',
+        title='Members', search=search, staff_only=staff_only,
         total_count=total_members_count,
         current_page=page,
         total_pages=total_pages,
         endpoint='admin.admin_members',
         query_params=pagination_query_params
     )
+
+
+def _taken(form, user_id=0):
+    """Another account already has this username or email, whatever the capitals (as at sign-up): "Jane" and
+    "jane" would be two accounts that both log in with the same name. Marks the field; True when taken."""
+    taken = False
+    with get_db_connection() as conn:
+        for field, column in ((form.username, 'username'), (form.email, 'email')):
+            if conn.execute(f'SELECT 1 FROM users WHERE lower({column}) = lower(?) AND id != ?', (field.data, user_id)).fetchone():
+                field.errors = [*field.errors, f'Another account already uses this {column}.']
+                taken = True
+    return taken
 
 
 @bp.route('/members/add', methods=['GET', 'POST'])
@@ -64,8 +84,8 @@ def admin_add_member():
     form = AdminUserForm() # AdminUserForm from app.py (Part 3)
     if form.validate_on_submit():
         if not form.password.data: # Password is required for new user
-            form.password.errors.append("Password is required for new users.") # Attach error to form field
-        else:
+            form.password.errors = [*form.password.errors, 'Enter a password for the new account.']
+        elif not _taken(form):
             try:
                 hashed_password = generate_password_hash(form.password.data)
                 with get_db_connection() as conn:
@@ -103,14 +123,15 @@ def admin_edit_member(user_id):
         flash('Member not found.', 'danger')
         return redirect(url_for('admin.admin_members'))
 
-    form = AdminUserForm(obj=member) # Pre-populate
+    # opens with the current details (obj= can't read a database row, so the name and email came up empty)
+    form = AdminUserForm(data=dict(member)) if request.method == 'GET' else AdminUserForm()
     current_role = (member['role'] or 'owner') if member['is_admin'] else ''
     new_role = form.role.data or None
     if form.validate_on_submit() and user_id == current_user.id and (new_role or '') != current_role:
         flash("You can't change your own staff role or remove your own admin rights. Ask another owner to do it.", 'warning')
     elif form.validate_on_submit() and current_role == 'owner' and new_role != 'owner' and not other_owners:
         flash('The shop needs at least one owner. Make someone else an owner first.', 'warning')
-    elif form.validate_on_submit():
+    elif form.validate_on_submit() and not _taken(form, user_id):
         try:
             with get_db_connection() as conn:
                 if form.password.data: # If new password is provided
@@ -147,7 +168,6 @@ def admin_edit_member(user_id):
         # For GET, clear password fields from pre-population as they are not the actual passwords
         form.password.data = ""
         form.confirm_password.data = ""
-        # is_admin and confirmed flags should be correctly set by obj=member
         form.role.data = current_role
         form.confirmed.data = bool(member['confirmed'])
             
