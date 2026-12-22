@@ -1064,6 +1064,20 @@ body.with-navbar{padding-top:62px}
 .rider-collect.is-paid .rider-collect-label{color:var(--ok)}
 .rider-contact{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:1rem}
 .rider-contact .btn{min-height:48px;display:flex;align-items:center;justify-content:center}
+.rider-contact .btn:only-child{grid-column:1/-1}
+.rider-pin-form,.rider-note{scroll-margin-top:1rem}
+.rider-note{background:#ecfdf3;color:#14532d;border-radius:12px;padding:.8rem 1rem;margin-bottom:1.1rem;font-weight:600}
+.rider-note.is-problem{background:#fff7ed;color:#7c2d12}
+.rider-problem{margin-top:1rem}
+.rider-problem summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 1rem;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-weight:600;color:var(--navy)}
+.rider-problem summary::-webkit-details-marker{display:none}
+.rider-problem[open] summary i{transform:rotate(180deg)}
+.rider-problem form{margin-top:1rem}
+.rider-problem legend{font-size:.95rem;font-weight:600}
+.rider-reason{display:flex;align-items:center;gap:.7rem;min-height:48px;margin:0 0 .4rem;padding:.4rem .9rem;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.rider-reason input{width:20px;height:20px;flex:none}
+.rider-shop{margin-top:1.25rem;text-align:center;color:var(--muted)}
+.rider-shop .rider-contact{margin-top:.5rem}
 
 /* ----- Pagination: bigger targets on phones ----- */
 @media(max-width:767.98px){.page-link{min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center}}

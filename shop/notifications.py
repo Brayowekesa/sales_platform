@@ -180,7 +180,10 @@ def notify_order_event(order_id, event):
                 message = message.replace('your order', f"the order for {receiver}").replace('Your order', f"The order for {receiver}")
                 message = message.replace('You have collected', f"{receiver} has collected").replace(' to you', f' to {receiver}')
             if order['status'] == 'Shipped' and order.get('delivery_pin') and is_gift:
-                message += f" We've sent {receiver} the {'pickup' if is_pickup else 'delivery'} PIN by SMS (you can also see it on your order page)."
+                kind = 'pickup' if is_pickup else 'delivery'
+                message += (f" We've sent {receiver} the {kind} PIN by SMS (you can also see it on your order page)." if sms_enabled() else
+                            f" The {kind} PIN is {order['delivery_pin']}. Please send it to {receiver}, to give "
+                            f"{'the shop when they collect' if is_pickup else 'the rider once they have the parcel'}.")
             elif order['status'] == 'Shipped' and order.get('delivery_pin'):
                 message += (f" Your PIN is {order['delivery_pin']} - show it when you collect." if is_pickup else
                             f" Your delivery PIN is {order['delivery_pin']} - give it to the rider only when you have your parcel.")

@@ -20,6 +20,14 @@ def _order(conn, order_id):
                                   amount_paid, refund_due, refunded_amount FROM orders WHERE id = ?''', (order_id,)).fetchone()
 
 
+def to_collect(order):
+    """What the rider or the shop counter still has to take for this order. Goes by whether the money came in, not by the
+    payment method: a cash order can be paid early, and an M-Pesa order can go out before it is paid."""
+    if (order['payment_status'] or S.UNPAID) != S.UNPAID:
+        return 0
+    return max(money((order['total_amount'] or 0) - (order['amount_paid'] or 0)), 0)
+
+
 def mark_paid(conn, order_id, amount=None):
     """The money for an unpaid order came in (M-Pesa confirmed, wallet, or cash at the door).
     `amount` defaults to the order's total. Does nothing if the order is already marked paid."""

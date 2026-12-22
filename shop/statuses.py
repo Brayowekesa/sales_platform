@@ -19,6 +19,9 @@ CANCELLED = 'Cancelled'
 REFUNDED = 'Refunded'                  # delivered, then the whole order was refunded
 PAYMENT_FAILED = 'Payment Failed'
 
+# A step in the order's timeline only (the order stays Shipped): the rider could not hand over the parcel
+DELIVERY_ATTEMPTED = 'Delivery attempted'
+
 ALL = (PENDING, PENDING_PAYMENT, PROCESSING, PAID, SHIPPED, DELIVERED, CANCELLED, REFUNDED, PAYMENT_FAILED)
 
 # Where staff may move an order from each status

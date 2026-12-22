@@ -81,7 +81,7 @@ def recipient_sms(order, event):
             text += f' "{order["gift_message"]}"'
         text += (f" Collect it at {order.get('delivery_zone')} - we'll SMS you a code when it's ready."
                  if pickup else " We'll call you to deliver it.")
-        if order.get('payment_method') == 'Cash on Delivery':
+        if order.get('payment_method') == 'Cash on Delivery' and (order.get('payment_status') or 'unpaid') == 'unpaid':
             text += f" Please have {_ksh(order.get('total_amount'))} ready to pay {'at pickup' if pickup else 'on delivery'}."
         text += f" Track: {public_url('orders.gift_tracking', token=gift_token(oid))}"
         return text
