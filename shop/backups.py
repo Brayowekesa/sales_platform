@@ -47,24 +47,26 @@ def _parse(value):
 
 
 def status(now=None):
-    """What the dashboard shows: {'level': ok|warn|bad|none, 'text': ..., 'last_ok': datetime|None}."""
+    """What the dashboard shows: {'level': ok|warn|bad|none, 'text': for the developer (server paths, docs),
+    'plain': the same in a few plain words for the owner, 'last_ok': datetime|None}."""
     now = now or _now()
     with get_db_connection() as conn:
         rows = conn.execute('SELECT key, value FROM settings WHERE key IN (?, ?, ?, ?, ?)', KEYS).fetchall()
     s = {r['key']: r['value'] for r in rows}
     last_ok, last_run = _parse(s.get('backup_last_ok')), _parse(s.get('backup_last_run'))
     if not last_run:
-        return {'level': 'none', 'last_ok': None,
+        return {'level': 'none', 'last_ok': None, 'plain': 'no backup has reported in yet',
                 'text': 'No backup has reported in yet. Set up the nightly backup (docs/OPERATIONS.md, section 4).'}
     if s.get('backup_last_status') == 'fail':
-        return {'level': 'bad', 'last_ok': last_ok,
+        return {'level': 'bad', 'last_ok': last_ok, 'plain': 'the last backup failed',
                 'text': (s.get('backup_last_message') or 'The last backup failed.')
                         + ' Details are in backups/backup.log on the server.'}
     if not last_ok or now - last_ok > STALE_AFTER:
-        return {'level': 'bad', 'last_ok': last_ok,
+        return {'level': 'bad', 'last_ok': last_ok, 'plain': 'no good backup for more than 36 hours',
                 'text': 'No successful backup for more than 36 hours. Check the nightly backup on the server.'}
     if s.get('backup_offsite') != '1':
-        return {'level': 'warn', 'last_ok': last_ok,
+        return {'level': 'warn', 'last_ok': last_ok, 'plain': 'only kept on the server, with no copy elsewhere',
                 'text': 'Backups are only kept on this server. If the server is lost, so are they: '
                         'set up the off-server copy (docs/OPERATIONS.md, section 4).'}
-    return {'level': 'ok', 'last_ok': last_ok, 'text': 'Backed up and copied off the server.'}
+    return {'level': 'ok', 'last_ok': last_ok, 'plain': 'backed up and copied off the server',
+            'text': 'Backed up and copied off the server.'}

@@ -62,12 +62,14 @@ The customer sees these as simple steps: *Order placed → Confirmed → On the 
 
 ### Changing the status
 
-On the order page, on the right:
+On the order page, in the **Next step** box (at the top on a phone):
 
-1. Choose the new status in **Order Status**.
-2. Optional: type a **Note for the customer**, e.g. "Rider: John, 0712 345 678". It appears in the
+1. Optional: type a **Note for the customer**, e.g. "Rider: John, 0712 345 678". It appears in the
    order history and in the email/SMS.
-3. Click **Update Status**.
+2. Tap the big button for the usual next step: **Send with rider** (or **Ready for pickup**) for an
+   order being packed. A shipped order is finished with the customer's PIN in **Delivery confirmation**.
+3. Anything else (cancel, refund, back to Processing, Paid...) is under **Other changes**: choose the
+   status and click **Change status**. Cancelling, refunding or a failed payment asks "are you sure?" first.
 
 The customer is emailed (and sent an SMS, if SMS is switched on) when the status changes to
 Processing, Paid, Shipped, Delivered, Cancelled, Refunded or Payment Failed.
@@ -136,7 +138,7 @@ The shop does not stop you from shipping after a problem report - it is up to yo
 
 ### Step by step
 
-1. Set the order to **Shipped** and click **Update Status**. The shop makes a new 4-digit PIN and
+1. Tap **Send with rider** (the order becomes **Shipped**). The shop makes a new 4-digit PIN and
    sends it to the customer (SMS, email and their order page).
 2. The **Delivery confirmation** box appears with the **Rider link**.
 3. Tap **WhatsApp** to send the link to the rider with the order number, name and area filled in.
@@ -178,10 +180,10 @@ rider link (send the rider the new link).
 Use this only when you are sure the customer has the parcel (e.g. they collected and paid, but their
 phone is off).
 
-1. On the order page choose **Delivered** in Order Status.
-2. Fill in **Only for "Delivered" without the customer's PIN: reason**, e.g. "Customer paid and
+1. On the order page open **Other changes** and choose **Delivered**.
+2. Fill in **Reason, only for "Delivered" without the PIN**, e.g. "Customer paid and
    collected, phone off".
-3. Click **Update Status**.
+3. Click **Change status**.
 
 Without a reason the shop refuses and asks for the PIN. The reason and your username are saved and
 shown **only on the admin order page** (Delivery confirmation box). The customer just sees

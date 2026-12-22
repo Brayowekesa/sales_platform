@@ -367,6 +367,22 @@ def _names(names):
     return names[0] if len(names) == 1 else ', '.join(names[:-1]) + ' and ' + names[-1]
 
 
+def delivery_fee_line(zones, items_total, zone_id=None):
+    """The cart's "Delivery" line, so it says the same as the product page and checkout:
+    {'fee': shillings, 'where': area name or None, 'exact': True when it is the customer's usual area,
+     'pickup': True when free pickup exists}, or None with no delivery options at all.
+    Without a usual area it gives the cheapest delivery fee ("From KSh 150")."""
+    deliveries = [z for z in zones if z.get('kind') == 'delivery']
+    pickup = any(z.get('kind') == 'pickup' for z in zones)
+    mine = [z for z in deliveries if zone_id is not None and z['id'] == zone_id]
+    if mine:
+        return {'fee': delivery_fee_for(mine[0], items_total), 'where': mine[0]['name'], 'exact': True, 'pickup': pickup}
+    if not deliveries:
+        return {'fee': 0, 'where': None, 'exact': False, 'pickup': True, 'pickup_only': True} if pickup else None
+    fees = [delivery_fee_for(z, items_total) for z in deliveries]
+    return {'fee': min(fees), 'where': None, 'exact': False, 'pickup': pickup}
+
+
 def free_delivery_hint(zones, items_total, zone_id=None):
     """What the cart says about free delivery, or None when no delivery area has a free-delivery amount.
     {'left': shillings still to add (0 = already free), 'over': the amount, 'where': area names}.

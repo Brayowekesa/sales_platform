@@ -8,7 +8,7 @@ from shop.forms import UpdateCartForm
 from shop.recommend import also_like, recently_viewed
 from shop.security import log_activity, same_site_referrer
 from shop.variants import resolve_choice, variant_label
-from shop.helpers import active_delivery_zones, free_delivery_hint
+from shop.helpers import active_delivery_zones, delivery_fee_line, free_delivery_hint
 
 
 bp = Blueprint('cart', __name__)
@@ -109,6 +109,11 @@ def view_cart():
         suggestions = [p for p in also_like(conn, sorted(in_cart), limit=10) if p['id'] not in in_cart][:8] if cart_items \
             else recently_viewed(conn)
         service_offers = order_services.cart_offers(conn, cart_items)
+        # Money in the account that checkout will offer: invite credit (used unless unticked) and the wallet
+        wallet_balance = credit_left = 0
+        if cart_items and current_user.is_authenticated:
+            from shop import referrals, wallet
+            wallet_balance, credit_left = wallet.balance(conn, current_user.id), referrals.balance(conn, current_user.id)
 
     # Sold out or no longer sold: shown in the cart, but not part of the totals
     buyable = [item for item in cart_items if item['stock'] > 0]
@@ -127,11 +132,19 @@ def view_cart():
             item['was_price'] = item['normal_price']
             savings += (float(item['normal_price']) - float(item['price'])) * item['quantity']
     item_count = sum(item['quantity'] for item in cart_items)
-    delivery_hint = free_delivery_hint(active_delivery_zones(), total_price, _usual_zone()) if buyable else None
+    # Only what can still be bought counts: sold-out lines get no delivery fee, credit or wallet note
+    credit_off = 0
+    if credit_left and buyable:
+        from shop.referrals import credit_for_checkout
+        credit_off = credit_for_checkout(credit_left, total_price, total_price)[0]
+    zones, usual = (active_delivery_zones(), _usual_zone()) if buyable else ([], None)
+    delivery_hint = free_delivery_hint(zones, total_price, usual) if buyable else None
+    delivery_line = delivery_fee_line(zones, total_price, usual) if buyable else None
     can_buy = {item['product_id'] for item in buyable}
     service_offers = {pid: offer for pid, offer in service_offers.items() if pid in can_buy}
     return render_template('cart.html', cart_items=cart_items, total_price=total_price, savings=savings, item_count=item_count,
-                           delivery_hint=delivery_hint,
+                           delivery_hint=delivery_hint, delivery_line=delivery_line, credit_off=credit_off,
+                           wallet_balance=wallet_balance if buyable else 0,
                            buy_count=sum(item['quantity'] for item in buyable), undo=session.pop(UNDO_KEY, None),
                            has_problem=any(i['quantity'] > i['limit'] for i in cart_items), title='Your Cart',
                            suggestions=suggestions, guest=not current_user.is_authenticated,

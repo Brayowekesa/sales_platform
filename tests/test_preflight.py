@@ -7,7 +7,8 @@ from shop.preflight import run_checks, summary
 
 
 def by_title(checks, words):
-    return [c for c in checks if words in c['title']]
+    """Checks whose title or developer details contain the words (server setting names are in the details)."""
+    return [c for c in checks if words in c['title'] + ' ' + c['dev']]
 
 
 def set_settings(db, **values):
@@ -42,7 +43,7 @@ def test_fresh_install_is_not_ready(app):
         checks = run_checks()
     fails, _ = summary(checks)
     assert fails
-    titles = ' | '.join(c['title'] for c in checks if c['level'] == 'fail')
+    titles = ' | '.join(c['title'] + ' ' + c['dev'] for c in checks if c['level'] == 'fail')
     assert 'FLASK_SECRET_KEY' in titles and 'HTTPS' in titles and 'PUBLIC_URL' in titles
     assert 'easy-to-guess password: admin' in titles                  # the test admin uses "adminpass"
     assert 'two-step login' in titles and 'contact details' in titles and 'Backups' in titles

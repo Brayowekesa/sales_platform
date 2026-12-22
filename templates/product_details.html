@@ -1,6 +1,7 @@
 {% extends "layout.html" %}
 {% from 'includes/_product_strip.html' import product_strip with context %}
 {% from 'includes/_variant_picker.html' import variant_picker %}
+{% set wa_float_phone_off = True %}{# own WhatsApp button; the float covered the tracker / sold-out note on phones #}
 
 {# "Name - KSh 4,999 | ESA E-Shop", the name shortened so the whole title stays near 60 characters (Google cuts longer ones) #}
 {% block title %}{% set tail = ' - ' ~ (product.price|money) ~ ' | ' ~ SITE_NAME %}{{ product.name|truncate([20, 60 - tail|length]|max, True, '…', 0) }}{{ tail }}{% endblock %}

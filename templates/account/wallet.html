@@ -11,6 +11,15 @@
         <p class="text-muted mb-0">1 coin = KSh 1. Your money stays here until you choose to spend it: tick <strong>Pay from my wallet</strong> at checkout. It never expires.</p>
     </div>
 
+    {% if credit %}
+    {# Invite credit is kept apart (it has its own rules), but shown here so all their money is in one place #}
+    <div class="info-card" id="wallet-credit">
+        <div class="d-flex justify-content-between align-items-baseline"><h2 class="h6 mb-1">Invite credit</h2><strong>{{ credit|money }}</strong></div>
+        <p class="small text-muted mb-1">Credit you got from inviting friends. It comes off automatically at checkout on orders of {{ credit_min_order|money }} or more, for up to half of the items' cost.</p>
+        <p class="small mb-0">Altogether you have <strong>{{ (balance + credit)|money }}</strong> to spend. <a href="{{ url_for('account.invite') }}">Invite friends for more credit</a></p>
+    </div>
+    {% endif %}
+
     <div class="info-card">
         <h2 class="h6 mb-2">Add money</h2>
         {% if limit %}

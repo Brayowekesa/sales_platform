@@ -164,15 +164,34 @@
 
             {# The most-used control first: change the status #}
             <div class="card">
-                {% call card_head('Update status', 'fa-sync-alt') %}{% endcall %}
+                {% call card_head('Next step', 'fa-sync-alt') %}{% endcall %}
                 <div class="card-body">
                     {% if next_statuses %}
+                    {# The everyday next step is one big button; the rarer changes fold under "Other changes" #}
+                    {% if main_step %}
+                    <form action="{{ url_for('admin.admin_update_order_status', order_id=order.id) }}" method="POST" id="main-step-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="status" value="{{ main_step[0] }}">
+                        <p class="small text-muted mb-2">Now: <strong>{{ order.status }}</strong>. Next: <strong>{{ main_step[0] }}</strong>.</p>
+                        <div class="form-group">
+                            <label for="main-note" class="form-label">Note for the customer <span class="text-muted font-weight-normal">(optional)</span></label>
+                            <input type="text" name="note" id="main-note" class="form-control" maxlength="200" placeholder="e.g. Rider: John, 0712 345 678">
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-lg btn-block main-step-btn"><i class="fas fa-arrow-right mr-1" aria-hidden="true"></i> {{ main_step[1] }}</button>
+                        <small class="form-text text-muted">{% if not order.is_guest %}{{ main_step[2] }} By email{{ ' and SMS' if sms_enabled }}.{% elif sms_enabled %}{{ main_step[2] }} By SMS.{% else %}Guest order: no email or SMS goes out, so call or WhatsApp the customer.{% endif %}</small>
+                    </form>
+                    {% endif %}
+                    {% if other_statuses %}
+                    <details class="other-changes{{ ' mt-3' if main_step }}" {% if not main_step and not (order.status == 'Shipped' and order.delivery_pin) %}open{% endif %}>
+                        <summary>Other changes</summary>
                     <form action="{{ url_for('admin.admin_update_order_status', order_id=order.id) }}" method="POST" id="status-form" data-order="#{{ order.id }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="form-group">
                             <label for="status" class="form-label">Move from <strong>{{ order.status }}</strong> to</label>
-                            <select name="status" id="status" class="form-control">
-                                {% for st in next_statuses %}
+                            <select name="status" id="status" class="form-control" required>
+                                {# Nothing preselected beside the big button: "Paid" came first, one careless click from marking a cash order paid #}
+                                {% if main_step %}<option value="">Choose a status</option>{% endif %}
+                                {% for st in other_statuses %}
                                 <option value="{{ st }}">{{ st }}</option>
                                 {% endfor %}
                             </select>
@@ -181,15 +200,17 @@
                             <label for="note" class="form-label">Note for the customer <span class="text-muted font-weight-normal">(optional)</span></label>
                             <input type="text" name="note" id="note" class="form-control" maxlength="200" placeholder="e.g. Rider: John, 0712 345 678">
                         </div>
-                        {% if order.delivery_pin and order.status != 'Delivered' %}
+                        {% if order.delivery_pin and order.status != 'Delivered' and 'Delivered' in other_statuses %}
                         <div class="form-group">
                             <label for="override_reason" class="form-label">Reason, only for "Delivered" without the PIN</label>
                             <input type="text" name="override_reason" id="override_reason" class="form-control" maxlength="200" placeholder="e.g. Customer paid and collected, phone off">
                         </div>
                         {% endif %}
-                        <button type="submit" class="btn btn-primary btn-block">Update status</button>
-                        <small class="form-text text-muted">{% if not order.is_guest %}The customer is notified by email{{ ' and SMS' if sms_enabled }}.{% elif sms_enabled %}The customer is notified by SMS.{% else %}Guest order: no email or SMS goes out, so call or WhatsApp the customer.{% endif %}</small>
+                        <button type="submit" class="btn btn-outline-primary btn-block">Change status</button>
+                        <small class="form-text text-muted">{% if not order.is_guest %}The customer is notified by email{{ ' and SMS' if sms_enabled }}.{% elif sms_enabled %}The customer is notified by SMS.{% else %}Guest order: no email or SMS goes out, so call or WhatsApp the customer.{% endif %} Cancelling or refunding asks you first.</small>
                     </form>
+                    </details>
+                    {% endif %}
                     {% else %}
                     <p class="mb-0 text-muted">This order is <strong>{{ order.status }}</strong>{% if status_is_final %}, a final status. It can't be changed.{% else %}. Your staff role can't move it from here: ask {{ 'a manager or ' if staff_role() == 'Packer' }}the owner.{% endif %}</p>
                     {% endif %}
@@ -272,10 +293,12 @@
 (function () {
     var form = document.getElementById('status-form');
     if (!form) return;
+    {# A guest has no email address here: say who hears about it, and how #}
+    var told = {{ ('The customer is told by email.' if not order.is_guest else 'The customer is told by SMS.' if sms_enabled else 'Guest order: no email or SMS goes out, so call or WhatsApp the customer.')|tojson }};
     var warn = {
-        'Cancelled': 'The customer is told by email that it is cancelled, and the items go back on sale.',
-        'Refunded': 'The customer is told by email that the order is refunded.',
-        'Payment Failed': 'The customer is told by email that the payment failed, and the items go back on sale.'
+        'Cancelled': 'The items go back on sale. ' + told,
+        'Refunded': told,
+        'Payment Failed': 'The items go back on sale. ' + told
     };
     form.addEventListener('submit', function (e) {
         var to = form.querySelector('select[name=status]').value;

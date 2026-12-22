@@ -44,6 +44,14 @@ def order_list_filters(args):
     return (' WHERE ' + ' AND '.join(conditions)) if conditions else '', params, query_params, search
 
 
+def items_summary(rows, show=2):
+    """"2 x Kettle, T-shirt (M) +1 more" for the orders list; '' for an order with no items."""
+    parts = [(f"{r['quantity']} x " if r['quantity'] > 1 else '') + r['name'] + (f" ({r['variant_label']})" if r['variant_label'] else '')
+             for r in rows[:show]]
+    more = len(rows) - show
+    return ', '.join(parts) + (f' +{more} more' if more > 0 else '')
+
+
 @bp.route('/orders')
 @login_required
 @admin_required
@@ -102,7 +110,18 @@ def admin_orders():
                     except ValueError:
                         current_app.logger.warning(f"Could not read order_date {order_dict['order_date']!r} of order {order_dict['id']}")
                 orders.append(order_dict)
-            
+            # What was bought, so staff can pack from the list ("2 x Kettle, T-shirt (M) +1 more")
+            if orders:
+                ids = [o['id'] for o in orders]
+                lines = {}
+                for r in conn.execute(f'''SELECT oi.order_id, oi.quantity, oi.variant_label, p.name FROM order_items oi
+                                          JOIN products p ON p.id = oi.product_id
+                                          WHERE oi.order_id IN ({','.join('?' * len(ids))}) ORDER BY oi.order_id, oi.id''',
+                                      ids).fetchall():
+                    lines.setdefault(r['order_id'], []).append(r)
+                for o in orders:
+                    o['items_summary'] = items_summary(lines.get(o['id'], []))
+
             total_pages = (total_orders_count + per_page - 1) // per_page if total_orders_count > 0 else 0
             
             # Get distinct statuses for the filter dropdown
@@ -194,12 +213,17 @@ def admin_order_details(order_id):
 
     rider_link = public_url('orders.rider_delivery', token=rider_token(order_id)) \
         if order.get('status') == 'Shipped' and order.get('delivery_method') != 'pickup' else None
+    next_statuses = [st for st in S.allowed_next(order.get('status')) if roles.can_move_order(current_user, order.get('status'), st)]
+    # One big button for the everyday next step; the rarer changes (cancel, refund...) fold under "Other changes"
+    main_step = S.main_step(order.get('status'), order.get('delivery_method') == 'pickup', bool(order.get('delivery_pin')))
+    if main_step and main_step[0] not in next_statuses:
+        main_step = None
     return render_template('admin/order_details.html', order=order, order_items=order_items, history=history,
+                           main_step=main_step, other_statuses=[st for st in next_statuses if not main_step or st != main_step[0]],
                            bought_services=bought_services,
                            open_deal=deals_open[0] if deals_open else None,
                            proofs=proofs, rider_link=rider_link, max_proof_files=MAX_PROOF_FILES,
-                           sms_enabled=sms_enabled(), next_statuses=[st for st in S.allowed_next(order.get('status'))
-                                          if roles.can_move_order(current_user, order.get('status'), st)],
+                           sms_enabled=sms_enabled(), next_statuses=next_statuses,
                            can_refund=roles.can_refund(current_user),
                            status_is_final=not S.allowed_next(order.get('status')),
                            payment_label=S.PAYMENT_LABELS.get(order.get('payment_status') or S.UNPAID, order.get('payment_status')),

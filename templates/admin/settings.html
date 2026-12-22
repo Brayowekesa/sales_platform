@@ -46,7 +46,11 @@
         <i class="fas fa-mobile-alt fa-lg text-muted mt-1" aria-hidden="true"></i>
         <div><strong>Online M-Pesa payment: off</strong>
             <div class="small text-muted">Checkout offers Cash on Delivery and pickup only (customers can still pay the rider or the counter by M-Pesa).
-            It turns on by itself once your till/paybill details from Safaricom Daraja are in the server settings (.env): MPESA_CONSUMER_KEY, MPESA_CONSUMER_SECRET, MPESA_BUSINESS_SHORT_CODE, MPESA_PASSKEY and a public https MPESA_CALLBACK_URL.</div></div>
+            It turns on by itself once your developer adds your till or paybill details from Safaricom to the server.
+            <details class="dev-details"><summary>Details for your developer</summary>
+                <p class="dev-text" id="dev-mpesa">Online M-Pesa is off. Put the Safaricom Daraja details in the server settings (.env): MPESA_CONSUMER_KEY, MPESA_CONSUMER_SECRET, MPESA_BUSINESS_SHORT_CODE, MPESA_PASSKEY and a public https MPESA_CALLBACK_URL.</p>
+                <button type="button" class="btn btn-outline-secondary btn-sm js-copy-text" data-copy="#dev-mpesa">Copy to send</button>
+            </details></div></div>
         {% endif %}
     </div>
 </div>
@@ -109,7 +113,11 @@
             </fieldset>
             <div style="max-width:320px">{{ field('alert_quiet') }}</div>
             {% if not alert_channels.sms_ready and not alert_channels.whatsapp_ready %}
-            <div class="alert alert-warning small mb-2"><i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i> SMS and WhatsApp aren't set up on the server yet, so phones get nothing for now. SMS uses your Africa's Talking account (AT_USERNAME and AT_API_KEY in .env); WhatsApp needs a WhatsApp Business account (see docs/OPERATIONS.md).</div>
+            <div class="alert alert-warning small mb-2"><i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i> SMS and WhatsApp aren't connected yet, so staff phones get nothing for now. Your developer connects them on the server.
+                <details class="dev-details"><summary>Details for your developer</summary>
+                    <p class="dev-text" id="dev-alerts">Order alerts to phones need SMS or WhatsApp. SMS uses the Africa's Talking account (AT_USERNAME and AT_API_KEY in .env); WhatsApp needs a WhatsApp Business account (see docs/OPERATIONS.md).</p>
+                    <button type="button" class="btn btn-outline-secondary btn-sm js-copy-text" data-copy="#dev-alerts">Copy to send</button>
+                </details></div>
             {% endif %}
             <button type="submit" form="test-alert-form" class="btn btn-outline-primary btn-sm"><i class="fas fa-paper-plane mr-1" aria-hidden="true"></i> Send a test alert</button>
             <small class="text-muted ml-2">Save first if you changed the phones or email.</small>

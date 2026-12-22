@@ -10,6 +10,51 @@
     <a href="#code-form" class="btn btn-cart"><i class="fas fa-plus mr-1" aria-hidden="true"></i> New code</a>
 {% endcall %}
 
+{# Editing (or fixing a mistake): the form comes first, so on a phone it isn't 2,000px below the list #}
+{% set form_first = editing or form.errors %}
+{% set form_card %}
+<div class="card" id="code-form">
+    {% call card_head('Edit: ' ~ editing.code if editing else 'New code', 'fa-pen' if editing else 'fa-plus') %}{% if editing %}<a href="{{ url_for('admin.admin_promo_codes') }}">Cancel</a>{% endif %}{% endcall %}
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('admin.admin_edit_promo_code', code_id=editing.id) if editing else url_for('admin.admin_promo_codes') }}" novalidate>
+            {{ form.hidden_tag() }}
+            <div class="form-row">
+                <div class="form-group col-md-4">{{ form.code.label(class="form-label") }} {{ form.code(class="form-control promo-code-input" + (" is-invalid" if form.code.errors else ""), placeholder="e.g. KARIBU10", autocomplete="off") }}{{ errors(form.code) }}</div>
+                <div class="form-group col-md-4"><label class="form-label" for="promo-kind">{{ form.kind.label.text }}</label> {{ form.kind(class="form-control", id="promo-kind") }}</div>
+                <div class="form-group col-md-4 js-value">{{ form.value.label(class="form-label", text="Discount") }}
+                    <div class="input-group">
+                        {{ form.value(class="form-control" + (" is-invalid" if form.value.errors else ""), step="any", placeholder="10") }}
+                        <div class="input-group-append"><span class="input-group-text" id="value-unit">%</span></div>
+                    </div>{{ errors(form.value) }}
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-md-4 js-percent-only">{{ form.max_discount.label(class="form-label") }} {{ form.max_discount(class="form-control", placeholder="Optional, e.g. 500") }}{{ errors(form.max_discount) }}</div>
+                <div class="form-group col-md-4">{{ form.min_order.label(class="form-label") }} {{ form.min_order(class="form-control", placeholder="Optional, e.g. 2000") }}{{ errors(form.min_order) }}</div>
+                <div class="form-group col-md-4">{{ form.max_uses.label(class="form-label") }} {{ form.max_uses(class="form-control", placeholder="Empty = no limit") }}{{ errors(form.max_uses) }}<small class="form-text text-muted">e.g. 50 = only the first 50 orders.</small></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-md-4">{{ form.starts_at.label(class="form-label", text="Starts (optional)") }} {{ form.starts_at(class="form-control", type="datetime-local") }}{{ errors(form.starts_at) }}</div>
+                <div class="form-group col-md-4">{{ form.ends_at.label(class="form-label", text="Ends (optional)") }} {{ form.ends_at(class="form-control", type="datetime-local") }}{{ errors(form.ends_at) }}<small class="form-text text-muted">Nairobi time.</small></div>
+                <div class="form-group col-md-4">{{ form.per_customer.label(class="form-label") }} {{ form.per_customer(class="form-control") }}{{ errors(form.per_customer) }}</div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-md-8">{{ form.note.label(class="form-label") }} {{ form.note(class="form-control", placeholder="Optional, e.g. Instagram December post") }}</div>
+                <div class="form-group col-md-4 pt-md-4">
+                    <div class="custom-control custom-switch">{{ form.first_order_only(class="custom-control-input") }} {{ form.first_order_only.label(class="custom-control-label") }}</div>
+                    <div class="custom-control custom-switch mt-1">{{ form.is_active(class="custom-control-input") }} {{ form.is_active.label(class="custom-control-label") }}</div>
+                </div>
+            </div>
+            <p class="small text-muted mb-3"><i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Codes don't take money off Pamoja deal items (they already have the group price). A cancelled order gives its use back.</p>
+            <div class="form-actions">
+                {{ form.submit(class=("btn btn-primary" if editing else "btn btn-cart"), value=('Save changes' if editing else 'Add code')) }}
+                {% if editing %}<a href="{{ url_for('admin.admin_promo_codes') }}" class="btn btn-link">Cancel</a>{% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+{% endset %}
+{% if form_first %}{{ form_card }}{% endif %}
 <div class="card">
     {% call card_head('Your codes', 'fa-tags') %}<span class="text-muted">{{ codes|length }} code{{ '' if codes|length == 1 else 's' }}</span>{% endcall %}
     <div class="card-body p-0">
@@ -59,46 +104,7 @@
     </div>
 </div>
 
-<div class="card" id="code-form" style="max-width:900px">
-    {% call card_head('Edit: ' ~ editing.code if editing else 'New code', 'fa-pen' if editing else 'fa-plus') %}{% if editing %}<a href="{{ url_for('admin.admin_promo_codes') }}">Cancel</a>{% endif %}{% endcall %}
-    <div class="card-body">
-        <form method="POST" action="{{ url_for('admin.admin_edit_promo_code', code_id=editing.id) if editing else url_for('admin.admin_promo_codes') }}" novalidate>
-            {{ form.hidden_tag() }}
-            <div class="form-row">
-                <div class="form-group col-md-4">{{ form.code.label(class="form-label") }} {{ form.code(class="form-control promo-code-input" + (" is-invalid" if form.code.errors else ""), placeholder="e.g. KARIBU10", autocomplete="off") }}{{ errors(form.code) }}</div>
-                <div class="form-group col-md-4"><label class="form-label" for="promo-kind">{{ form.kind.label.text }}</label> {{ form.kind(class="form-control", id="promo-kind") }}</div>
-                <div class="form-group col-md-4 js-value">{{ form.value.label(class="form-label", text="Discount") }}
-                    <div class="input-group">
-                        {{ form.value(class="form-control" + (" is-invalid" if form.value.errors else ""), step="any", placeholder="10") }}
-                        <div class="input-group-append"><span class="input-group-text" id="value-unit">%</span></div>
-                    </div>{{ errors(form.value) }}
-                </div>
-            </div>
-            <div class="form-row">
-                <div class="form-group col-md-4 js-percent-only">{{ form.max_discount.label(class="form-label") }} {{ form.max_discount(class="form-control", placeholder="Optional, e.g. 500") }}{{ errors(form.max_discount) }}</div>
-                <div class="form-group col-md-4">{{ form.min_order.label(class="form-label") }} {{ form.min_order(class="form-control", placeholder="Optional, e.g. 2000") }}{{ errors(form.min_order) }}</div>
-                <div class="form-group col-md-4">{{ form.max_uses.label(class="form-label") }} {{ form.max_uses(class="form-control", placeholder="Empty = no limit") }}{{ errors(form.max_uses) }}<small class="form-text text-muted">e.g. 50 = only the first 50 orders.</small></div>
-            </div>
-            <div class="form-row">
-                <div class="form-group col-md-4">{{ form.starts_at.label(class="form-label", text="Starts (optional)") }} {{ form.starts_at(class="form-control", type="datetime-local") }}{{ errors(form.starts_at) }}</div>
-                <div class="form-group col-md-4">{{ form.ends_at.label(class="form-label", text="Ends (optional)") }} {{ form.ends_at(class="form-control", type="datetime-local") }}{{ errors(form.ends_at) }}<small class="form-text text-muted">Nairobi time.</small></div>
-                <div class="form-group col-md-4">{{ form.per_customer.label(class="form-label") }} {{ form.per_customer(class="form-control") }}{{ errors(form.per_customer) }}</div>
-            </div>
-            <div class="form-row">
-                <div class="form-group col-md-8">{{ form.note.label(class="form-label") }} {{ form.note(class="form-control", placeholder="Optional, e.g. Instagram December post") }}</div>
-                <div class="form-group col-md-4 pt-md-4">
-                    <div class="custom-control custom-switch">{{ form.first_order_only(class="custom-control-input") }} {{ form.first_order_only.label(class="custom-control-label") }}</div>
-                    <div class="custom-control custom-switch mt-1">{{ form.is_active(class="custom-control-input") }} {{ form.is_active.label(class="custom-control-label") }}</div>
-                </div>
-            </div>
-            <p class="small text-muted mb-3"><i class="fas fa-info-circle mr-1" aria-hidden="true"></i> Codes don't take money off Pamoja deal items (they already have the group price). A cancelled order gives its use back.</p>
-            <div class="form-actions">
-                {{ form.submit(class=("btn btn-primary" if editing else "btn btn-cart"), value=('Save changes' if editing else 'Add code')) }}
-                {% if editing %}<a href="{{ url_for('admin.admin_promo_codes') }}" class="btn btn-link">Cancel</a>{% endif %}
-            </div>
-        </form>
-    </div>
-</div>
+{% if not form_first %}{{ form_card }}{% endif %}
 {% endblock %}
 
 {% block admin_scripts_extra %}

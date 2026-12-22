@@ -236,6 +236,7 @@ def admin_dashboard():
         'admin/dashboard.html',
         setup_missing=setup_missing,
         backup=backup_status(), not_delivered=not_delivered,
+        is_owner=roles.role_of(current_user) == roles.OWNER,
         title='Admin Dashboard',
         total_sales=total_sales,
         total_users=total_users,

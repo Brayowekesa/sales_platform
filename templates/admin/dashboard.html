@@ -31,12 +31,17 @@
     </div>
     {% endif %}
 
-    {% if backup.level in ('bad', 'warn', 'none') %}
+    {# Server backups: only the owner can do anything about them (through their developer), so only they see it #}
+    {% if backup.level in ('bad', 'warn', 'none') and is_owner %}
     <div class="setup-alert backup-alert is-{{ backup.level }}" role="{{ 'alert' if backup.level == 'bad' else 'status' }}">
         <span class="setup-alert-icon"><i class="fas {{ 'fa-exclamation-triangle' if backup.level == 'bad' else 'fa-database' }}" aria-hidden="true"></i></span>
         <div>
-            <strong>{{ 'Backup problem' if backup.level == 'bad' else 'Backups' }}</strong>
-            <p>{{ backup.text }}{% if backup.last_ok %} Last good backup: {{ backup.last_ok|localtime('%d %b, %H:%M') }}.{% endif %}</p>
+            <strong>{{ 'Backup problem' if backup.level == 'bad' else 'Backups' }}: {{ backup.plain }}</strong>
+            <p>{% if backup.last_ok %}Last good backup: {{ backup.last_ok|localtime('%d %b, %H:%M') }}. {% endif %}Your developer fixes this on the server.</p>
+            <details class="dev-details"><summary>Details for your developer</summary>
+                <p class="dev-text" id="backup-dev-text">{{ backup.text }}</p>
+                <button type="button" class="btn btn-outline-secondary btn-sm js-copy-text" data-copy="#backup-dev-text">Copy to send</button>
+            </details>
         </div>
     </div>
     {% elif backup.level == 'ok' %}

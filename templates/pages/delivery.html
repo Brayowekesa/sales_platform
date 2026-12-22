@@ -25,6 +25,11 @@
     <li>You can follow each step in <em>My orders</em>{% if SHOP.phone %}, or call us on {{ SHOP.phone }}{% endif %}.</li>
 </ol>
 <h2>Paying</h2>
+{# Only promise paying online when checkout really offers it (M-Pesa online is off until the till is live) #}
+{% if mpesa_on %}
 <p>Pay with <strong>M-Pesa</strong> when you order, or choose <strong>Cash on Delivery</strong> and pay the rider (cash or M-Pesa) when your order arrives. Please check your items before paying.</p>
+{% else %}
+<p>Choose <strong>Cash on Delivery</strong> at checkout and pay the rider, or pay at the counter when you pick up. You can pay with <strong>cash or M-Pesa</strong>. Please check your items before paying.</p>
+{% endif %}
 <p>Something wrong with your delivery? See our <a href="{{ url_for('pages.page_returns') }}">returns policy</a>.</p>
 {% endblock %}

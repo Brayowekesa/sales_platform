@@ -162,7 +162,9 @@ def page_contact():
 
 @bp.route('/delivery-info')
 def page_delivery():
-    return render_template('pages/delivery.html', zones=active_delivery_zones(), title='Delivery & pickup')
+    from shop.payments import mpesa_enabled
+    return render_template('pages/delivery.html', zones=active_delivery_zones(), mpesa_on=mpesa_enabled(),
+                           title='Delivery & pickup')
 
 
 @bp.route('/honest-prices')

@@ -171,13 +171,15 @@ def invite():
     """Invite friends: the customer's personal link, what they've earned, and their credit."""
     from shop import referrals
     from shop.helpers import public_url
+    from shop import wallet
     with get_db_connection() as conn:
         code = referrals.ref_code_for(conn, current_user.id)
         summary = referrals.invite_summary(conn, current_user.id)
+        wallet_balance = wallet.balance(conn, current_user.id)
     link = public_url('auth.invite_link', code=code)
     amount = referrals.invite_amount()
     return render_template('account/invite.html', link=link, code=code, amount=amount, summary=summary,
-                           min_order=referrals.min_order(), title='Invite friends')
+                           min_order=referrals.min_order(), wallet_balance=wallet_balance, title='Invite friends')
 
 
 class PhoneForm(FlaskForm):
@@ -237,10 +239,13 @@ def wallet_page():
     """The customer's wallet: their balance (1 coin = KSh 1), how to top up or get it back, and the history."""
     from shop import wallet
     from shop.helpers import get_shop_settings
+    from shop import referrals
     with get_db_connection() as conn:
         balance = wallet.balance(conn, current_user.id)
         history = wallet.history(conn, current_user.id)
+        credit = referrals.balance(conn, current_user.id)     # shown here too, so all their money is on one page
     return render_template('account/wallet.html', balance=balance, history=history, limit=wallet.max_balance(),
+                           credit=credit, credit_min_order=referrals.min_order(),
                            shop=get_shop_settings(), till=current_app.config.get('MPESA_TILL_NUMBER') or '',
                            title='My wallet')
 

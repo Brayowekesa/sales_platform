@@ -1,5 +1,6 @@
 {% extends "layout.html" %}
 {% from 'includes/_macros.html' import status_badge, payment_badge, status_word %}
+{% set wa_float_phone_off = True %}{# own WhatsApp button; the float covered the tracker / sold-out note on phones #}
 
 {% block title %}Order {{ order_no(order) }} - {{ SITE_NAME }}{% endblock %}
 {% block wa_text %}Hi, I have a question about my order {{ order_no(order) }}.{% endblock %}

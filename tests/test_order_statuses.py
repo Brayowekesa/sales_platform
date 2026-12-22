@@ -66,7 +66,8 @@ def test_admin_page_offers_only_the_next_steps(login, db):
     oid = place(login('jane', 'janepass'), db)
     admin = login('admin', 'adminpass')
     page = admin.get(f'/admin/orders/{oid}').data.decode()
-    assert '<option value="Shipped">' in page and '<option value="Delivered">' not in page
+    assert 'name="status" value="Shipped"' in page and '<option value="Paid">' in page     # big button + other changes
+    assert '<option value="Delivered">' not in page
     move(admin, oid, 'Shipped'); move(admin, oid, 'Delivered', override_reason='test'); move(admin, oid, 'Refunded')
     assert 'a final status' in admin.get(f'/admin/orders/{oid}').data.decode()
 

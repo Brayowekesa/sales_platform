@@ -47,11 +47,13 @@
                 </thead>
                 <tbody>
                     {% for order in orders %}
-                    <tr>
-                        <td><a href="{{ url_for('admin.admin_order_details', order_id=order.id) }}" class="cell-title">#{{ order.id }}</a></td>
+                    {# The order number's link covers the whole row (card on phones), so a tap anywhere opens it #}
+                    <tr class="row-link">
+                        <td><a href="{{ url_for('admin.admin_order_details', order_id=order.id) }}" class="cell-title stretched-link">#{{ order.id }}</a></td>
                         <td>
                             <strong>{{ order.contact_name or order.username }}</strong>{% if order.is_gift %} <span class="tag tag-warn" title="Gift order"><i class="fas fa-gift" aria-hidden="true"></i> Gift</span>{% endif %}
                             <span class="cell-sub">{{ order.username }}{% if order.contact_phone %} · {{ order.contact_phone }}{% endif %}{% if order.delivery_zone %} · {{ order.delivery_zone }}{% endif %}</span>
+                            {% if order.items_summary %}<span class="cell-items">{{ order.items_summary }}</span>{% else %}<span class="cell-items text-danger">No items</span>{% endif %}
                         </td>
                         <td class="col-date" data-label="Placed">{{ order.order_date|localtime or '-' }}</td>
                         <td data-label="Payment">{{ 'M-Pesa' if order.payment_method == 'Lipa na M-Pesa' else (order.payment_method or '-') }}</td>
