@@ -14,12 +14,13 @@ from shop.forms import KENYAN_PHONE_RE
 from shop.helpers import SITE_NAME
 from shop.notifications import sms_enabled, to_international
 from shop.payments import mpesa_enabled
-from shop.security import log_activity, rate_limited, record_rate_event
+from shop.security import client_ip, log_activity, rate_limited, record_rate_event
 from shop.services import BookingError
 from shop.wallet import WalletError
 
 bp = Blueprint('services', __name__)
 
+GUEST_BOOKINGS_PER_NETWORK_PER_10_MIN = 30     # like guest checkout: phones on one mobile network can share an address
 BOOKINGS_PER_PHONE_PER_DAY = 3          # open guest bookings per phone number (like guest checkout)
 PIN_FAILS_PER_15_MIN = 5
 CANCEL_REASONS = {'not_needed': "I don't need it any more", 'time': "The time doesn't work", 'price': 'Price', 'other': 'Something else'}
@@ -158,6 +159,9 @@ def book(slug):
                 phone = re.sub(r'[\s-]', '', request.form.get('contact_phone') or '')
                 if rate_limited('service_booking', phone or 'none', 5, 10):
                     raise BookingError('Several bookings were tried with this number in the last few minutes. Please wait a little.')
+                if rate_limited('guest_booking_ip', client_ip(), GUEST_BOOKINGS_PER_NETWORK_PER_10_MIN, 10):
+                    raise BookingError('Many bookings came from your network in the last few minutes. Please wait a little, or call us.')
+                record_rate_event('guest_booking_ip', client_ip())
             with get_db_connection() as conn:
                 d = _read_form(conn, service, zones, guest, r)
                 if guest:

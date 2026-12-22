@@ -60,6 +60,9 @@ CSP = "; ".join([
 ])
 
 
+PERSONAL_PAGES = ('/orders', '/checkout', '/bookings', '/gift/', '/deliver/', '/job/', '/track', '/returns/')
+
+
 def set_security_headers(response):
     response.headers.setdefault('Content-Security-Policy', CSP)
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')     # don't guess file types
@@ -68,8 +71,8 @@ def set_security_headers(response):
     response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)')
     if current_app.config['SESSION_COOKIE_SECURE']:
         response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
-    # Pages for logged-in users must not be stored by shared caches
-    if current_user.is_authenticated and not request.path.startswith('/static/'):
+    # Pages for logged-in users, and the pages with a guest's name, phone and address, must not be stored
+    if (current_user.is_authenticated and not request.path.startswith('/static/')) or request.path.startswith(PERSONAL_PAGES):
         response.headers.setdefault('Cache-Control', 'no-store')
     return response
 
