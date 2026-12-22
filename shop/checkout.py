@@ -8,6 +8,7 @@
                  the order becomes Payment Failed and its stock goes back; the customer can pay again
                  from the order page (pay_again) or switch to cash on delivery.
 """
+import math
 from dataclasses import dataclass, field
 
 from shop import payment_records, promos, referrals, statuses as S, wallet
@@ -23,8 +24,16 @@ MPESA = 'Lipa na M-Pesa'
 COD = 'Cash on Delivery'
 DEAL_PAY_UPFRONT = ('Pamoja deals are paid upfront, so the price can drop for everyone who is in. '
                     'Please choose Lipa na M-Pesa or pay from your wallet.')
-DEAL_PAY_WALLET_ONLY = ('Pamoja deals are paid upfront. Online M-Pesa payment is not available yet, so please pay from your '
-                        'wallet (top it up first if needed) or remove the deal item.')
+
+
+def deal_wallet_help(has, cost):
+    """A deal in the cart while online M-Pesa is off: only the wallet can pay. Say exactly what this customer has to do."""
+    if has >= cost:
+        return 'Pamoja deals are paid from your wallet for now. Tick "Pay from my wallet" and press Place order again.'
+    return (f'Pamoja deals are paid from your wallet for now. Your wallet has KSh {has:,.0f} and this order costs KSh {cost:,.0f}: '
+            f'add KSh {math.ceil(cost - has):,} to your wallet first, or remove the deal item from your cart.')
+
+
 PAY_AGAIN_HOURS = 24          # a failed M-Pesa order can be paid again (same prices and code) for this long
 RESEND_AFTER_SECONDS = 60     # at most one M-Pesa prompt per order in this time (unless the last one failed)
 
