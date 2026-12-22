@@ -31,6 +31,13 @@ def reward_amount(settings=None):
     return _number(settings or get_shop_settings(), 'referral_reward', 200)
 
 
+def invite_amount(settings=None):
+    """What an invite gives right now. 0 (invites paused) while no text messages can be sent: the friend
+    must confirm a phone number by SMS, so a promise of credit could not be kept."""
+    from shop import phone_check
+    return reward_amount(settings) if phone_check.available() else 0
+
+
 def min_order(settings=None):
     return _number(settings or get_shop_settings(), 'referral_min_order', 1000)
 
@@ -67,7 +74,7 @@ def welcome_new_customer(conn, new_user_id, inviter_id, settings=None):
 def waiting_for_phone(conn, user_id):
     """An invited customer who hasn't confirmed a phone number yet: their welcome credit is waiting."""
     row = conn.execute('SELECT referred_by, phone_verified FROM users WHERE id = ?', (user_id,)).fetchone()
-    if not row or not row['referred_by'] or row['phone_verified'] or not reward_amount():
+    if not row or not row['referred_by'] or row['phone_verified'] or not invite_amount():
         return False
     return not conn.execute("SELECT 1 FROM credits WHERE user_id = ? AND kind = 'welcome'", (user_id,)).fetchone()
 

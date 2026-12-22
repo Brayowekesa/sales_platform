@@ -3,6 +3,23 @@
 {% block content %}
 <div class="container page-shell" style="max-width: 760px;">
     <div class="page-head"><h1 class="page-heading">Account security</h1></div>
+    <div class="info-card mb-3" id="password">
+        <h2 class="h5 mb-2">Change your password</h2>
+        <form method="POST" action="{{ url_for('account.change_password') }}" style="max-width: 420px;">
+            {{ password_form.hidden_tag() }}
+            <input type="text" name="username" value="{{ current_user.username }}" autocomplete="username" hidden>
+            {% for f, kind in [(password_form.current_password, 'current-password'), (password_form.password, 'new-password'), (password_form.confirm_password, 'new-password')] %}
+            <div class="form-group">
+                {{ f.label }}
+                {{ f(class="form-control" + (" is-invalid" if f.errors else ""), autocomplete=kind) }}
+                {% for error in f.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                {% if loop.index == 2 and not f.errors %}<small class="form-text text-muted">At least 8 characters.</small>{% endif %}
+            </div>
+            {% endfor %}
+            {{ password_form.submit(class="btn btn-primary") }}
+        </form>
+        <p class="small text-muted mt-3 mb-0">Don't remember the current one? <a href="{{ url_for('auth.reset_request') }}">Get a reset link by email</a>.</p>
+    </div>
     <div class="info-card">
         <div class="d-flex align-items-start" style="gap: 1rem;">
             <span class="security-icon {{ 'is-on' if enabled }}"><i class="fas {{ 'fa-shield-alt' if enabled else 'fa-mobile-alt' }}"></i></span>

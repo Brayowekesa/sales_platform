@@ -27,8 +27,8 @@
                         {% if order.is_gift %}<span class="order-row-gift"><i class="fas fa-gift" aria-hidden="true"></i> Gift to {{ order.contact_name }}</span>{% endif %}
                     </span>
                     <span class="order-row-side">
-                        {% if order.wallet_used and not order.total_amount %}
-                        <span class="order-row-total">{{ order.wallet_used|money }}<small class="order-row-paid">Paid by wallet</small></span>
+                        {% if order.wallet_used %}
+                        <span class="order-row-total">{{ (order.wallet_used + order.total_amount)|money }}<small class="order-row-paid">{% if order.total_amount %}{{ order.wallet_used|money }} from wallet{% else %}Paid by wallet{% endif %}</small></span>
                         {% else %}
                         <span class="order-row-total">{{ order.total_amount|money }}</span>
                         {% endif %}

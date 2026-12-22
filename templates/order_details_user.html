@@ -1,5 +1,5 @@
 {% extends "layout.html" %}
-{% from 'includes/_macros.html' import status_badge, status_word %}
+{% from 'includes/_macros.html' import status_badge, payment_badge, status_word %}
 
 {% block title %}Order {{ order_no(order) }} - {{ SITE_NAME }}{% endblock %}
 {% block wa_text %}Hi, I have a question about my order {{ order_no(order) }}.{% endblock %}
@@ -276,8 +276,9 @@
                     <div><dt>Delivery</dt><dd>{{ 'Free' if not order.delivery_fee else order.delivery_fee|money }}</dd></div>
                     {% if order.discount %}<div class="summary-discount"><dt>Promo code{% if order.promo_code %} {{ order.promo_code }}{% endif %}</dt><dd>- {{ order.discount|money }}</dd></div>{% endif %}
                     {% if order.credit_used %}<div class="summary-discount"><dt>Credit used</dt><dd>- {{ order.credit_used|money }}</dd></div>{% endif %}
-                    {% if order.wallet_used %}<div class="summary-discount"><dt>Paid from wallet</dt><dd>- {{ order.wallet_used|money }}</dd></div>{% endif %}
-                    <div class="summary-total"><dt>{{ 'Still to pay' if order.wallet_used and order.total_amount else 'Total' }}</dt><dd>{{ order.total_amount|money }}</dd></div>
+                    <div class="summary-total"><dt>Total</dt><dd>{{ (order.total_amount + (order.wallet_used or 0))|money }}</dd></div>
+                    {% if order.wallet_used %}<div class="summary-discount"><dt>Paid from wallet</dt><dd>- {{ order.wallet_used|money }}</dd></div>
+                    {% if order.total_amount and order.status not in ('Cancelled', 'Refunded', 'Payment Failed') %}<div class="summary-total"><dt>{{ 'Still to pay' if (order.payment_status or 'unpaid') == 'unpaid' else 'Paid (' ~ order.payment_method ~ ')' }}</dt><dd>{{ order.total_amount|money }}</dd></div>{% endif %}{% endif %}
                 </dl>
             </div>
         </div>
@@ -297,7 +298,7 @@
                 <h3 class="order-card-title mt-3">Payment</h3>
                 <dl class="order-facts">
                     <dt>Method</dt><dd>{{ order.payment_method or 'N/A' }}</dd>
-                    <dt>Status</dt><dd>{{ status_badge(order.status, 'customer', order.delivery_method == 'pickup') }}</dd>
+                    <dt>Status</dt><dd>{{ payment_badge(order) }}</dd>
                 </dl>
                 <p class="small text-muted mb-0 mt-3">Questions about this order?
                     {% if SHOP.whatsapp_link %}<a href="{{ SHOP.whatsapp_link }}?text={{ ('Hi, I have a question about my order ' ~ order_no(order))|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> Ask on WhatsApp</a> or

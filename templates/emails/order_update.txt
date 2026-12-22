@@ -8,11 +8,13 @@ Note from us: {{ note }}
 {% endif %}
 Order {{ order_no(order) }}
 {% for i in items %}- {{ i.name }}{% if i.variant_label %} ({{ i.variant_label }}){% endif %} x {{ i.quantity }}: {{ (i.price * i.quantity)|money }}
-{% endfor %}Delivery: {{ 'Free' if not order.delivery_fee else order.delivery_fee|money }}{% if order.discount %}
+{% endfor %}{% if order.service_fee %}Installation: {{ order.service_fee|money }}
+{% endif %}Delivery: {{ 'Free' if not order.delivery_fee else order.delivery_fee|money }}{% if order.discount %}
 Promo code{% if order.promo_code %} {{ order.promo_code }}{% endif %}: - {{ order.discount|money }}{% endif %}{% if order.credit_used %}
-Credit used: - {{ order.credit_used|money }}{% endif %}{% if order.wallet_used %}
-Paid from wallet: - {{ order.wallet_used|money }}{% endif %}
-Total: {{ order.total_amount|money }}
+Credit used: - {{ order.credit_used|money }}{% endif %}
+Total: {{ (order.total_amount + (order.wallet_used or 0))|money }}{% if order.wallet_used %}
+Paid from wallet: - {{ order.wallet_used|money }}{% if order.total_amount and order.status not in ('Cancelled', 'Refunded', 'Payment Failed') %}
+{{ 'Still to pay' if (order.payment_status or 'unpaid') == 'unpaid' else 'Paid' }}: {{ order.total_amount|money }}{% endif %}{% endif %}
 
 Payment: {{ order.payment_method }}
 {% if order.delivery_method == 'pickup' %}Pickup: {{ order.delivery_zone }}{% else %}Deliver to: {{ order.shipping_address }}{% endif %}
