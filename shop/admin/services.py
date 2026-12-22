@@ -7,7 +7,7 @@ from datetime import timedelta
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from shop import booking_actions as A, booking_payments as BP, roles, services as SV
+from shop import booking_actions as A, booking_payments as BP, roles, services as SV, team
 from shop.admin import bp
 from shop.db import DatabaseError, IntegrityError, get_db_connection
 from shop.forms import KENYAN_PHONE_RE
@@ -174,6 +174,9 @@ def admin_booking_action(booking_id):
                 done = 'Cash recorded.'
             elif action == 'confirm_cash':
                 A.confirm_cash(conn, b, staff)
+                if b['technician_id']:           # kept with their other hand-ins (Riders and cash)
+                    team.record(conn, team.TECHNICIAN, b['technician_id'], 'handin', b['cash_to_confirm'], b['no'], current_user.id,
+                                sum(x['amount'] for x in team.cash_lines(conn, team.TECHNICIAN, b['technician_id'])))
                 done = 'Cash checked in.'
             elif action == 'prompt':
                 after = 'prompt'

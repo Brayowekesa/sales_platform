@@ -540,3 +540,12 @@ body.admin-rail #admin-sidebar .nav-group-label{padding:.4rem 0;border-top:1px s
 /* Status pill next to buttons in a page heading: text centred in the pill (it was stretched to the
    buttons' height with the text stuck at the top) */
 .dash-head-actions .status-badge{display:inline-flex;align-items:center;align-self:center}
+
+/* ===== Riders and cash ===== */
+.team-lines{list-style:none;padding:0;margin:0}
+.team-lines li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.35rem 1rem;padding:.6rem 0;border-bottom:1px solid var(--line)}
+.team-lines li:last-child{border-bottom:0}
+.team-answer{display:flex;flex-wrap:wrap;gap:.5rem;flex-basis:100%}
+.team-fix{flex-basis:100%;font-size:.88rem}
+.team-fix summary{color:var(--muted);cursor:pointer}
+.team-fix form{padding-top:.5rem}

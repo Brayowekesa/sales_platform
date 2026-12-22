@@ -27,6 +27,7 @@ Contents:
 16. [Bulk upload and exports](#16-bulk-upload-and-exports)
 17. [Wallets (customers keep money with the shop)](#17-wallets-customers-keep-money-with-the-shop)
 18. [Services: installs and repairs](#18-services-installs-and-repairs)
+19. [Riders and cash](#19-riders-and-cash)
 
 ---
 
@@ -138,7 +139,8 @@ The shop does not stop you from shipping after a problem report - it is up to yo
 
 ### Step by step
 
-1. Tap **Send with rider** (the order becomes **Shipped**). The shop makes a new 4-digit PIN and
+1. Pick the **Rider** if they are on your list ([section 19](#19-riders-and-cash)), then tap **Send with rider**
+   (the order becomes **Shipped**). The shop makes a new 4-digit PIN and
    sends it to the customer (SMS, email and their order page).
 2. The **Delivery confirmation** box appears with the **Rider link**.
 3. Tap **WhatsApp** to send the link to the rider with the order number, name and area filled in.
@@ -713,3 +715,38 @@ makes a new booking at no charge that points back to the job (confirm and assign
 Repairs can also wait for a part (**Order a part**, then **Part arrived** books a return visit) or go to the
 workshop. Staff with the *manager* role can handle bookings and edit services; technicians and M-Pesa
 refunds are for the owner. Packers don't see services.
+
+---
+
+## 19. Riders and cash
+
+**Riders and cash** in the admin menu lists every rider and technician with their open jobs and the cash they still
+have to bring to the shop.
+
+### Set it up (owner)
+
+1. Tap **Add a rider** and enter the name and phone. Technicians are added under **Technicians** and show here too.
+2. Open the person and tap **Send on WhatsApp**. They get a private link to their own page: all their open jobs, what to
+   collect on each, and the cash to hand in. They need no login. The link works for 90 days.
+3. If they lose their phone, tap **Make a new link**. The old one stops at once. A person set to *Not working with us
+   now* also loses their page.
+
+### Every day
+
+1. When you send an order, pick the rider before **Send with rider**. To change the rider later, use **Rider** in the
+   order's *Delivery confirmation* box. The first rider's link for that order stops working.
+2. If there is money to collect, the rider says how the customer paid before entering the PIN:
+   **I have the money** adds it to their cash. **They paid the shop directly** adds nothing, but you are asked to check it.
+3. When they bring the cash, open the person, count it and tap **Cash received**. If they bring less, change the amount:
+   the rest stays on their name.
+
+If no rider is picked, delivery works as before and no cash is tracked.
+
+### Checking and correcting (owner)
+
+- **Check: paid straight to the shop?** lists orders the rider says were paid to the shop. Look for the money in M-Pesa,
+  then tap **It arrived** or **Not there: they owe it**.
+- **Not with them?** takes a job off someone's cash when it was counted by mistake. You must write why.
+
+Managers can record cash that is handed in. Adding riders, sending links and corrections are for the owner.
+The order counts as paid from the moment it is delivered, so handing in the cash does not add to your sales again.

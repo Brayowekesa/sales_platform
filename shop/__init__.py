@@ -106,11 +106,11 @@ def create_app(overrides=None):
 
     # --- pages ---
     from shop.admin import bp as admin_bp
-    from shop.views import account, auth, cart, deals, orders, pages, services, store
+    from shop.views import account, auth, cart, deals, orders, pages, services, store, team
     import_module('shop.views.receipts')     # adds the printable receipt (/orders/<id>/receipt) to orders.bp
     import_module('shop.views.returns')      # adds returns requests (/orders/<id>/return) to orders.bp
     import_module('shop.views.addresses')    # adds saved addresses (/account/addresses) to account.bp
-    for bp in (store.bp, cart.bp, orders.bp, auth.bp, account.bp, pages.bp, deals.bp, services.bp):
+    for bp in (store.bp, cart.bp, orders.bp, auth.bp, account.bp, pages.bp, deals.bp, services.bp, team.bp):
         app.register_blueprint(bp)
     app.register_blueprint(admin_bp, url_prefix='/admin')
     app.register_blueprint(seo.bp)

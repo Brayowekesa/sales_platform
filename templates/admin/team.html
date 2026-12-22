@@ -1,0 +1,54 @@
+{% extends "admin/admin_layout.html" %}
+{% from 'admin/_ui.html' import page_head, card_head, empty %}
+{% block admin_title %}Riders and cash{% endblock %}
+{% block admin_content %}
+{% call page_head('Riders and cash', 'Shop', 'Who has which jobs, and the cash they still have to bring you.') %}
+    {% if staff_can('admin.admin_save_rider') %}<a href="#add" class="btn btn-primary btn-sm"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Add a rider</a>{% endif %}
+{% endcall %}
+
+<div class="card">
+    {% call card_head('Cash outside the shop: ' ~ (held|money), 'fa-hand-holding-usd') %}<span class="text-muted">{{ ('with ' ~ holders ~ (' person' if holders == 1 else ' people')) if holders else 'all handed in' }}</span>{% endcall %}
+    <div class="card-body p-0">
+        {% if people %}
+        <div class="table-responsive">
+            <table class="table admin-table table-hover mb-0 stack-table">
+                <thead><tr><th>Name</th><th>Work</th><th>Phone</th><th>Open jobs</th><th class="col-money">Cash to hand in</th><th class="col-actions"><span class="sr-only">Open</span></th></tr></thead>
+                <tbody>
+                {% for p in people %}
+                <tr>
+                    <td><a href="{{ url_for('admin.admin_team_person', kind=p.kind, person_id=p.id) }}" class="cell-title">{{ p.name }}</a>{% if not p.is_active %} <span class="status-badge is-off">Not active</span>{% endif %}</td>
+                    <td data-label="Work">{{ p.label }}</td>
+                    <td data-label="Phone">{{ mask(p.phone) }}</td>
+                    <td data-label="Open jobs">{{ p.jobs or '-' }}</td>
+                    <td class="col-money text-nowrap" data-label="Cash to hand in">{% if p.cash %}<strong>{{ p.cash|money }}</strong>{% else %}-{% endif %}</td>
+                    <td class="col-actions"><div class="row-actions">
+                        {% if p.kind == 'rider' and staff_can('admin.admin_save_rider') %}<a href="{{ url_for('admin.admin_team', edit=p.id) }}#add" class="btn btn-outline-secondary btn-sm" aria-label="Edit {{ p.name }}">Edit</a>{% endif %}
+                        <a href="{{ url_for('admin.admin_team_person', kind=p.kind, person_id=p.id) }}" class="btn btn-outline-primary btn-sm" aria-label="Open {{ p.name }}">Open</a></div></td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}{% call empty('fa-truck', 'No riders yet', 'Add the people who deliver for you. Then pick one when you send an order.') %}{% endcall %}{% endif %}
+    </div>
+</div>
+
+{% if staff_can('admin.admin_save_rider') %}
+<div class="row"><div class="col-lg-7">
+    <div class="card" id="add">
+        {% call card_head('Edit: ' ~ editing.name if editing else 'Add a rider', 'fa-user-plus') %}{% endcall %}
+        <form method="POST" action="{{ url_for('admin.admin_save_rider', rider_id=editing.id) if editing else url_for('admin.admin_save_rider') }}" class="card-body">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-row">
+                <div class="form-group col-sm-6"><label for="r-name">Name</label><input class="form-control" id="r-name" name="name" maxlength="60" required value="{{ editing.name if editing else '' }}"></div>
+                <div class="form-group col-sm-6"><label for="r-phone">Phone</label><input class="form-control" id="r-phone" name="phone" type="tel" maxlength="16" required placeholder="0712 345 678" value="{{ editing.phone if editing else '' }}"></div>
+            </div>
+            {% if editing %}<div class="form-group"><label for="r-active">Status</label><select class="form-control" id="r-active" name="is_active"><option value="1" {{ 'selected' if editing.is_active }}>Working</option><option value="0" {{ 'selected' if not editing.is_active }}>Not working with us now</option></select></div>{% endif %}
+            <button class="btn btn-primary btn-sm">{{ 'Save' if editing else 'Add the rider' }}</button>
+            {% if editing %}<a href="{{ url_for('admin.admin_team') }}" class="btn btn-link btn-sm">Cancel</a>{% endif %}
+            {% if not editing %}<p class="small text-muted mt-2 mb-0">Technicians are added under <a href="{{ url_for('admin.admin_technicians') }}">Technicians</a> and show here too.</p>{% endif %}
+        </form>
+    </div>
+</div></div>
+{% endif %}
+{% endblock %}

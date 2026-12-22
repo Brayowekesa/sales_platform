@@ -11,7 +11,8 @@ from shop.db import DatabaseError, get_db_connection
 from shop.notifications import notify_order_event, sms_enabled
 from shop.payments import CheckoutError, STOCK_RELEASED_STATUSES, record_order_status, release_order_stock, reserve_order_stock
 from shop.security import admin_required, log_activity
-from shop import order_money, payment_records, roles, statuses as S
+from shop.services import whatsapp_number
+from shop import order_money, payment_records, roles, statuses as S, team
 
 from shop.admin import bp
 
@@ -210,6 +211,8 @@ def admin_order_details(order_id):
         ''', (order_id,)).fetchall()
         from shop import order_services
         bought_services = order_services.for_order(conn, order_id)
+        riders = team.riders(conn)
+        rider = team.person(conn, team.RIDER, order['rider_id']) if order['rider_id'] else None
 
     rider_link = public_url('orders.rider_delivery', token=rider_token(order_id)) \
         if order.get('status') == 'Shipped' and order.get('delivery_method') != 'pickup' else None
@@ -220,7 +223,8 @@ def admin_order_details(order_id):
         main_step = None
     return render_template('admin/order_details.html', order=order, order_items=order_items, history=history,
                            main_step=main_step, other_statuses=[st for st in next_statuses if not main_step or st != main_step[0]],
-                           bought_services=bought_services,
+                           bought_services=bought_services, riders=riders, rider=rider,
+                           rider_wa=whatsapp_number(rider['phone']) if rider else '', to_collect=order_money.to_collect(order),
                            open_deal=deals_open[0] if deals_open else None,
                            proofs=proofs, rider_link=rider_link, max_proof_files=MAX_PROOF_FILES,
                            sms_enabled=sms_enabled(), next_statuses=next_statuses,
@@ -229,6 +233,15 @@ def admin_order_details(order_id):
                            payment_label=S.PAYMENT_LABELS.get(order.get('payment_status') or S.UNPAID, order.get('payment_status')),
                            refund_methods={k: v for k, v in order_money.REFUND_METHODS.items() if k != 'wallet' or not order['is_guest']}, payments=payments,
                            payment_labels=payment_records.LABELS, title=f'Order #{order_id}')
+
+
+def _say_who_has_the_cash(order_id):
+    """Staff closed a delivery themselves: tell them the money is now counted as cash with the rider."""
+    with get_db_connection() as conn:
+        row = conn.execute('SELECT o.rider_cash, r.name FROM orders o JOIN riders r ON r.id = o.rider_id WHERE o.id = ? AND o.rider_cash > 0',
+                           (order_id,)).fetchone()
+    if row:
+        flash(f"KSh {row['rider_cash']:,.0f} is now counted as cash with {row['name']}. If it is already in the shop, record it in Riders and cash.", 'info')
 
 
 @bp.route('/orders/update_status/<int:order_id>', methods=['POST'])
@@ -278,8 +291,12 @@ def admin_update_order_status(order_id):
             if new_status == 'Shipped' and old_status != 'Shipped':
                 # Customer gets a PIN to give the rider (or show at pickup) only once they have the parcel.
                 # A new PIN also makes older rider links stop working.
-                conn.execute('UPDATE orders SET delivery_pin = ?, delivered_with_pin = 0, pin_attempts = 0 WHERE id = ?',
+                conn.execute('''UPDATE orders SET delivery_pin = ?, delivered_with_pin = 0, pin_attempts = 0,
+                                                 rider_id = NULL, rider_paid_by = NULL WHERE id = ?''',
                              (new_delivery_pin(), order_id))
+                rider_id = request.form.get('rider_id', type=int)
+                if rider_id:
+                    team.assign_rider(conn, order_id, rider_id)
             if new_status != old_status:
                 note = (request.form.get('note') or '').strip()[:200] or None
                 if new_status == 'Delivered' and override_reason:
@@ -291,8 +308,12 @@ def admin_update_order_status(order_id):
         flash(f'Order #{order_id} status updated to {new_status}.', 'success')
         if new_status != old_status:
             notify_order_event(order_id, 'status')
+            if new_status == S.SHIPPED:
+                team.tell_riders(order_id)
+            elif new_status == S.DELIVERED:
+                _say_who_has_the_cash(order_id)
         log_activity("Admin updated order status", user_id=current_user.id, details=f"Order ID: {order_id}, New Status: {new_status}")
-    except CheckoutError as ce:
+    except (CheckoutError, team.TeamError) as ce:
         flash(str(ce), 'warning')
     except Exception as e:
         current_app.logger.error(f"Error updating order status for {order_id}: {e}", exc_info=True)
@@ -390,4 +411,6 @@ def admin_confirm_delivery(order_id):
     """Staff enter the PIN the customer shows at pickup (or tells them on the phone)."""
     ok, message = confirm_delivery_with_pin(order_id, request.form.get('pin'), f'staff ({current_user.username})')
     flash(message, 'success' if ok else 'danger')
+    if ok:
+        _say_who_has_the_cash(order_id)
     return redirect(url_for('admin.admin_order_details', order_id=order_id))

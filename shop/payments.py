@@ -69,6 +69,8 @@ def record_order_status(conn, order_id, status, note=None):
     conn.execute('INSERT INTO order_status_history (order_id, status, note) VALUES (?, ?, ?)', (order_id, status, note))
     if status == S.DELIVERED:
         from shop.order_money import mark_paid
+        from shop.team import on_delivered
+        on_delivered(conn, order_id)              # money taken at the door is with the rider until they hand it in
         mark_paid(conn, order_id)                 # cash on delivery: the money came in at the door
         from shop.referrals import reward_on_delivery
         reward_on_delivery(conn, order_id)        # an invited friend's first order: the inviter earns their credit
@@ -245,8 +247,9 @@ def lipa_na_mpesa_query(checkout_request_id):
 PIN_LIFETIME_ATTEMPTS = 10    # per PIN; after that the PIN is locked and staff must confirm with a reason
 
 
-def confirm_delivery_with_pin(order_id, pin, who):
-    """Mark an order Delivered if `pin` is its delivery PIN. Returns (ok, message)."""
+def confirm_delivery_with_pin(order_id, pin, who, paid_by=None):
+    """Mark an order Delivered if `pin` is its delivery PIN. Returns (ok, message).
+    `paid_by`: what the rider says about money they had to collect ('cash', or 'shop' for paid straight to the shop)."""
     from shop.db import get_db_connection
     from shop.notifications import notify_order_event
     from shop.security import log_activity, rate_limited, record_rate_event
@@ -274,7 +277,8 @@ def confirm_delivery_with_pin(order_id, pin, who):
             log_activity('Wrong delivery PIN', details=f'Order ID: {order_id}, by {who}')
             return False, "That PIN is not right. Ask the customer to check our message or their order page."
         # Only one confirmation wins, even if two people press at the same moment
-        cur = conn.execute("UPDATE orders SET status = 'Delivered', delivered_with_pin = 1 WHERE id = ? AND status = 'Shipped'", (order_id,))
+        cur = conn.execute("UPDATE orders SET status = 'Delivered', delivered_with_pin = 1, rider_paid_by = ? WHERE id = ? AND status = 'Shipped'",
+                           (paid_by, order_id))
         if cur.rowcount == 0:
             return True, 'This order is already marked delivered.'
         record_order_status(conn, order_id, 'Delivered',

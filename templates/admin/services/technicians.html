@@ -43,7 +43,8 @@
                     <td data-label="Status">{% if not t.is_active %}<span class="status-badge is-off">Not active</span>{% else %}
                         <form method="POST" action="{{ url_for('admin.admin_edit_technician', technician_id=t.id) }}" class="m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="what" value="off_today">
                             <button class="btn btn-sm {{ 'btn-outline-secondary' if t.off_today else 'btn-outline-success' }}" title="{{ 'Mark working today' if t.off_today else 'Mark off today' }}">{{ 'Off today' if t.off_today else 'Working' }}</button></form>{% endif %}</td>
-                    <td class="col-actions"><a href="{{ url_for('admin.admin_technicians', edit=t.id) }}#add" class="btn btn-outline-primary btn-sm">Edit</a></td>
+                    <td class="col-actions"><div class="row-actions"><a href="{{ url_for('admin.admin_team_person', kind='technician', person_id=t.id) }}" class="btn btn-outline-secondary btn-sm" aria-label="Jobs and cash of {{ t.name }}">Jobs and cash</a>
+                        <a href="{{ url_for('admin.admin_technicians', edit=t.id) }}#add" class="btn btn-outline-primary btn-sm">Edit</a></div></td>
                 </tr>
                 {% endfor %}
                 </tbody>

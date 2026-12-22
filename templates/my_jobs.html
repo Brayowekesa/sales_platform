@@ -1,0 +1,88 @@
+{% extends "layout.html" %}
+{# The private page of a rider or technician (no account): their open jobs and the shop's cash they are holding. #}
+{% block title %}{{ title }} - {{ SITE_NAME }}{% endblock %}
+{% block meta_description %}My jobs{% endblock %}
+{% block meta_robots %}noindex{% endblock %}
+{% macro shop_contact(text) %}
+{% if SHOP.phone or SHOP.whatsapp_link %}
+<div class="rider-shop">
+    <span>Something wrong here? Contact the shop.</span>
+    <div class="rider-contact">
+        {% if SHOP.phone %}<a class="btn btn-outline-primary" href="tel:{{ SHOP.phone }}"><i class="fas fa-phone-alt mr-1" aria-hidden="true"></i> Call the shop</a>{% endif %}
+        {% if SHOP.whatsapp_link %}<a class="btn btn-outline-primary" href="{{ SHOP.whatsapp_link }}?text={{ text|urlencode }}" target="_blank" rel="noopener"><i class="fab fa-whatsapp mr-1" aria-hidden="true"></i> WhatsApp the shop</a>{% endif %}
+    </div>
+</div>
+{% endif %}
+{% endmacro %}
+{% macro job_list(rows) %}
+<ul class="my-jobs">
+    {% for j in rows %}
+    <li><a href="{{ j.url }}" class="my-job">
+        <span class="my-job-what">
+            <strong>{{ j.title or j.no }}</strong>
+            <span>{{ j.where or '' }}{% if j.when %}{{ ' · ' if j.where }}{{ j.when }}{% endif %}</span>
+            <span>{{ j.no }}</span>
+            {% if j.note %}<span class="my-job-note">{{ j.note }}</span>{% endif %}
+        </span>
+        <span class="my-job-money">{% if j.collect %}<small>Collect</small><strong>{{ j.collect|money }}</strong>{% elif j.after_quote %}<small>Price after<br>the quote</small>{% else %}<small>Nothing to collect</small>{% endif %}</span>
+        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+    </a></li>
+    {% endfor %}
+</ul>
+{% endmacro %}
+{% block content %}
+<div class="rider-page">
+    <div class="rider-brand"><img src="{{ url_for('static', filename='images/logo_dark.png') }}" alt="{{ SITE_NAME }}"></div>
+    {% if expired %}
+        <div class="rider-card text-center">
+            <i class="fas fa-link rider-big-icon text-muted" aria-hidden="true"></i>
+            <h1>This link no longer works</h1>
+            <p class="text-muted mb-0">Ask the shop to send you a new one.</p>
+        </div>
+        {{ shop_contact('Hi, my jobs link no longer works. Please send me a new one.') }}
+    {% else %}
+        <div class="rider-card">
+            <span class="rider-kicker">My jobs</span>
+            <h1>{{ p.name }}</h1>
+            <div class="rider-collect{{ ' is-paid' if not cash_total }}" id="cash">
+                <span class="rider-collect-label">Cash to hand in</span>
+                {% if cash_total %}
+                <strong class="rider-collect-amount">{{ cash_total|money }}</strong>
+                <span>Take it to the shop. They record it and it goes down here.</span>
+                {% else %}
+                <span>Nothing. You are up to date.</span>
+                {% endif %}
+            </div>
+            {% if cash %}
+            <details class="rider-problem">
+                <summary>Where it came from ({{ cash|length }}) <i class="fas fa-chevron-down" aria-hidden="true"></i></summary>
+                <ul class="my-lines">{% for x in cash %}<li><span>{{ x.no }}<small>{{ x.name }}{% if x.at %} · {{ x.at|localtime('%d %b') }}{% endif %}</small></span><strong>{{ x.amount|money }}</strong></li>{% endfor %}</ul>
+            </details>
+            {% endif %}
+        </div>
+
+        <h2 class="my-head">To do ({{ jobs|length }})</h2>
+        {% if not jobs %}
+        <div class="rider-card text-center"><p class="mb-0 text-muted">No jobs right now. New ones show here.</p></div>
+        {% elif p.kind == 'technician' %}
+        {% set now = jobs|rejectattr('today')|selectattr('note')|list + jobs|selectattr('today')|list %}{% set later = jobs|rejectattr('today')|rejectattr('note')|list %}
+        {% if now %}<h3 class="my-sub">Today</h3>{{ job_list(now) }}{% endif %}
+        {% if later %}<h3 class="my-sub">Coming up</h3>{{ job_list(later) }}{% endif %}
+        {% else %}{{ job_list(jobs) }}{% endif %}
+
+        {% if done %}
+        <details class="rider-problem">
+            <summary>Done in the last {{ done_days }} days ({{ done|length }}) <i class="fas fa-chevron-down" aria-hidden="true"></i></summary>
+            <ul class="my-lines">{% for d in done %}<li><span>{{ d.title or d.no }}<small>{{ d.no }}{% if d.where %} · {{ d.where }}{% endif %}</small></span><span>{{ d.at|localtime('%d %b') }}</span></li>{% endfor %}</ul>
+        </details>
+        {% endif %}
+        {% if handins %}
+        <details class="rider-problem">
+            <summary>Cash you handed in <i class="fas fa-chevron-down" aria-hidden="true"></i></summary>
+            <ul class="my-lines">{% for h in handins %}<li><span>{{ h.created_at|localtime('%d %b, %H:%M') }}<small>{{ 'Taken off by the shop' if h.kind == 'correction' else 'Received by the shop' }}</small></span><strong>{{ h.amount|money }}</strong></li>{% endfor %}</ul>
+        </details>
+        {% endif %}
+        {{ shop_contact('Hi, this is ' ~ p.name ~ '. I have a question about my jobs page.') }}
+    {% endif %}
+</div>
+{% endblock %}

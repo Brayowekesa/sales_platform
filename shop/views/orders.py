@@ -15,10 +15,11 @@ from shop.extensions import csrf
 from shop.forms import CheckoutForm
 from shop.helpers import active_delivery_zones, localtime_filter, order_no, public_url
 from shop.deals import deal_info
+from shop.views import team as team_page
 from shop.views.cart import cart_lines
 from shop.gifts import GIFT_ORDERS_PER_DAY, gift_message_problem, order_from_gift_token, recipient_sms
 from shop.notifications import notify_order_event, send_sms, sms_enabled, to_international
-from shop import checkout as checkout_service, order_services, payment_records, promos, services as SV, wallet
+from shop import checkout as checkout_service, order_services, payment_records, promos, services as SV, statuses as S, team, wallet
 from shop.checkout import AlreadyOrdered
 from shop.order_money import to_collect
 from shop.payments import WALLET_PAYMENT, CheckoutError, mpesa_enabled, payment_methods, confirm_delivery_with_pin, lipa_na_mpesa_stk_push, mpesa_callback_signature, order_progress, record_order_status, release_order_stock
@@ -1087,11 +1088,17 @@ def rider_delivery(token):
     if request.method == 'POST' and 'reason' in request.form:
         report = report_failed_delivery(order_id, request.form['reason'])
     elif request.method == 'POST':
-        result = confirm_delivery_with_pin(order_id, request.form.get('pin'), 'rider')
+        paid_by = request.form.get('paid_by') if request.form.get('paid_by') in (team.CASH, team.SHOP) else None
+        with get_db_connection() as conn:
+            o = conn.execute('SELECT rider_id, status, payment_status, total_amount, amount_paid FROM orders WHERE id = ?', (order_id,)).fetchone()
+        if o['rider_id'] and o['status'] == S.SHIPPED and to_collect(o) > 0 and not paid_by:
+            result = (False, 'Say how the customer paid you, then enter the PIN.')
+        else:
+            result = confirm_delivery_with_pin(order_id, request.form.get('pin'), 'rider', paid_by=paid_by)
     with get_db_connection() as conn:
         order = conn.execute('''SELECT id, ref, status, contact_name, contact_phone, delivery_method, delivery_zone, shipping_address,
                                        delivery_landmark, delivery_lat, delivery_lng, is_gift, sender_name,
-                                       payment_method, total_amount, payment_status, amount_paid
+                                       payment_method, total_amount, payment_status, amount_paid, rider_id, rider_cash
                                 FROM orders WHERE id = ?''', (order_id,)).fetchone()
         items = conn.execute('''SELECT oi.quantity, oi.variant_label, p.name FROM order_items oi JOIN products p ON p.id = oi.product_id
                                 WHERE oi.order_id = ?''', (order_id,)).fetchall()
@@ -1100,7 +1107,7 @@ def rider_delivery(token):
     response = current_app.make_response(render_template('rider.html', order=dict(order), items=items, result=result, report=report,
                                                          collect=to_collect(order), reasons=FAIL_REASONS,
                                                          till=current_app.config.get('MPESA_TILL_NUMBER') or '',
-                                                         token=token, title=f'Deliver order {order_no(dict(order))}'))
+                                                         back=team_page.back_link(), token=token, title=f'Deliver order {order_no(dict(order))}'))
     response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Robots-Tag'] = 'noindex'
     return response

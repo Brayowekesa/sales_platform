@@ -1083,6 +1083,37 @@ def _migration_37_guarantee_ratings(conn):
     conn.execute('CREATE INDEX IF NOT EXISTS idx_bookings_revisit_of ON service_bookings(revisit_of)')
 
 
+def _migration_38_riders_and_cash(conn):
+    """Riders (they never had a record of their own), the order each one carries, and the cash riders and technicians
+    hold until they hand it in. See shop/team.py."""
+    t = _TYPES[conn.dialect]
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS riders (
+        id {t['ID']},
+        name TEXT NOT NULL,
+        phone TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        link_version INTEGER NOT NULL DEFAULT 0,   -- raised by "New link": the old My jobs link stops working
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute('ALTER TABLE orders ADD COLUMN rider_id INTEGER REFERENCES riders(id)')
+    conn.execute(f"ALTER TABLE orders ADD COLUMN rider_cash {t['CENTS']} NOT NULL DEFAULT 0")   # still with the rider
+    conn.execute(f"ALTER TABLE orders ADD COLUMN rider_collect {t['CENTS']} NOT NULL DEFAULT 0")   # what there was to collect at the door
+    conn.execute('ALTER TABLE orders ADD COLUMN rider_paid_by TEXT')      # cash; shop (the rider says the shop was paid directly); checked (it was)
+    conn.execute('ALTER TABLE technicians ADD COLUMN link_version INTEGER NOT NULL DEFAULT 0')
+    conn.execute(f'''CREATE TABLE IF NOT EXISTS cash_handins (
+        id {t['ID']},
+        rider_id INTEGER REFERENCES riders(id),              -- one of the two; no cascade: money history is kept
+        technician_id INTEGER REFERENCES technicians(id),
+        kind TEXT NOT NULL,                                  -- handin, or correction (it was never with them)
+        amount {t['CENTS']} NOT NULL,
+        left_after {t['CENTS']} NOT NULL,
+        note TEXT,
+        staff_id INTEGER,
+        created_at {t['TS']} DEFAULT CURRENT_TIMESTAMP)''')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_orders_rider ON orders(rider_id, status)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_handins_rider ON cash_handins(rider_id)')
+    conn.execute('CREATE INDEX IF NOT EXISTS idx_handins_technician ON cash_handins(technician_id)')
+
+
 ORDER_REF_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'    # no 0/O or 1/I, easy to read out on the phone
 
 
@@ -1133,6 +1164,7 @@ MIGRATIONS = [
     (35, 'services: technicians, bookings, repair quotes', _migration_35_services),
     (36, 'services bought with an order (Mount it for me)', _migration_36_order_services),
     (37, 'service ratings and guarantee problem reports', _migration_37_guarantee_ratings),
+    (38, 'riders, and cash that riders and technicians hold', _migration_38_riders_and_cash),
 ]
 
 
