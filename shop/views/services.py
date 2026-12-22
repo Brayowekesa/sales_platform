@@ -11,6 +11,8 @@ from shop import addresses, booking_actions as A, booking_payments as BP, guest_
 from shop.db import IntegrityError, get_db_connection
 from shop.delivery import classify_proof_upload, proof_file_path, save_proof_file
 from shop.forms import KENYAN_PHONE_RE
+from shop.helpers import SITE_NAME
+from shop.notifications import sms_enabled, to_international
 from shop.payments import mpesa_enabled
 from shop.security import log_activity, rate_limited, record_rate_event
 from shop.services import BookingError
@@ -333,7 +335,7 @@ def booking_page(booking_id):
         free_until=SV.free_change_label(b, r), free=SV.change_is_free(b, r), new=request.args.get('new') == '1',
         headline=SV.customer_status(b), when=SV.when_label(b), avail=avail,
         chips=SV.first_free_days(avail, 4) if avail else [], months=SV.calendar_months(avail) if avail else [],
-        order=order, rules=r, can_change=b['status'] in (SV.REQUESTED, SV.CONFIRMED), title=f"Booking {b['no']}",
+        trouble=A.trouble_note(b), order=order, rules=r, can_change=b['status'] in (SV.REQUESTED, SV.CONFIRMED), title=f"Booking {b['no']}",
         guarantee_until=SV.guarantee_until(b, r), can_report=SV.can_report_problem(b, r)))
 
 
@@ -407,7 +409,6 @@ def pay_page(booking_id):
         if since is not None and since < BP.RESEND_AFTER_SECONDS and (last and last['status'] == BP.REQUESTED):
             flash('A prompt was just sent. Check your phone, or wait a moment to send another.', 'info')
             return back
-        from shop.notifications import to_international
         if rate_limited('stk_push', to_international(phone), 5, 10):
             flash('Several M-Pesa prompts were sent to that number in the last few minutes. Please wait a little.', 'warning')
             return back
@@ -561,6 +562,43 @@ def booking_photo(booking_id, photo_id):
 
 
 # ---------------------------------------------------------------- technician's job link
+TROUBLE_PER_DAY = 6
+ALREADY = {('on_way', SV.ON_WAY), ('on_way', SV.ARRIVED), ('arrived', SV.ARRIVED), ('finish', SV.DONE)}
+
+
+def _please_call():
+    """No alert phone or email is set, so staff only see it when they open the admin pages."""
+    return '' if SV.staff_reachable() else ' Please also call or WhatsApp the shop now, so they see it.'
+
+
+def _technician_prompt(b):
+    """The M-Pesa prompt for what's left, to the customer's number or another one they pay from."""
+    phone = re.sub(r'[\s-]', '', request.form.get('phone') or b['contact_phone'] or '')
+    if not re.match(KENYAN_PHONE_RE, phone):
+        raise BookingError('Enter a Safaricom number like 0712345678.')
+    with get_db_connection() as conn:
+        since = BP.seconds_since_last_prompt(conn, b['id'])
+    if since is not None and since < BP.RESEND_AFTER_SECONDS:
+        raise BookingError('A prompt was just sent. Give the customer a moment to answer it.')
+    number = to_international(phone)
+    if rate_limited('stk_push', number, 5, 10):
+        raise BookingError('Several prompts were sent to that number in the last few minutes. Please wait a little.')
+    record_rate_event('stk_push', number)
+    amount = SV.balance(b)
+    ok, reason = BP.start_prompt(b['id'], phone, 'balance')
+    if not ok:
+        raise BookingError(f'M-Pesa could not start the payment: {reason}')
+    return f'M-Pesa prompt for KSh {amount:,.0f} sent to {phone}.'
+
+
+def _technician_hello(b):
+    """The WhatsApp message the technician sends the customer, filled in for the step they are at."""
+    first = (b['contact_name'] or '').split(' ')[0]
+    now = {SV.CONFIRMED: f"I'm coming for your booking {b['no']} ({b['service_name']}), {SV.when_label(b, False)}. Is that still fine?",
+           SV.ON_WAY: f"I'm on my way for your booking {b['no']} ({b['service_name']})."}.get(b['status'], f"This is about your booking {b['no']} ({b['service_name']}).")
+    return f"Hi {first}, I'm {(b['technician_name'] or '').split(' ')[0]} from {SITE_NAME}. {now}"
+
+
 @bp.route('/job/<token>', methods=['GET', 'POST'])
 def job_page(token):
     with get_db_connection() as conn:
@@ -573,26 +611,46 @@ def job_page(token):
         action = request.form.get('action')
         try:
             msg = None
+            pin = re.sub(r'[^0-9]', '', ''.join(request.form.getlist('pin')))
+            if action == 'finish' and b['status'] != SV.DONE and len(pin) != 4:
+                raise BookingError('Enter the 4 numbers of the PIN.')          # a slip of the finger is not a wrong guess
+            if action == 'trouble' and rate_limited('job_trouble', f"booking:{b['id']}", TROUBLE_PER_DAY, 24 * 60):
+                raise BookingError('The shop has your messages. Please call them.')
             if action == 'finish' and rate_limited('job_pin_fail', f"booking:{b['id']}", PIN_FAILS_PER_15_MIN, 15):
                 raise BookingError('Too many wrong PINs. Wait 15 minutes, or ask the shop to confirm by phone.')
             with get_db_connection() as conn:
                 b = SV.load(conn, b['id'])
-                if action == 'on_way':
+                if (action, b['status']) in ALREADY:                             # a second tap, or the page reloaded
+                    action = None
+                elif action == 'on_way':
                     A.on_my_way(conn, b, who)
                 elif action == 'arrived':
                     A.arrived(conn, b, who)
                 elif action == 'no_pin':
-                    A.ask_shop_to_call(conn, b, who)
-                    msg = "The shop will call the customer to confirm. You can leave once they've confirmed."
+                    if b['staff_call'] != A.NO_PIN:
+                        A.ask_shop_to_call(conn, b, who)
+                    else:
+                        action = None
+                    msg = "The shop will call the customer to confirm. You can leave once they've confirmed." + _please_call()
                 elif action == 'finish':
-                    _save_photos(conn, b['id'], 'technician', request.files.getlist('photos'))
                     pay = request.form.get('paid_by')
-                    ok, text = A.finish_with_pin(conn, b, ''.join(request.form.getlist('pin')), 'cash' if pay == 'cash' or not mpesa_enabled() else pay, who)
+                    if A.can_finish(b) and SV.balance(b) > 0 and pay not in ('cash', 'mpesa', 'later'):
+                        raise BookingError('Say if the customer paid you cash, or has not paid yet.')
+                    saved = _save_photos(conn, b['id'], 'technician', request.files.getlist('photos'))
+                    ok, text = A.finish_with_pin(conn, b, pin, pay, who)
                     if not ok:
                         conn.commit()
                         record_rate_event('job_pin_fail', f"booking:{b['id']}")
-                        raise BookingError(text)
+                        raise BookingError(text + (' Your photos are saved.' if saved else ''))
                     msg = text
+                elif action == 'trouble':
+                    trouble = request.form.get('reason')
+                    if not A.report_trouble(conn, b, trouble, who):
+                        action = None
+                    msg = 'The shop will call the customer.' + _please_call() + ' You can still go on with the job if things change.'
+                elif action == 'cash':
+                    A.took_cash(conn, b, who)
+                    msg = 'Saved. Hand the cash in to the shop.'
                 elif action == 'prompt':
                     pass
                 else:
@@ -607,13 +665,13 @@ def job_page(token):
                 SV.tell_staff(b, 'Technician asks you to confirm a job by phone (no PIN)')
             elif action == 'finish':
                 A.done_messages(b)
+            elif action == 'trouble':
+                record_rate_event('job_trouble', f"booking:{b['id']}")
+                A.trouble_messages(b, trouble)
             elif action == 'prompt':
-                ok, reason = BP.start_prompt(b['id'], b['contact_phone'], 'balance')
-                msg = (f"M-Pesa prompt for KSh {SV.balance(b):,.0f} sent to the customer's phone." if ok
-                       else f'M-Pesa could not start the payment: {reason}')
-                if not ok:
-                    raise BookingError(msg)
-            log_activity(f'Technician job step: {action}', details=f"{b['no']} by {who}")
+                msg = _technician_prompt(b)
+            if action:
+                log_activity(f'Technician job step: {action}', details=f"{b['no']} by {who}")
             result = (True, msg) if msg else None
         except BookingError as e:
             result = (False, str(e))
@@ -622,12 +680,19 @@ def job_page(token):
     with get_db_connection() as conn:
         evs = SV.events(conn, b['id'])
         pics = SV.photos(conn, b['id'])
-        lines = SV.quote_lines(conn, b['id']) if b['quote_status'] else []
+        last = conn.execute('''SELECT status FROM booking_payments WHERE booking_id = ? AND checkout_request_id IS NOT NULL AND purpose = 'balance'
+                               ORDER BY id DESC LIMIT 1''', (b['id'],)).fetchone()
     step = {e['kind']: e for e in evs}
-    return _no_store(render_template('services/job.html', b=b, token=token, result=result, step=step, photos=pics, lines=lines,
+    return _no_store(render_template('services/job.html', b=b, token=token, result=result, step=step, photos=pics, reasons=A.TROUBLE, no_pin=A.NO_PIN,
+                                     prompt=last['status'] if last else None, sms_on=sms_enabled(), is_today=b['day'] == SV.today().isoformat(),
+                                     hello=_technician_hello(b), my_photos=sum(1 for p in pics if p['who'] == 'technician'),
                                      left=SV.balance(b), can_finish=A.can_finish(b), mpesa_on=mpesa_enabled(),
                                      when=SV.when_label(b), wa=SV.whatsapp_number(b['contact_phone']),
                                      title=f"Job {b['no']}"))
+
+
+def lines_typed(f):
+    return list(zip(f.getlist('line_label'), f.getlist('line_kind'), f.getlist('line_amount')))[:12]
 
 
 @bp.route('/job/<token>/quote', methods=['GET', 'POST'])
@@ -642,12 +707,13 @@ def job_quote(token):
     error = None
     if request.method == 'POST':
         f = request.form
-        lines = list(zip(f.getlist('line_label'), f.getlist('line_kind'), f.getlist('line_amount')))
+        lines = lines_typed(f)
         answer = f.get('answer')
         try:
             with get_db_connection() as conn:
                 b = SV.load(conn, b['id'])
-                status = A.save_quote(conn, b, lines, f.get('found'), f.get('where'), f.get('warranty_work'), f.get('warranty_part'), who)
+                status = A.save_quote(conn, b, lines, f.get('found'), f.get('where'), f.get('warranty_work'), f.get('warranty_part'), who,
+                                      declined=answer == 'declined')
                 b = SV.load(conn, b['id'])
                 if status == 'check':
                     answer = 'check'
@@ -664,21 +730,25 @@ def job_quote(token):
         else:
             if answer == 'check':
                 SV.tell_staff(b, 'A repair quote is over the limit: check it')
-                flash('The quote is over the shop limit, so the shop checks it before it goes to the customer.', 'info')
+                flash('The quote is over the shop limit, so the shop checks it before it goes to the customer.' + _please_call(), 'info')
             elif answer == 'send':
                 A.quote_messages(b)
-                flash("Quote sent to the customer's phone.", 'success')
+                flash("Quote sent to the customer's phone." if sms_enabled() else
+                      'The quote is on the customer\'s booking page. Ask them to open it, or take their answer in person.', 'success')
             elif answer == 'accepted':
                 A.accepted_messages(b, 'in person')
                 flash('Accepted. Go ahead with the repair.' if b['quote_where'] == 'here' else 'Accepted. The shop takes it from here.', 'success')
             elif answer == 'declined':
                 A.declined_messages(b)
-                flash('Declined. Leave the item as it was.', 'info')
+                left = SV.balance(b)
+                flash('Declined. Leave the item as it was.' + (f' Collect the call-out fee: KSh {left:,.0f}.' if left > 0 else ''), 'info')
             log_activity('Technician wrote a quote', details=f"{b['no']} by {who}, {answer}")
             return redirect(url_for('services.job_page', token=token))
     with get_db_connection() as conn:
         lines = SV.quote_lines(conn, b['id'])
-    return _no_store(render_template('services/job_quote.html', b=b, token=token, lines=lines, error=error, rules=SV.rules(),
+    if error:            # show what they typed again, not what was saved before
+        lines = [{'label': label, 'kind': kind, 'amount': amount} for label, kind, amount in lines_typed(request.form)]
+    return _no_store(render_template('services/job_quote.html', b=b, token=token, lines=lines, error=error, rules=SV.rules(), sms_on=sms_enabled(),
                                      form=request.form if request.method == 'POST' else None, title=f"Quote for {b['no']}"))
 
 

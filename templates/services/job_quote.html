@@ -24,21 +24,21 @@
                     <input class="form-control" name="line_label" maxlength="80" value="{{ l.label }}" placeholder="{{ 'Part name' if l.kind == 'part' else 'Line' }}" aria-label="Line {{ loop.index }}">
                     <select class="form-control" name="line_kind" aria-label="Line {{ loop.index }} is">
                         <option value="labour" {{ 'selected' if l.kind == 'labour' }}>Work</option><option value="part" {{ 'selected' if l.kind == 'part' }}>Part</option></select>
-                    <input class="form-control" name="line_amount" inputmode="numeric" value="{{ (l.amount|int) if l.amount else '' }}" placeholder="KSh" aria-label="Line {{ loop.index }} amount">
+                    <input class="form-control" name="line_amount" inputmode="decimal" maxlength="20" value="{{ l.amount if l.amount is string else ((l.amount|int) if l.amount else '') }}" placeholder="KSh" aria-label="Line {{ loop.index }} amount">
                 </div>
                 {% endfor %}
             </div>
             <button type="button" class="btn btn-outline-secondary btn-block btn-sm" id="add-line">+ Add a line</button>
             <div class="form-row mt-2">
                 <div class="col-6"><label class="svc-label" for="warranty_work">Warranty, work</label>
-                    <select class="form-control" id="warranty_work" name="warranty_work">{% for w in ['30 days', '60 days', '90 days', 'None'] %}<option {{ 'selected' if w == (b.quote_warranty_work or '30 days') }}>{{ w }}</option>{% endfor %}</select></div>
+                    {% set was = form or {} %}<select class="form-control" id="warranty_work" name="warranty_work">{% for w in ['30 days', '60 days', '90 days', 'None'] %}<option {{ 'selected' if w == (was.warranty_work or b.quote_warranty_work or '30 days') }}>{{ w }}</option>{% endfor %}</select></div>
                 <div class="col-6"><label class="svc-label" for="warranty_part">Warranty, part</label>
-                    <select class="form-control" id="warranty_part" name="warranty_part">{% for w in ['3 months', '6 months', '12 months', '30 days', 'None'] %}<option {{ 'selected' if w == (b.quote_warranty_part or '3 months') }}>{{ w }}</option>{% endfor %}</select></div>
+                    {% set was = form or {} %}<select class="form-control" id="warranty_part" name="warranty_part">{% for w in ['3 months', '6 months', '12 months', '30 days', 'None'] %}<option {{ 'selected' if w == (was.warranty_part or b.quote_warranty_part or '3 months') }}>{{ w }}</option>{% endfor %}</select></div>
             </div>
             <span class="svc-label">Where will you fix it?</span>
             <div class="svc-chips">
                 {% for k, label in [('here', 'Here, today'), ('part', 'Need a part'), ('workshop', 'Workshop')] %}
-                <label class="svc-chip"><input type="radio" name="where" value="{{ k }}" {{ 'checked' if k == (b.quote_where or 'here') }}><span>{{ label }}</span></label>
+                <label class="svc-chip"><input type="radio" name="where" value="{{ k }}" {{ 'checked' if k == ((form or {}).where or b.quote_where or 'here') }}><span>{{ label }}</span></label>
                 {% endfor %}
             </div>
             <div class="svc-sum">
@@ -50,10 +50,10 @@
         </section>
         <section class="svc-card">
             <h2>Get the customer's answer</h2>
-            <button class="btn btn-primary btn-lg btn-block" name="answer" value="send">Send quote to the customer's phone</button>
+            <button class="btn btn-primary btn-lg btn-block" name="answer" value="send">{{ "Send quote to the customer's phone" if sms_on else 'Put it on their booking page' }}</button>
             <button class="btn btn-outline-success btn-block mt-2" name="answer" value="accepted">Customer accepted here, in person</button>
             <button class="btn btn-outline-secondary btn-block mt-2" name="answer" value="declined">Customer declined</button>
-            <p class="svc-note">In person, the customer still gets the quote by SMS so there's a record. If they decline, you leave the item as it was and the call-out covers the check.</p>
+            <p class="svc-note">{% if sms_on %}In person, the customer still gets the quote by SMS so there's a record.{% else %}The quote stays on the customer's booking page as a record.{% endif %} If they decline, leave the item as it was{% if b.amount_paid %}: the call-out fee they paid covers the check{% elif b.upfront_due %} and collect the call-out fee, {{ b.upfront_due|money }}{% endif %}. You don't need lines for that.</p>
         </section>
     </form>
 </div>
