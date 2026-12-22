@@ -60,19 +60,27 @@ def add(product_id, variant_id, quantity, stock):
     return True
 
 
-def set_quantity(line_no, quantity):
-    """line_no counts from 1, like the cart page's line ids for guests."""
+def line_id(product_id, variant_id):
+    """The cart page's id for a guest line. It names the item, not its place in the list: with a place, a second
+    tap on Remove (or an old tab) would take out whatever moved up."""
+    return (product_id << 32) | (variant_id or 0)
+
+
+def set_quantity(line, quantity):
+    """line: see line_id()."""
     lines = items()
-    if 1 <= line_no <= len(lines):
-        if quantity > 0:
-            lines[line_no - 1]['q'] = min(quantity, MAX_QTY)
-        else:
-            del lines[line_no - 1]
-        _save(lines)
+    for it in lines:
+        if line_id(it['p'], it['v']) == line:
+            if quantity > 0:
+                it['q'] = min(quantity, MAX_QTY)
+            else:
+                lines.remove(it)
+            _save(lines)
+            return
 
 
-def remove(line_no):
-    set_quantity(line_no, 0)
+def remove(line):
+    set_quantity(line, 0)
 
 
 def clear():
@@ -81,6 +89,7 @@ def clear():
 
 def merge_into(conn, user_id):
     """After login/sign-up: move the guest lines into the account's cart (added to what is already there)."""
+    from shop.variants import stock_of
     lines = items()
     if not lines:
         return 0
@@ -96,6 +105,10 @@ def merge_into(conn, user_id):
                         ON CONFLICT (user_id, product_id, COALESCE(variant_id, 0))
                         DO UPDATE SET quantity = carts.quantity + excluded.quantity''',
                      (user_id, it['p'], it['v'], it['q']))
+        stock = stock_of(conn, it['p'], it['v'])
+        if stock > 0:                    # both carts together: not more than we have
+            conn.execute('''UPDATE carts SET quantity = ? WHERE user_id = ? AND product_id = ? AND COALESCE(variant_id, 0) = ?
+                            AND quantity > ?''', (stock, user_id, it['p'], it['v'] or 0, stock))
         moved += 1
     clear()
     return moved

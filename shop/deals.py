@@ -154,11 +154,11 @@ def apply_deal_prices(conn, rows, user_id):
     out = []
     for r in rows:
         item = dict(r)
-        item['deal'] = None
+        item['deal'], item['deal_over'] = None, False
         if item.get('deal_id'):
             price, info = deal_cart_price(conn, item['deal_id'], user_id)
             if price is None:
-                item['deal_id'] = None                    # deal over: back to the normal price
+                item['deal_id'], item['deal_over'] = None, True      # back to the normal price; the cart says why
             else:
                 item['normal_price'] = item['price']
                 item['price'] = price

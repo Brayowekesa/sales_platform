@@ -101,6 +101,13 @@ def resolve_choice(conn, product_id, form):
 
 
 # ---------------------------------------------------------------- stock in and out
+def stock_of(conn, product_id, variant_id):
+    """How many are left of a product, or of one of its sizes/colours."""
+    row = conn.execute('SELECT stock FROM product_variants WHERE id = ? AND product_id = ?', (variant_id, product_id)).fetchone() \
+        if variant_id else conn.execute('SELECT stock FROM products WHERE id = ?', (product_id,)).fetchone()
+    return (row[0] or 0) if row else 0
+
+
 def take_stock(conn, product_id, variant_id, quantity):
     """Take items out of stock in one step, only if enough is left. Returns False if not."""
     if variant_id:
