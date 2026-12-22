@@ -227,7 +227,7 @@ def admin_order_details(order_id):
                            can_refund=roles.can_refund(current_user),
                            status_is_final=not S.allowed_next(order.get('status')),
                            payment_label=S.PAYMENT_LABELS.get(order.get('payment_status') or S.UNPAID, order.get('payment_status')),
-                           refund_methods=order_money.REFUND_METHODS, payments=payments,
+                           refund_methods={k: v for k, v in order_money.REFUND_METHODS.items() if k != 'wallet' or not order['is_guest']}, payments=payments,
                            payment_labels=payment_records.LABELS, title=f'Order #{order_id}')
 
 
@@ -312,7 +312,7 @@ def admin_record_refund(order_id):
     try:
         with get_db_connection() as conn:
             left = order_money.record_refund(conn, order_id, request.form.get('amount'), request.form.get('method'),
-                                             request.form.get('reference'), current_user.id)
+                                             request.form.get('reference'), current_user.id, seen_due=request.form.get('seen_due'))
             conn.commit()
     except order_money.RefundError as e:
         flash(str(e), 'warning')

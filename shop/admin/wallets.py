@@ -47,9 +47,11 @@ def admin_wallet(user_id):
                     if action == 'topup':
                         new_balance = wallet.top_up(conn, user_id, amount, reference, current_user.id, note)
                     elif action == 'payback':
-                        new_balance = wallet.pay_back(conn, user_id, amount, reference, current_user.id, note)
+                        new_balance = wallet.pay_back(conn, user_id, amount, reference, current_user.id, note,
+                                                      seen=request.form.get('seen_balance'))
                     else:
-                        new_balance = wallet.correct(conn, user_id, amount, current_user.id, note)
+                        new_balance = wallet.correct(conn, user_id, amount, current_user.id, note,
+                                                     seen=request.form.get('seen_balance'))
             except wallet.WalletError as e:
                 error = str(e)
         if error:
@@ -58,6 +60,7 @@ def admin_wallet(user_id):
             log_activity(f'Admin wallet {action}', user_id=current_user.id,
                          details=f"Customer ID: {user_id}, KSh {amount}" + (f", ref {wallet.clean_reference(reference)}" if reference else '')
                          + f", new balance KSh {new_balance:,.2f}")
+            wallet.tell_customer(user_id, action, amount, new_balance, reference if action != 'fix' else None, note)
             flash(f"{ACTIONS[action]}. {customer['username']}'s wallet now has KSh {new_balance:,.2f}.", 'success')
         return redirect(url_for('admin.admin_wallet', user_id=user_id))
     with get_db_connection() as conn:

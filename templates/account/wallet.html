@@ -60,7 +60,7 @@
         {% if history %}
         <ul class="list-unstyled credit-history mb-0">
             {% for h in history %}
-            <li><span>{{ h.note or h.label }}<small class="d-block text-muted">{{ h.created_at|localtime('%d %b %Y') }}{% if h.order_id %} · <a href="{{ url_for('orders.order_details', order_id=h.order_id) }}">order #{{ h.order_id }}</a>{% endif %}</small></span><strong class="{{ 'text-success' if h.amount > 0 else 'text-muted' }}">{{ '+' if h.amount > 0 else '-' }} {{ h.amount|abs|money }}</strong></li>
+            <li><span>{{ h.note or h.label }}<small class="d-block text-muted">{{ h.created_at|localtime('%d %b %Y') }}{% if h.order_id %} · <a href="{{ url_for('orders.order_details', order_id=h.order_id) }}">See the order</a>{% endif %}</small></span><strong class="{{ 'text-success' if h.amount > 0 else 'text-muted' }}">{{ '+' if h.amount > 0 else '-' }} {{ h.amount|abs|money }}<small class="d-block text-muted font-weight-normal text-right">left: {{ h.after|money }}</small></strong></li>
             {% endfor %}
         </ul>
         {% else %}
