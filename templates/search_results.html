@@ -8,14 +8,45 @@
     <div class="page-head">
         {% if query %}
         <h1 class="page-heading">Results for "{{ query }}"</h1>
-        <p class="page-sub">{% if results %}{{ total_results }} product{{ '' if total_results == 1 else 's' }} found{% else %}Nothing matched your search{% endif %}</p>
+        {% if partial %}
+        <p class="page-sub">Nothing matches all of those words. These are close:</p>
+        {% elif corrected %}
+        <p class="page-sub">Showing results for <strong>{{ corrected }}</strong></p>
+        {% elif not results %}
+        <p class="page-sub">Nothing matched your search</p>
+        {% endif %}
         {% else %}
         <h1 class="page-heading">Search</h1>
         <p class="page-sub">Find phones, kitchen items, clothes, school supplies and more.</p>
         {% endif %}
     </div>
 
+    {% if services %}
+    <div class="search-services">
+        <span>Need a technician?</span>
+        {% for s in services %}<a href="{{ url_for('services.book', slug=s.slug) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-tools mr-1" aria-hidden="true"></i> {{ s.name }}</a>{% endfor %}
+    </div>
+    {% endif %}
+
     {% if results %}
+        {# Phones: change the search without going back (computers have the box in the header) #}
+        <form class="home-search d-lg-none" action="{{ url_for('store.search') }}" method="GET" role="search">
+            <input type="search" name="query" value="{{ query }}" placeholder="Search products" aria-label="Search products" enterkeyhint="search" maxlength="100">
+            <button type="submit" aria-label="Search"><i class="fas fa-search" aria-hidden="true"></i></button>
+        </form>
+        <form method="GET" action="{{ url_for('store.search') }}" class="sort-form search-sort">
+            <input type="hidden" name="query" value="{{ query }}">
+            <span class="sort-count">{{ total_results }} product{{ '' if total_results == 1 else 's' }}</span>
+            {% if total_results > 1 %}
+            <label for="search-sort" class="sr-only">Sort products</label>
+            <select name="sort" id="search-sort" class="form-control form-control-sm js-autosubmit">
+                {% for key, label in [('best', 'Best match'), ('price_low', 'Price: low to high'), ('price_high', 'Price: high to low')] %}
+                <option value="{{ key }}"{% if current_sort == key %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <noscript><button class="btn btn-sm btn-outline-secondary">Sort</button></noscript>
+            {% endif %}
+        </form>
         <div class="row product-grid-5-per-line mx-n2">
             {% for product in results %}
             <div class="col-6 col-sm-4 col-md-4 col-lg-custom-5 mb-3 px-2">
