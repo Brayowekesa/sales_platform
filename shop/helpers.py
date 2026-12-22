@@ -167,7 +167,13 @@ def product_photos(conn, product_id, main_image):
 
 
 def _delete_upload(path):
+    """Delete a photo nothing uses any more. Call it after the commit: a photo another product (an import
+    can give the same one to several), or a home page banner, still shows is kept."""
     if path and path != DEFAULT_PRODUCT_IMAGE and path.startswith('uploads/'):
+        with get_db_connection() as conn:
+            if conn.execute('''SELECT 1 FROM products WHERE image = ? UNION SELECT 1 FROM product_images WHERE path = ?
+                               UNION SELECT 1 FROM promotions WHERE image_path = ?''', (path, path, path)).fetchone():
+                return
         full = os.path.join(current_app.static_folder, path)
         if os.path.isfile(full):
             try:
@@ -198,10 +204,11 @@ def save_product_photos(product_id):
             return
         photos = product_photos(conn, product_id, row['image'])
         # 1. remove (only photos that belong to this product)
+        removed = []
         for path in request.form.getlist('remove_photo'):
             if path in photos:
                 photos.remove(path)
-                _delete_upload(path)
+                removed.append(path)
         # 2. add new uploads
         skipped = 0
         for f in request.files.getlist('photos'):
@@ -233,6 +240,14 @@ def save_product_photos(product_id):
         conn.executemany('INSERT INTO product_images (product_id, path, sort_order) VALUES (?, ?, ?)',
                          [(product_id, p, i) for i, p in enumerate(photos[1:])])
         conn.commit()
+    for path in removed:
+        _delete_upload(path)
+
+
+def photos_lost_note():
+    """The form is shown again with a mistake to fix: a browser can't keep the chosen photos, so say so."""
+    if any(f and f.filename for f in request.files.values()):
+        flash('Fix the fields marked below, then choose the photos again: the browser does not keep them.', 'warning')
 
 
 SHOP_SETTING_FIELDS = [

@@ -13,7 +13,7 @@
     <a href="{{ url_for('admin.admin_products') }}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left mr-1" aria-hidden="true"></i> All products</a>
 {% endcall %}
 
-<form method="POST" enctype="multipart/form-data">
+<form method="POST" enctype="multipart/form-data" class="js-once">
     {{ form.hidden_tag() }}
     <div class="form-layout">
         <div>

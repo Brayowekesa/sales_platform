@@ -17,6 +17,7 @@ from shop.images import save_clean_image
 from shop.variants import load_variants, parse_admin_form, save_admin_variants, summaries
 
 from shop.admin import bp
+from shop.helpers import photos_lost_note
 from shop.admin.promos import _dates_ok, _local_to_utc, _utc_to_input
 
 
@@ -187,6 +188,8 @@ def admin_add_product():
             flash('Could not add product. Please try again; the details are in the server log.', 'danger')
             log_activity("Admin add product failed", user_id=current_user.id, details=str(e))
             
+    if request.method == 'POST':
+        photos_lost_note()
     return render_template('admin/add_edit_product.html', form=form, title='Add Product', action='Add',
                            variant_rows=variant_rows,
                            photos=[], max_photos=MAX_PRODUCT_PHOTOS, max_upload_mb=max_upload_mb())
@@ -236,15 +239,6 @@ def admin_edit_product(product_id):
             if form.image.data and form.image.data.filename: # Check if a new file was actually uploaded
                 image_file = form.image.data
                 if valid_photo_upload(image_file):
-                    # Optional: Delete old image file if it's not default.jpg and different
-                    if product['image'] and product['image'] != 'uploads/default.jpg':
-                        old_image_path = os.path.join(current_app.config['UPLOAD_FOLDER'], os.path.basename(product['image']))
-                        if os.path.exists(old_image_path):
-                            try:
-                                os.remove(old_image_path)
-                            except OSError as ose:
-                                current_app.logger.error(f"Error deleting old image {old_image_path}: {ose}")
-                    
                     filename = f"{uuid.uuid4().hex[:8]}_{secure_filename(image_file.filename)}"
                     try:
                         save_clean_image(image_file, os.path.join(current_app.config['UPLOAD_FOLDER'], filename))
@@ -291,6 +285,8 @@ def admin_edit_product(product_id):
                 alerts = apply_price_change(conn, product_id, product, current_price_val, db_original_price, stock_val)
                 conn.commit()
             save_product_photos(product_id)
+            if image_filename != product['image']:
+                _delete_upload(product['image'])          # replaced, and only once the new one is saved
             if status == ACTIVE:      # no "back in stock" or price-drop emails for hidden products
                 send_wishlist_alerts(product_id, alerts)
             flash('Product updated successfully!', 'success')
@@ -317,6 +313,8 @@ def admin_edit_product(product_id):
         form.status.data = product.get('status') or ACTIVE
         # form.image.data is not set for FileField on GET
 
+    if request.method == 'POST':
+        photos_lost_note()
     with get_db_connection() as conn:
         photos = product_photos(conn, product_id, product.get('image'))
         if variant_rows is None:   # opening the form (a failed save shows what was typed instead)
@@ -354,24 +352,13 @@ def admin_delete_product(product_id):
                 log_activity("Admin archived product", user_id=current_user.id, details=f"Product ID: {product_id}")
                 return redirect(url_for('admin.admin_products'))
             product_data = conn.execute("SELECT image FROM products WHERE id = ?", (product_id,)).fetchone()
-            for extra in conn.execute('SELECT path FROM product_images WHERE product_id = ?', (product_id,)).fetchall():
-                _delete_upload(extra['path'])
-            if product_data:
-                # Delete associated image file if not default
-                if product_data['image'] and product_data['image'] != 'uploads/default.jpg':
-                    image_filename = product_data['image'].split('/')[-1] # Get filename part
-                    image_file_path = os.path.join(current_app.config['UPLOAD_FOLDER'], image_filename)
-                    if os.path.exists(image_file_path):
-                        try:
-                            os.remove(image_file_path)
-                        except OSError as e:
-                            current_app.logger.exception(f"Error deleting image file {image_file_path}: {e}")
-                            flash('Could not delete image file. Please try again; the details are in the server log.', 'warning')
-            
+            photos = product_photos(conn, product_id, product_data['image'] if product_data else None)
             # The 'ON DELETE CASCADE' or 'ON DELETE SET NULL' in your DB schema 
             # should handle carts, reviews, wishlists. Order_items might be set to SET NULL.
             conn.execute("DELETE FROM products WHERE id = ?", (product_id,))
             conn.commit()
+        for path in photos:
+            _delete_upload(path)
         flash('Product deleted successfully.', 'success')
         log_activity("Admin deleted product", user_id=current_user.id, details=f"Product ID: {product_id}")
     except IntegrityError as e: 
@@ -551,16 +538,6 @@ def admin_edit_promotion(promo_id):
         if form.image.data and form.image.data.filename: 
             image_file = form.image.data
             if valid_photo_upload(image_file):
-                if promotion_data_dict['image_path']: # If there was an old image
-                    # Define BASE_DIR or get from current_app.config
-                    base_dir = os.path.dirname(current_app.static_folder) 
-                    old_image_full_path = os.path.join(base_dir, 'static', promotion_data_dict['image_path'])
-                    if os.path.exists(old_image_full_path) and "default" not in promotion_data_dict['image_path'].lower() : # Don't delete default
-                        try:
-                            os.remove(old_image_full_path)
-                        except OSError as e_remove:
-                            current_app.logger.exception(f"Error deleting old promotion image {old_image_full_path}: {e_remove}")
-                
                 filename = f"{uuid.uuid4().hex[:8]}_{secure_filename(image_file.filename)}"
                 promotions_folder = current_app.config.get('PROMOTIONS_UPLOAD_FOLDER', os.path.join(current_app.static_folder, 'uploads', 'promotions'))
                 os.makedirs(promotions_folder, exist_ok=True)
@@ -596,6 +573,8 @@ def admin_edit_promotion(promo_id):
                                                             'promo_price', 'discount_text', 'is_active', 'display_order'))
                      + (_local_to_utc(form.starts_at.data), _local_to_utc(form.ends_at.data), promo_id))
                 conn.commit()
+            if new_image_filename_for_db != promotion_data_dict['image_path']:
+                _delete_upload(promotion_data_dict['image_path'])      # replaced, and only once the new one is saved
             flash('Promotion updated successfully!', 'success')
             # log_activity("Admin edited promotion", user_id=current_user.id, details=f"Promotion ID: {promo_id}")
             return redirect(url_for('admin.admin_promotions'))
@@ -644,17 +623,10 @@ def admin_delete_promotion(promo_id):
     try:
         with get_db_connection() as conn:
             promotion_data = conn.execute("SELECT image_path FROM promotions WHERE id = ?", (promo_id,)).fetchone()
-            if promotion_data and promotion_data['image_path']:
-                image_file_path = os.path.join(current_app.static_folder, promotion_data['image_path'])
-                if os.path.exists(image_file_path):
-                    try:
-                        os.remove(image_file_path)
-                    except OSError as e:
-                        current_app.logger.exception(f"Error deleting promotion image file {image_file_path}: {e}")
-                        flash('Could not delete image file. Please try again; the details are in the server log.', 'warning')
-            
             conn.execute("DELETE FROM promotions WHERE id = ?", (promo_id,))
             conn.commit()
+        if promotion_data:
+            _delete_upload(promotion_data['image_path'])
         flash('Promotion deleted successfully.', 'success')
         log_activity("Admin deleted promotion", user_id=current_user.id, details=f"Promotion ID: {promo_id}")
     except Exception as e:
