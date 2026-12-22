@@ -8,8 +8,10 @@ from flask_login import current_user, login_required
 from shop.admin import bp
 from shop.jobs import close_deals_from_web
 from shop.db import get_db_connection
-from shop.deals import TierError, close_deal, deal_info, default_end, parse_tiers, tiers_text, utc_now_str
-from shop.helpers import SHOP_TZ, to_local
+from shop.deals import NOT_COUNTED, TierError, close_deal, deal_info, default_end, parse_tiers, tiers_text, utc_now_str
+from shop.helpers import SHOP_TZ, localtime_filter, to_local
+from shop.notifications import notify_order_event
+from shop.payments import record_order_status
 from shop.security import admin_required, log_activity
 
 
@@ -89,11 +91,22 @@ def admin_end_deal(deal_id):
     return redirect(url_for('admin.admin_deals'))
 
 
+def tell_buyers_of_new_end(conn, deal_id, ends_at):
+    """People who already ordered wait longer when a deal is extended: note it on their orders. Returns the order ids."""
+    marks = ', '.join('?' for _ in NOT_COUNTED)
+    ids = [r['id'] for r in conn.execute(f'''SELECT DISTINCT o.id FROM orders o JOIN order_items oi ON oi.order_id = o.id
+                                             WHERE oi.deal_id = ? AND o.status NOT IN ({marks})''', (deal_id, *NOT_COUNTED)).fetchall()]
+    for oid in ids:
+        record_order_status(conn, oid, 'Deal extended', f'The Pamoja deal now ends on {localtime_filter(ends_at)}, so more people can join '
+                            'and lower your price. We send your order after that.')
+    return ids
+
+
 @bp.route('/deals/<int:deal_id>/extend', methods=['POST'])
 @login_required
 @admin_required
 def admin_extend_deal(deal_id):
-    ends_at = _local_input_to_utc(request.form.get('ends_at'))
+    ends_at, waiting = _local_input_to_utc(request.form.get('ends_at')), []
     with get_db_connection() as conn:
         deal = conn.execute("SELECT ends_at FROM group_deals WHERE id = ? AND status = 'active'", (deal_id,)).fetchone()
         current = deal and (deal['ends_at'] if isinstance(deal['ends_at'], str) else deal['ends_at'].strftime('%Y-%m-%d %H:%M:%S'))
@@ -103,7 +116,10 @@ def admin_extend_deal(deal_id):
             flash('The new end time must be later than the current one (deals can only be extended).', 'warning')
         else:
             conn.execute('UPDATE group_deals SET ends_at = ? WHERE id = ?', (ends_at, deal_id))
+            waiting = tell_buyers_of_new_end(conn, deal_id, ends_at)
             conn.commit()
             log_activity('Admin extended Pamoja deal', user_id=current_user.id, details=f'Deal {deal_id} until {ends_at} UTC')
-            flash('Deal extended.', 'success')
+            flash('Deal extended.' + (f' {len(waiting)} waiting order(s) were told.' if waiting else ''), 'success')
+    for oid in waiting:
+        notify_order_event(oid, 'deal_extended')
     return redirect(url_for('admin.admin_deals'))

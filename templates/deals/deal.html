@@ -35,13 +35,15 @@
                     <i class="far fa-clock"></i> Ends in <strong class="deal-countdown-value">{{ (deal.seconds_left // 86400) }}d {{ (deal.seconds_left % 86400) // 3600 }}h</strong>
                     <span class="text-muted">({{ deal.ends_at|localtime }})</span>
                 </div>
-                {% if deal.stock > 0 %}
+                {% if deal.left_for_me < 1 %}
+                <p class="deal-ended"><i class="fas fa-check-circle" aria-hidden="true"></i> You're in, with the most one person can order ({{ deal.max_per_buyer }}). Share the deal to bring your price down.</p>
+                {% elif deal.stock > 0 %}
                 <form method="POST" action="{{ url_for('deals.join_deal', deal_id=deal.id) }}" class="deal-join{{ ' has-variants' if variants }}" id="deal-join-form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     {% if variants %}{{ variant_picker(variants, options, 'dv') }}{% endif %}
                     <label for="deal-qty" class="sr-only">Quantity</label>
                     <select id="deal-qty" name="quantity" class="form-control">
-                        {% for n in range(1, [deal.max_per_buyer, deal.stock]|min + 1) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
+                        {% for n in range(1, [deal.left_for_me, deal.stock]|min + 1) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
                     </select>
                     <button class="btn btn-cart btn-lg flex-fill deal-join-btn"><i class="fas fa-users mr-1" aria-hidden="true"></i> {{ 'Add more' if deal.joined else 'Join' }} · {{ deal.join_price|money }}</button>
                 </form>
@@ -55,7 +57,7 @@
                     <a href="{{ url_for('store.product_details', product_id=deal.product_id) }}">See the product</a></div>
             {% endif %}
 
-            {% if deal.is_open and deal.stock > 0 %}
+            {% if deal.is_open and deal.stock > 0 and deal.left_for_me > 0 %}
             {# Phones: the join button stays in reach while reading the price steps #}
             <div class="buy-bar d-md-none" role="region" aria-label="Join this deal">
                 <div class="buy-bar-price">

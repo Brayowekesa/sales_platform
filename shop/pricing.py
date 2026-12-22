@@ -103,7 +103,8 @@ def apply_price_change(conn, product_id, old, new_price, new_original, new_stock
     alerts = []
     # Only a real drop: lower than the current price AND lower than anything in the last 30 days
     # (raising the price for a day and dropping it back is not a "price drop")
-    if old is not None and float(new_price) < float(old['price']) - 0.005 and \
+    # and only when there is something to buy (a sold-out one gets "back in stock" later)
+    if old is not None and (new_stock or 0) > 0 and float(new_price) < float(old['price']) - 0.005 and \
             (lowest_before is None or float(new_price) < lowest_before - 0.005):
         alerts.append(('price_drop', lowest_before if lowest_before is not None else float(old['price'])))
     if old is not None and (old['stock'] or 0) <= 0 and (new_stock or 0) > 0:
@@ -164,7 +165,7 @@ def send_wishlist_alerts(product_id, alerts):
         product = conn.execute('SELECT * FROM products WHERE id = ?', (product_id,)).fetchone()
         people = conn.execute('''SELECT u.id, u.email, u.username, u.phone FROM wishlists w JOIN users u ON u.id = w.user_id
                                  WHERE w.product_id = ?''', (product_id,)).fetchall()
-    if not product or not people:
+    if not product or product['status'] != 'active' or not people:      # hidden from customers: nothing to tell
         return
     product = dict(product)
     kind, old_price = alerts[0]

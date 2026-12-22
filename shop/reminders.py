@@ -5,7 +5,9 @@ default 6) gets ONE email (and SMS, if SMS is set up) listing what's still in st
 straight back to the cart. Rules that keep it from being annoying:
 - at most one reminder per customer per week, and none for carts older than a week;
 - staff accounts and customers who tapped "stop reminders" are skipped;
-- nothing is sent if everything in the cart has sold out.
+- nothing is sent if everything in the cart has sold out;
+- nothing is sent at night (before 8:00 or after 20:00 shop time);
+- the promo code is only mentioned to customers who can really use it.
 
 Sending runs from `flask --app app send-cart-reminders` (cron, every 30 minutes) and, so it
 still works without cron, at most every 15 minutes in the background when someone browses the shop.
@@ -18,7 +20,7 @@ from flask import current_app, has_request_context, render_template
 from itsdangerous import BadSignature, URLSafeSerializer
 
 from shop.db import get_db_connection
-from shop.helpers import get_shop_settings, money_filter, product_img, public_url
+from shop.helpers import SHOP_TZ, get_shop_settings, money_filter, product_img, public_url
 
 DEFAULT_HOURS = 6
 REMIND_AGAIN_DAYS = 7          # at most one reminder per customer in this many days
@@ -26,6 +28,7 @@ FORGET_CART_DAYS = 7           # carts untouched for longer than this are left a
 COUNTS_AS_RECOVERED_DAYS = 7   # an order this soon after a reminder counts as "came back"
 RUN_EVERY_MINUTES = 15         # background run while people browse
 MAX_PER_RUN = 200
+DAYTIME = (8, 20)              # shop time: from 8:00 until 20:00
 
 
 def _utc(delta):
@@ -39,6 +42,10 @@ def reminder_hours(settings=None):
         return max(0, min(int(value), 168))
     except (TypeError, ValueError):
         return DEFAULT_HOURS
+
+
+def is_daytime():
+    return DAYTIME[0] <= datetime.now(SHOP_TZ).hour < DAYTIME[1]
 
 
 def _serializer():
@@ -71,12 +78,16 @@ def due_customers(conn, hours):
     return [r['user_id'] for r in rows]
 
 
-def _promo_line(conn, code):
-    """'Use code KARIBU10 for 10% off.' if the code in Shop settings can be used right now, else ''."""
+def _promo_line(conn, code, user_id, lines):
+    """'Use code KARIBU10 for 10% off.' if this customer can use the code in Shop settings on this cart, else ''."""
     from shop import promos
     promo = promos.find(conn, code) if code else None
     if not promo or promos.status(promo)[0] != 'Active':
         return '', None
+    try:
+        promos.check(conn, code, user_id, sum(i['price'] * i['quantity'] for i in lines if not i['deal']))
+    except promos.PromoError:
+        return '', None                          # e.g. first orders only, or their cart is below the minimum
     return f"Use code {promo['code']} for {promos.describe(promo).lower() if promo['kind'] == 'free_delivery' else promos.describe(promo)}.", promo['code']
 
 
@@ -96,12 +107,12 @@ def _send_due():
     settings = get_shop_settings()
     hours = reminder_hours(settings)
     can_email, can_sms = mail_configured(), sms_enabled()
-    if not hours or not (can_email or can_sms):
+    if not hours or not (can_email or can_sms) or not is_daytime():
         return 0
     site = current_app.config['SITE_NAME']
     jobs = []
     with get_db_connection() as conn:
-        promo_text, promo_code = _promo_line(conn, (settings.get('cart_reminder_code') or '').strip().upper())
+        wanted_code = (settings.get('cart_reminder_code') or '').strip().upper()
         for user_id in due_customers(conn, hours):
             user = conn.execute('SELECT id, username, email, phone, confirmed FROM users WHERE id = ?', (user_id,)).fetchone()
             lines = [i for i in cart_lines(conn, user_id) if not i['problem'] and i['stock'] > 0]
@@ -109,6 +120,7 @@ def _send_due():
             phone = user['phone'] if can_sms else None
             if not lines or not (email or phone):
                 continue
+            promo_text, promo_code = _promo_line(conn, wanted_code, user_id, lines)
             # record first (in the same step as the check), so two runs can't both send it
             claimed = conn.execute('''INSERT INTO cart_reminders (user_id, channels, items, cart_value)
                                       SELECT ?, ?, ?, ? WHERE NOT EXISTS

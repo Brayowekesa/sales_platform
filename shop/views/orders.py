@@ -307,8 +307,11 @@ def checkout():
             if item['deal']:
                 per_deal[item['deal_id']] = per_deal.get(item['deal_id'], 0) + item['quantity']
         for item in cart_items_raw:
-            if item['deal'] and per_deal[item['deal_id']] > item['deal']['max_per_buyer']:
-                flash(f"The Pamoja deal for {item['name']} allows {item['deal']['max_per_buyer']} per person - please lower the quantity in your cart.", 'warning')
+            if item['deal'] and per_deal[item['deal_id']] > item['deal']['left_for_me']:
+                had = item['deal']['max_per_buyer'] - item['deal']['left_for_me']
+                flash(f"The Pamoja deal for {item['name']} allows {item['deal']['max_per_buyer']} per person"
+                      + (f' and you have already ordered {had}' if had else '')
+                      + (' - please lower the quantity in your cart.' if item['deal']['left_for_me'] else ' - please remove it from your cart.'), 'warning')
                 return redirect(url_for('cart.view_cart'))
         # Tuma kwa Mama: the recipient becomes the order's contact (rider calls them, they get the PIN)
         is_gift = bool(form.is_gift.data)
@@ -507,7 +510,11 @@ def promo_link(code):
         promo = promos.find(conn, code)
     if promo and promos.status(promo)[0] in ('Active', 'Scheduled'):
         session['promo_code'] = promo['code']
-        flash(f"Code {promo['code']} saved: {promos.describe(promo)}. It's added at checkout.", 'success')
+        starts = localtime_filter(promo['starts_at']) if promos.status(promo)[0] == 'Scheduled' else None
+        rules = [text for on, text in ((promo['first_order_only'], 'for your first order'),
+                                       (promo['min_order'], f"when you spend KSh {promo['min_order'] or 0:,.0f} or more")) if on]
+        flash(f"Code {promo['code']} saved: {promos.describe(promo)}{', ' if rules else ''}{' and '.join(rules)}. "
+              + (f'It works from {starts}.' if starts else "It's added at checkout."), 'success')
     else:
         flash("That promo code isn't available any more.", 'warning')
     return redirect(url_for('store.index'))
