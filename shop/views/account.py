@@ -304,6 +304,7 @@ def logout_everywhere():
     with get_db_connection() as conn:
         end_other_sessions(conn, current_user.id)
     log_activity('Logged out everywhere', user_id=current_user.id)
+    session.clear()                      # as models.forget_this_person
     logout_user()
     flash('You have been logged out on all devices. Log in again on this one.', 'success')
     return redirect(url_for('auth.login'))

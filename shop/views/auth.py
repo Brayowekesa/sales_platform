@@ -7,14 +7,14 @@ import time
 from datetime import datetime, timedelta
 from markupsafe import Markup
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
-from flask_login import current_user, login_required, login_user, logout_user
+from flask_login import current_user, login_required, login_user
 from itsdangerous import BadSignature
 from werkzeug.security import check_password_hash, generate_password_hash
 from shop import guest_cart, referrals
 from shop.db import IntegrityError, get_db_connection
 from shop.extensions import token_serializer
 from shop.forms import LoginCodeForm, LoginCodeRequestForm, LoginForm, RegistrationForm, RequestResetForm, ResetPasswordForm, VerifyEmailForm
-from shop.models import end_other_sessions, load_user
+from shop.models import end_other_sessions, forget_this_person, load_user
 from shop.notifications import _password_fingerprint, send_account_exists_email, send_login_code_email, send_password_reset_email, send_verification_email
 from shop.security import LOGIN_LOCK_MINUTES, LOGIN_MAX_FAILS_PER_ACCOUNT, LOGIN_MAX_FAILS_PER_ACCOUNT_ALL, LOGIN_MAX_FAILS_PER_IP, clear_rate_events, client_ip, is_safe_next_url, log_activity, rate_limited, record_rate_event
 
@@ -454,7 +454,7 @@ def login_email_enter():
 @login_required
 def logout():
     log_activity('Logged out', user_id=current_user.id)
-    logout_user()
+    forget_this_person()
     flash('You have been logged out.', 'success')
     return redirect(url_for('auth.login'))
 
