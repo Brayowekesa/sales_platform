@@ -564,6 +564,9 @@ def _plan_group(conn, members, db_skus):
 
     # An existing product: what changes?
     plan['product_id'] = product['id']
+    if product['status'] != 'active':
+        first['notes'].append(f'This product is {"a draft" if product["status"] == "draft" else "archived"}: customers '
+                              "won't see it until you put it on sale on its product page.")
     existing = [dict(v) for v in conn.execute('SELECT * FROM product_variants WHERE product_id = ? AND is_active = 1 ORDER BY sort_order, id',
                                               (product['id'],)).fetchall()]
     price = plan['price'] if plan['price'] is not None else float(product['price'])

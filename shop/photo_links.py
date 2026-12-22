@@ -5,12 +5,15 @@ Safety: only http(s) on the normal ports, never addresses inside the shop's own 
 short timeouts; and the picture is decoded and saved fresh by Pillow (save_clean_image), so
 what lands in static/uploads is always a real image.
 """
+import hashlib
 import io
 import ipaddress
 import os
 import re
 import secrets
 import socket
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import urljoin, urlparse
 
 import requests
@@ -20,6 +23,9 @@ MAX_BYTES = 8 * 1024 * 1024
 MAX_REDIRECTS = 3
 TIMEOUT = (5, 15)                 # connect, read (seconds)
 MAX_PER_IMPORT = 300
+PARALLEL = 6                      # downloads at the same time
+MAX_SECONDS = 45                  # no new download starts after this, so the page always answers
+TOO_SLOW = 'the photos took too long - import the same file again to get the rest'
 
 _DRIVE = re.compile(r'^https://drive\.google\.com/(?:file/d/|open\?id=|uc\?(?:[^#]*&)?id=)([\w-]{10,})')
 _DROPBOX = re.compile(r'^(https://www\.dropbox\.com/[^?#]+)(\?.*)?$')
@@ -67,9 +73,9 @@ class _Upload:
         self.stream = io.BytesIO(data)
 
 
-def download(url, upload_folder):
-    """Fetch one picture into upload_folder. Returns 'uploads/<new name>'; raises PhotoLinkError."""
-    from shop.images import save_clean_image
+def _get(url, stop_at):
+    """Fetch one picture's bytes, giving up at `stop_at` (time.monotonic) even from a site that drips them slowly.
+    Raises PhotoLinkError."""
     url = direct_link(url.strip())
     for _ in range(MAX_REDIRECTS + 1):
         _check_address(url)
@@ -102,46 +108,77 @@ def download(url, upload_folder):
                 data.extend(chunk)
                 if len(data) > MAX_BYTES:
                     raise PhotoLinkError('the picture is bigger than 8 MB')
+                if time.monotonic() > stop_at:
+                    raise PhotoLinkError(TOO_SLOW)
         except requests.RequestException:
             raise PhotoLinkError('the download was cut off')
-    name = f'import_{secrets.token_hex(8)}.png'
-    path = os.path.join(upload_folder, name)
+    return bytes(data)
+
+
+def _saved(url, upload_folder):
+    """The photo already downloaded from this link by an earlier import, or None. The file is named after the
+    link, so importing the same sheet again neither downloads nor stores the photo twice."""
+    base = _name(url)
+    return next((f'uploads/{base}{ext}' for ext in ('.jpg', '.png', '.webp', '.gif')
+                 if os.path.isfile(os.path.join(upload_folder, base + ext))), None)
+
+
+def _name(url):
+    return 'import_' + hashlib.sha256(direct_link(url.strip()).encode()).hexdigest()[:24]
+
+
+def _save(url, data, upload_folder):
+    """Decode the picture and save it fresh. Returns 'uploads/<name>'; raises PhotoLinkError."""
+    from PIL import Image
+    from shop.images import save_clean_image
+    tmp = os.path.join(upload_folder, f'.{secrets.token_hex(8)}.tmp')
     try:
-        save_clean_image(_Upload(bytes(data)), path)
+        save_clean_image(_Upload(data), tmp)
+        with Image.open(tmp) as im:                       # the right extension for the format Pillow saved
+            ext = {'JPEG': '.jpg', 'WEBP': '.webp', 'GIF': '.gif'}.get(im.format, '.png')
+        name = _name(url) + ext
+        os.replace(tmp, os.path.join(upload_folder, name))
     except ValueError:
         raise PhotoLinkError("the link isn't a picture the shop can read (JPG, PNG, WebP or GIF)")
-    # keep the right extension for the format Pillow saved
-    from PIL import Image
-    with Image.open(path) as im:
-        ext = {'JPEG': '.jpg', 'WEBP': '.webp', 'GIF': '.gif'}.get(im.format, '.png')
-    if ext != '.png':
-        final = name[:-4] + ext
-        os.replace(path, os.path.join(upload_folder, final))
-        name = final
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
     return f'uploads/{name}'
 
 
 def fetch_for_import(parsed, upload_folder):
     """Download every web-link photo in an import (before it is applied) and put the saved file name
-    in its place. The same link is downloaded once. Returns {line: problem} for links that failed;
-    those rows are imported without the photo."""
-    problems, done, count = {}, {}, 0
+    in its place. The same link is downloaded once, several links at a time, for MAX_SECONDS at most.
+    Returns {line: problem} for links that failed; those rows are imported without the photo."""
+    links = list(dict.fromkeys(v for v in (str(r['cells'].get('image_url') or '').strip() for r in parsed['rows']) if is_link(v)))
+    done = {link: path for link in links if (path := _saved(link, upload_folder))}
+    todo = [link for link in links if link not in done]
+    for link in todo[MAX_PER_IMPORT:]:
+        done[link] = PhotoLinkError(f'only {MAX_PER_IMPORT} new photo links per import - import the same file again to get the rest')
+    stop_at = time.monotonic() + MAX_SECONDS
+
+    def fetch(link):
+        if time.monotonic() > stop_at:
+            raise PhotoLinkError(TOO_SLOW)
+        return _get(link, stop_at + 10)
+
+    with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
+        jobs = {pool.submit(fetch, link): link for link in todo[:MAX_PER_IMPORT]}
+        for job in as_completed(jobs):                      # saved one at a time, here: Pillow's warning filter isn't thread-safe
+            link = jobs.pop(job)
+            try:
+                done[link] = _save(link, job.result(), upload_folder)
+            except PhotoLinkError as e:
+                done[link] = e
+            except Exception as e:   # noqa: BLE001 - never let one photo stop the import
+                current_app.logger.warning(f'Photo link {link[:80]} failed: {e}')
+                done[link] = PhotoLinkError("the picture couldn't be downloaded")
+            del job
+    problems = {}
     for row in parsed['rows']:
         value = str(row['cells'].get('image_url') or '').strip()
-        if not is_link(value):
-            continue
         if value not in done:
-            count += 1
-            if count > MAX_PER_IMPORT:
-                done[value] = PhotoLinkError(f'only {MAX_PER_IMPORT} photo links per import')
-            else:
-                try:
-                    done[value] = download(value, upload_folder)
-                except PhotoLinkError as e:
-                    done[value] = e
-                except Exception as e:   # noqa: BLE001 - never let one photo stop the import
-                    current_app.logger.warning(f'Photo link {value[:80]} failed: {e}')
-                    done[value] = PhotoLinkError("the picture couldn't be downloaded")
+            continue
         got = done[value]
         if isinstance(got, PhotoLinkError):
             problems[row['line']] = str(got)

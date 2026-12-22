@@ -82,9 +82,10 @@ def admin_import_products_confirm():
     for product_id, found in alerts:
         send_wishlist_alerts(product_id, found)
     counts = plan['counts']
+    names = {r['line']: r['name'] for r in plan['rows']}
     result = {'created': created, 'updated': updated, 'same': counts['same'], 'skipped': counts['error'],
               'rows': counts['rows'], 'filename': stored.get('filename'),
-              'photo_problems': sorted(photo_problems.items())}
+              'photo_problems': [(line, names.get(line) or '', why) for line, why in sorted(photo_problems.items())]}
     log_activity('Admin bulk import', user_id=current_user.id,
                  details=f'{result["filename"]}: {created} created, {updated} updated, '
                          f'{counts["same"]} rows unchanged, {counts["error"]} rows skipped')
