@@ -357,6 +357,9 @@ match your business.
 
 Click the pencil to edit, the bin to delete. Deleting an option does not change past orders.
 
+Returning customers start checkout with the area of their last order already chosen, and can change it.
+If you rename or hide an area, they are simply asked to choose again.
+
 ---
 
 ## 9. Promotions

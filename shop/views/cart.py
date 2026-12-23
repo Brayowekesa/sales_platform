@@ -1,7 +1,7 @@
 """Cart and wishlist."""
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
-from shop import guest_cart, order_services
+from shop import addresses, guest_cart, guest_orders, order_services
 from shop.db import IntegrityError, get_db_connection
 from shop.deals import apply_deal_prices
 from shop.forms import UpdateCartForm
@@ -91,14 +91,18 @@ def _refuse(message, status=400, product_id=None):
     return redirect(url_for('store.product_details', product_id=product_id) if product_id else url_for('store.index'))
 
 
-def _usual_zone():
-    """The delivery area of the customer's default saved address, if they have one."""
+def _usual_zone(zones):
+    """The area checkout will start with: the one of their default saved address, else of their last order."""
     if not current_user.is_authenticated:
-        return None
-    with get_db_connection() as conn:
-        row = conn.execute('SELECT delivery_zone_id FROM saved_addresses WHERE user_id = ? AND is_default = 1',
-                           (current_user.id,)).fetchone()
-    return row[0] if row and row[0] else None
+        last = guest_orders.last_area(zones)
+    else:
+        with get_db_connection() as conn:
+            row = conn.execute('SELECT delivery_zone_id FROM saved_addresses WHERE user_id = ? AND is_default = 1',
+                               (current_user.id,)).fetchone()
+            if row:
+                return row[0] or None
+            last = addresses.last_area(conn, current_user.id, zones)
+    return last['id'] if last else None
 
 
 @bp.route('/cart')
@@ -137,13 +141,16 @@ def view_cart():
     if credit_left and buyable:
         from shop.referrals import credit_for_checkout
         credit_off = credit_for_checkout(credit_left, total_price, total_price)[0]
-    zones, usual = (active_delivery_zones(), _usual_zone()) if buyable else ([], None)
+    zones = active_delivery_zones() if buyable else []
+    usual = _usual_zone(zones) if zones else None
     delivery_hint = free_delivery_hint(zones, total_price, usual) if buyable else None
     delivery_line = delivery_fee_line(zones, total_price, usual) if buyable else None
+    delivery_free = delivery_line and not delivery_line['fee'] and (delivery_line['exact'] or delivery_line.get('pickup_only'))
     can_buy = {item['product_id'] for item in buyable}
     service_offers = {pid: offer for pid, offer in service_offers.items() if pid in can_buy}
     return render_template('cart.html', cart_items=cart_items, total_price=total_price, savings=savings, item_count=item_count,
-                           delivery_hint=delivery_hint, delivery_line=delivery_line, credit_off=credit_off,
+                           delivery_hint=delivery_hint, delivery_line=delivery_line, total_label='Total' if delivery_free or not buyable else 'Total before delivery',
+                           credit_off=credit_off,
                            wallet_balance=wallet_balance if buyable else 0,
                            buy_count=sum(item['quantity'] for item in buyable), undo=session.pop(UNDO_KEY, None),
                            has_problem=any(i['quantity'] > i['limit'] for i in cart_items), title='Your Cart',

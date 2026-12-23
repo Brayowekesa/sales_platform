@@ -205,6 +205,7 @@
                 {# ---------- 2. Delivery ---------- #}
                 <section class="checkout-step">
                     <h2 class="checkout-step-title"><span class="step-no">2</span> How do you want to get your order?</h2>
+                    {% if last_area %}<p class="small text-muted mb-2" id="last-area" data-zone="{{ last_area.id }}"><i class="fas fa-history mr-1" aria-hidden="true"></i> Same as your last order. {% if last_area.kind != 'pickup' %}Change it if this one goes somewhere else.{% else %}You can choose another option.{% endif %}</p>{% endif %}
                     <div class="option-list" id="zone-list" role="radiogroup" aria-label="Delivery options">
                         {% for z in zones %}
                         {% set fee = 0 if (z.free_over and subtotal - (items_off or 0) >= z.free_over) else z.fee %}
@@ -419,6 +420,21 @@
     }
     box.addEventListener('change', update);
     update();
+})();
+
+// The area of the last order is filled in: say so until they choose, and don't use it for a gift (it goes to someone else)
+(function () {
+    var note = document.getElementById('last-area'), gift = document.getElementById('is_gift');
+    var zone = note && document.getElementById('zone-' + note.dataset.zone), emptied = false;
+    if (!zone) return;
+    function put(on) { zone.checked = on; zone.dispatchEvent(new Event('change', {bubbles: true})); }
+    document.querySelectorAll('input[name="delivery_zone"]').forEach(function (r) {
+        r.addEventListener('change', function () { note.hidden = true; emptied = false; });
+    });
+    if (gift) gift.addEventListener('change', function () {
+        if (gift.checked && !note.hidden) { put(false); emptied = true; }
+        else if (!gift.checked && emptied) { put(true); note.hidden = false; }
+    });
 })();
 
 // Saved addresses: picking one fills the form (the server checks the address is the customer's own)
