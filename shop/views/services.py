@@ -62,7 +62,7 @@ def _prefill_from_order(conn, order_id, service):
     if not o:
         return {}
     items = conn.execute('''SELECT p.name FROM order_items oi JOIN products p ON p.id = oi.product_id
-                            WHERE oi.order_id = ?''', (order_id,)).fetchall()
+                            WHERE oi.order_id = ? ORDER BY oi.id''', (order_id,)).fetchall()
     item = next((i['name'] for i in items if SV.matches_product(service, i['name'])), items[0]['name'] if items else '')
     pre = {'order_id': o['id'], 'item': item, 'contact_name': o['contact_name'], 'contact_phone': o['contact_phone'],
            'address': o['shipping_address'] if o['delivery_method'] != 'pickup' else '', 'landmark': o['delivery_landmark'] or '',

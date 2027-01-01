@@ -167,7 +167,7 @@ def _sold_out(conn, order_id):
     rows = conn.execute('''SELECT p.name, oi.variant_label, p.stock AS p_stock, v.stock AS v_stock
                            FROM order_items oi JOIN products p ON p.id = oi.product_id
                            LEFT JOIN product_variants v ON v.id = oi.variant_id
-                           WHERE oi.order_id = ?''', (order_id,)).fetchall()
+                           WHERE oi.order_id = ? ORDER BY oi.id''', (order_id,)).fetchall()
     out = []
     for r in rows:
         left = r['v_stock'] if r['variant_label'] and r['v_stock'] is not None else r['p_stock']
@@ -180,7 +180,7 @@ def _sold_out(conn, order_id):
 
 def order_text(conn, order, headline):
     items = conn.execute('''SELECT oi.quantity, oi.variant_label, p.name FROM order_items oi
-                            JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?''', (order['id'],)).fetchall()
+                            JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ? ORDER BY oi.id''', (order['id'],)).fetchall()
     what = ', '.join(f"{i['name']}{' (' + i['variant_label'] + ')' if i['variant_label'] else ''} x{i['quantity']}"
                      for i in items[:3]) + (f' +{len(items) - 3} more' if len(items) > 3 else '')
     where = 'pickup' if order['delivery_method'] == 'pickup' else (order['delivery_zone'] or 'delivery')

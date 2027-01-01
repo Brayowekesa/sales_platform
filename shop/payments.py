@@ -111,7 +111,8 @@ def reserve_order_stock(conn, order_id):
     wallet.take_again(conn, order_id)             # raises CheckoutError if the wallet no longer has it
     from shop.variants import take_stock
     items = conn.execute('''SELECT oi.product_id, oi.variant_id, oi.variant_label, oi.quantity, p.name FROM order_items oi
-                            JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?''', (order_id,)).fetchall()
+                            JOIN products p ON p.id = oi.product_id
+                            WHERE oi.order_id = ? ORDER BY oi.id''', (order_id,)).fetchall()
     for item in items:
         if not take_stock(conn, item['product_id'], item['variant_id'], item['quantity']):
             what = f"{item['name']} ({item['variant_label']})" if item['variant_label'] else item['name']
