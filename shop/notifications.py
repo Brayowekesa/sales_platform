@@ -166,7 +166,8 @@ def notify_order_event(order_id, event):
             if not order:
                 return
             items = conn.execute('''SELECT oi.quantity, oi.price, oi.variant_label, p.name FROM order_items oi
-                                    JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?''', (order_id,)).fetchall()
+                                    JOIN products p ON p.id = oi.product_id
+                                    WHERE oi.order_id = ? ORDER BY oi.id''', (order_id,)).fetchall()
             last = conn.execute('SELECT note FROM order_status_history WHERE order_id = ? ORDER BY id DESC LIMIT 1',
                                 (order_id,)).fetchone()
         order, items = dict(order), [dict(i) for i in items]

@@ -674,13 +674,14 @@ def order_details(order_id):
             FROM order_items oi
             JOIN products p ON oi.product_id = p.id
             WHERE oi.order_id = ?
+            ORDER BY oi.id
         ''', (order_id,)).fetchall()
         history = conn.execute(
             'SELECT status, note, created_at FROM order_status_history WHERE order_id = ? ORDER BY created_at, id',
             (order_id,)).fetchall()
         proofs = conn.execute('SELECT id, kind FROM order_proofs WHERE order_id = ? ORDER BY id', (order_id,)).fetchall()
         deal_rows = conn.execute('''SELECT DISTINCT d.* FROM order_items oi JOIN group_deals d ON d.id = oi.deal_id
-                                    WHERE oi.order_id = ? AND d.status = 'active' ''', (order_id,)).fetchall()
+                                    WHERE oi.order_id = ? AND d.status = 'active' ORDER BY d.id''', (order_id,)).fetchall()
         open_deal = deal_info(conn, deal_rows[0], g.order_owner) if deal_rows else None
         return_requests = returns.requests_for_order(conn, order_id)
         return_ok, return_why = returns.can_request(conn, order)
@@ -876,7 +877,7 @@ def gift_tracking(token):
         if not order:
             abort(404)
         items = conn.execute('''SELECT oi.quantity, oi.variant_label, p.name, p.image FROM order_items oi JOIN products p ON p.id = oi.product_id
-                                WHERE oi.order_id = ?''', (order_id,)).fetchall()
+                                WHERE oi.order_id = ? ORDER BY oi.id''', (order_id,)).fetchall()
     order = dict(order)
     response = current_app.make_response(render_template('gift_tracking.html', order=order, items=items, collect=to_collect(order), sms_on=sms_enabled(),
                                                          progress=order_progress(order), title='Your parcel'))
@@ -1045,7 +1046,7 @@ def buy_again(order_id):
                                        v.stock AS variant_stock, v.is_active AS variant_active
                                 FROM order_items oi JOIN products p ON p.id = oi.product_id
                                 LEFT JOIN product_variants v ON v.id = oi.variant_id
-                                WHERE oi.order_id = ?''', (order_id,)).fetchall()
+                                WHERE oi.order_id = ? ORDER BY oi.id''', (order_id,)).fetchall()
         for it in items:
             label = f"{it['name']} ({it['variant_label']})" if it['variant_label'] else it['name']
             if it['status'] != ACTIVE:                                  # taken out of the shop
@@ -1107,7 +1108,7 @@ def rider_delivery(token):
                                        payment_method, total_amount, payment_status, amount_paid, rider_id, rider_cash
                                 FROM orders WHERE id = ?''', (order_id,)).fetchone()
         items = conn.execute('''SELECT oi.quantity, oi.variant_label, p.name FROM order_items oi JOIN products p ON p.id = oi.product_id
-                                WHERE oi.order_id = ?''', (order_id,)).fetchall()
+                                WHERE oi.order_id = ? ORDER BY oi.id''', (order_id,)).fetchall()
     if not order:
         abort(404)
     response = current_app.make_response(render_template('rider.html', order=dict(order), items=items, result=result, report=report,
